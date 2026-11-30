@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const { localTool } = require('./local-tool-path.cjs');
 // Real local Supabase only. Credentials are read from local CLI status in memory.
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process'), assert = require('node:assert/strict'), crypto = require('node:crypto');
 assert.equal(process.env.ENVIRONMENT_TRENDS_LOCAL, 'local-only');
@@ -7,7 +8,7 @@ const local = path.join(out, 'local'), container = 'supabase_db_svml-environment
 const api = 'http://127.0.0.1:16321', site = 'http://127.0.0.1:16330';
 assert(!fs.existsSync(path.join(local, 'supabase/.temp/project-ref')));
 assert(fs.readFileSync(path.join(local, 'supabase/config.toml'), 'utf8').includes('project_id = "svml-environment-trends-20261114"'));
-const cli = path.join(root, 'build/stable-operations-creator-backup-tools/supabase.exe');
+const cli = localTool('SUPABASE_CLI', 'supabase', 'build/stable-operations-creator-backup-tools/supabase.exe');
 const status = cp.spawnSync(cli, ['status', '--workdir', local, '-o', 'json'], { encoding: 'utf8', windowsHide: true });
 assert.equal(status.status, 0, 'Dedicated local status must succeed');
 const config = JSON.parse(status.stdout); assert.equal(config.API_URL, api);
@@ -84,7 +85,8 @@ async function main() {
   report.passed = true; report.completedAt = new Date().toISOString(); save();
 }
 async function browserCheck(member, args) {
-  const { chromium } = require(path.join(root, 'build/environment-trends-tools/node_modules/playwright'));
+  const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+  const chromium = loadChromium(path.join(root, 'build/environment-trends-tools/node_modules/playwright'));
   const env = {};
   for (const [k, v] of Object.entries(process.env)) if (/^(PATH|PATHEXT|SystemRoot|WINDIR|COMSPEC|TEMP|TMP|APPDATA|LOCALAPPDATA|USERPROFILE|HOMEDRIVE|HOMEPATH|ProgramFiles|ProgramFiles\(x86\)|ProgramW6432)$/i.test(k)) env[k] = v;
   Object.assign(env, { NEXT_PUBLIC_SUPABASE_URL: api, NEXT_PUBLIC_SUPABASE_ANON_KEY: config.ANON_KEY, NEXT_PUBLIC_SITE_URL: site, NEXT_TELEMETRY_DISABLED: '1', ADMIN_SUGGESTION_WRITES: 'paused' });
@@ -95,7 +97,7 @@ async function browserCheck(member, args) {
     let ready = false;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(site + '/privacy')).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 300)); }
     assert(ready, 'local Next ready');
-    browser = await chromium.launch({ headless: true, executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
+    browser = await chromium.launch(launchOptions({ preferWindowsEdge: true }));
     const context = await browser.newContext({ timezoneId: 'Asia/Tokyo' });
     await context.route('**/*', route => { const u = new URL(route.request().url()); return [api, site].includes(u.origin) || ['data:', 'blob:'].includes(u.protocol) ? route.continue() : route.abort(); });
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));

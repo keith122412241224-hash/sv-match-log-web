@@ -4,7 +4,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {assertEnvironmentCache}=require('./environment-cache-contract.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const out=path.resolve('build/ux-evidence'),origin='http://localhost:3286';
-const saved=JSON.parse(fs.readFileSync(out+'/sessions.json','utf8'));
+const { readFixtureText } = require('./read-fixture-text.cjs');
+const saved=JSON.parse(readFixtureText(out+'/sessions.json'));
 const state={cookies:[{name:'sb-127-auth-token',value:'base64-'+Buffer.from(JSON.stringify(saved.sessions[0])).toString('base64url'),domain:'localhost',path:'/',expires:-1,httpOnly:false,secure:false,sameSite:'Lax'}],origins:[]};
 fs.writeFileSync(out+'/browser-state.json',JSON.stringify(state));
 if(process.argv.includes('--state-only'))process.exit(0);

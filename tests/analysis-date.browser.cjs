@@ -4,7 +4,8 @@ const fs=require('fs'),path=require('path'),http=require('http'),cp=require('chi
 const out=path.resolve('build/qa2-005-analysis-date-validation'),baseline=process.env.DATE_BASELINE==='1',focused=process.env.DATE_FOCUSED==='1';
 const work=path.resolve(baseline?'build/qa2-008-production/workspace':out+'/workspace');
 const savedFetch=fetch;require('./register.cjs');globalThis.fetch=savedFetch;
-const {chromium}=require(path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
+const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+const chromium = loadChromium(path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
 const f=require('./environment-dashboard-v4-fixture.cjs'),{analysisFixture}=require('./analysis-browser-fixture.cjs'),{periodFixture}=require('./period-report-fixture.cjs'),{aggregates}=require('./obs-matchups-fixture.cjs'),{invalid}=require('./analysis-date-cases.cjs');
 const origin='http://localhost:3395',decks=structuredClone(f.decks).slice(0,6),environments=structuredClone(f.environments);
 const user={id:f.id(90),aud:'authenticated',role:'authenticated',is_anonymous:false,email:'synthetic@example.test',app_metadata:{},user_metadata:{}};
@@ -32,7 +33,7 @@ const api=http.createServer(async(req,res)=>{try{const u=new URL(req.url,'http:/
  const log=fs.openSync(out+'/'+(baseline?'baseline':focused?'browser-focused':'browser')+'-server.log','w'),app=cp.spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','-p','3395'],{cwd:work,env,windowsHide:true,stdio:['ignore',log,log]});let browser;
  try{for(let i=0;i<100;i++){try{if((await fetch(origin+'/privacy')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
  for(const name of baseline?['Chromium']:['Chromium','Edge']){
- browser=await chromium.launch({headless:true,executablePath:name==='Edge'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'C:/Users/keith/AppData/Local/ms-playwright/chromium-1223/chrome-win64/chrome.exe'});
+ browser=await chromium.launch(launchOptions({ edge: name === 'Edge' }));
  const context=await browser.newContext({viewport:{width:1440,height:1080},timezoneId:name==='Edge'?'America/Los_Angeles':'Asia/Tokyo'}),exp=Math.floor(Date.now()/1000)+3600;
  const session={access_token:['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:user.id,exp})).toString('base64url'),'fixture'].join('.'),refresh_token:'fixture',expires_at:exp,expires_in:3600,token_type:'bearer',user};
  await context.addCookies([{name:'sb-127-auth-token',value:'base64-'+Buffer.from(JSON.stringify(session)).toString('base64url'),url:origin}]);

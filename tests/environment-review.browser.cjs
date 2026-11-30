@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.resolve('build/environment-trends-tools/node_modules/playwright'));
+const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+const chromium = loadChromium(path.resolve('build/environment-trends-tools/node_modules/playwright'));
 const { setup, ids } = require('./match-mutations-db.cjs');
 const apiPort = Number(process.env.REVIEW_FIXTURE_PORT || 54339);
 const port = 3297, origin = 'http://localhost:' + port;
@@ -199,7 +200,7 @@ async function run() {
     let ready=false;
     for(let i=0;i<120;i++){try{ready=(await fetch('http://127.0.0.1:'+port+'/privacy')).ok;}catch{}if(ready)break;await wait(250);}
     assert.ok(ready,'local fixture build must serve /privacy');
-    browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+    browser=await chromium.launch(launchOptions({ preferWindowsEdge: true }));
     await verify(browser);
   } finally {
     await browser?.close();app?.kill();if(api)await new Promise(resolve=>api.close(resolve));

@@ -3,7 +3,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'build/e12'),origin='http://localhost:3274';
-function read(file){const raw=fs.readFileSync(file);return JSON.parse(raw.toString(raw[0]===255?'utf16le':'utf8').replace(/^\uFEFF/,''));}
+const { readFixtureText } = require('./read-fixture-text.cjs');
+const read = file => JSON.parse(readFixtureText(file));
 const keys=read(out+'/keys.json'),sessions=read(out+'/sessions.json').sessions;assert.equal(keys.API_URL,'http://127.0.0.1:57321');
 const f=require('./environment-dashboard-fixture.cjs'),atoms=['unranked',...f.leaves],presets=[['すべて',atoms],['Master以上',atoms.slice(7)],['Master',atoms.slice(7,12)],['GrandMaster',atoms.slice(12)]];
 const custom=['master:sapphire','master:diamond','grandmaster:none','grandmaster:epic'];

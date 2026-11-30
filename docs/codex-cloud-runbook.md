@@ -41,6 +41,8 @@ Cloud の Bash で以下を一括実行する。対象は `keith122412241224-has
 
 §1 で対象リポジトリ・最新 main・作業ブランチを確認する。以下はリポジトリ直下で実行する。Linux、Python 3.11以降、Git の履歴、Node.js と npm、ローカルの Docker ソケット `/var/run/docker.sock` を使用する。確認環境は Node.js 24・npm 11・Docker 29。履歴比較テストには過去のコミットが必要なので shallow clone は使用しない。既存の作業や管理外の `node_modules` がある場合はそのディレクトリを保ち、空いている別パスに通常の clone を作る。
 
+合成データで主要画面を検証する場合は、専用チェックアウトで以下の開発サーバーを起動し、[ブラウザ試験の実行手順と既存68ファイルの一覧](browser-tests.md) に従う。
+
 ### 開発サーバー
 
 ```bash
@@ -198,6 +200,26 @@ Cloud 内のブラウザーで `http://127.0.0.1:3000/guest` の「ゲストモ�
 
 PR #1 は標準 **618/618**、統合 **81/81（36ファイル）**、失敗・スキップ0。型チェックと本番用ビルド成功、Lint エラー0・既存警告2。合成データのみの当時の実績で、将来の合格件数は対象 SHA のテストから判断する。`npm test` の対象は `*.test.cjs`。統合は別の入口を持つ。[PR #1 の検証記録](https://github.com/keith122412241224-hash/sv-match-log-web/pull/1)・[npm スクリプト](../package.json)・[検証方針](development-verification-policy.md)
 
+### T-05・E-02・E-06 の実績とブラウザ試験の実行先
+
+ブラウザ試験が必要な変更は Windows で検証する。会員試験では WSL2 の新規専用チェックアウトで E-03 の開発サーバーと合成 DB を起動し、Windows 版 Node からサンドボックスを有効にした Edge・Chromium を使う。各ブラウザに空の専用スタックを用意する。[実行コマンドと試験別の前提](browser-tests.md)
+
+2026-11-30 に基準 `6c1e3caa8479a8e6535d02bd4f89c3d03ad40b4e` と検証差分26ファイルを照合した。以下はこの版の実測値。Cloud の統合は同一 SHA で実行済みの結果を採用し、最終調整の4ファイルが統合試験の入力・fixture・ランナーに関係しないことを確認した。
+
+| 検証項目 | Windows ネイティブ | WSL2 | Codex Cloud 実機 |
+|---|---|---|---|
+| 型チェック・全体 Lint | 成功・エラー0／警告0 | 同左 | 同左 |
+| 標準テスト（121ファイル） | 643/643 | 643/643 | 643/643 |
+| 統合テスト | PGlite 76/76、ネイティブ DB 4ファイルは未検証 | 81/81（PGlite 76＋ネイティブ5） | 81/81（同内訳） |
+| E-03 起動・安全性 | 会員試験のサーバーは WSL2 で起動 | マイグレーション31/31、Auth・REST・Storage・0行 REST 応答、安全性19/19 | 同左 |
+| ブラウザ | 会員・管理の2本を Edge・Chromium で実行し、4組合格・最終失敗0 | Windows ブラウザの接続先として使用 | 会員1本が Chromium 起動時に失敗、合格0 |
+
+直接起動する42本の内訳は、既存の `*.browser.cjs` 38本、別名の既存試験3本、今回の会員試験1本。Windows で実行したのは `cloud-browser-smoke.cjs` と `admin-tools.browser.cjs`。残りの既存37本と、`browser-smoke.cjs`・`period-report-real-browser.cjs`・`environment-trends-local.cjs` の計40本は未実行。Cloud では会員試験以外の41本が未実行。呼び出し元が必要な補助30本はこの分母に含めない。旧ビルド、固定ポート、専用 DB、CLI、サンドボックス起動の前提は[個別一覧](browser-tests.md)で確認する。
+
+Windows の会員試験では390px・1365pxで分析1件、相性表0勝／1戦、環境集計1件を確認し、削除後の分析は0件だった。Cloud ではシステム Chromium のサンドボックスヘルパーが必要な所有者条件を満たさず、対応する Playwright ブラウザの取得も HTTP 403 で停止した。Cloud での会員操作・画面集計の比較は未検証。起動制限は維持する。
+
+Windows PowerShell 5.1 と PowerShell 7 では実行ファイル選択・fixture 文字コードなどの共通回帰が各6件合格した。`start-dev.ps1` の作業ディレクトリ・引数・終了コードは PowerShell 7 のテスト用 `npm.cmd` で確認した。5.1 では既定の実行ポリシーによりランチャーの起動は未検証。
+
 ### Linux の統合テストと補助ファイル
 
 1. リポジトリ直下で `git ls-files 'tests/*.integration.cjs'` を実行し、対象ファイルとそこで読み込む helper を確認する。履歴検査は過去の Git オブジェクトと [theme-source.cjs](../tests/theme-source.cjs)・[レビュー済みパッチ](../tests/fixtures/theme-source.patch) を使う。浅い取得や補助ファイル欠落をテスト失敗と混同しない。
@@ -215,7 +237,7 @@ node --require ./tests/register.cjs --test tests/period-report-rpc.integration.c
 
 3. この例の [期間レポート試験](../tests/period-report-rpc.integration.cjs) は PGlite と合成データを使う。`PG_MODULE` はネイティブ DB に接続する Node クライアントの場所で、接続先の指定には使えない。ネイティブ試験ではソースが要求する空の使い捨て DB・ポート・マイグレーション・合成 fixture を先に準備する。準備済みなら例として `node --test tests/environment-schedule.integration.cjs`。この試験は両モジュールを使う。[現行テスト](../tests/environment-schedule.integration.cjs)・[DB セットアップ helper](../tests/match-mutations-db.cjs)
 4. 日常開発の DB は 54322。一方、[旧手順](environment-input-schedule.md) に記載の 54322 と異なり、現行のスケジュール試験は **56322** で履歴一致と戦績0件を要求する。他にも専用スタックがある。dashboard は 56321/56322 と `build/e1-evidence/start.log`、multi-rank は 57321/57322 と `build/e12/keys.json`、dashboard v3 は 58321/58322 と `build/ux-evidence/keys.json` を参照する。これらはテスト固有のローカル生成物で Git 管理外。ログ・キー・セッションを共有したり、他環境のものを使い回したりしない。[dashboard](../tests/environment-dashboard.integration.cjs)・[multi-rank](../tests/multi-rank.integration.cjs)・[dashboard v3](../tests/environment-dashboard-v3.integration.cjs)
-5. Linux 用の別添手順・補助ファイルを引き継いだ場合は、対象 SHA、出所、スクリプト中の OS・ポート・入出力先を照合する。C-02確認時点ではLinux向けの起動手順が分散していた。現行の復元手順は上のE-03を使う。足りない試験はファイル名・不足条件を記録する。日常 DB のリセットや本番接続で穴埋めしない。Windows 側では README の `npm.cmd` を利用できる。一部の過去のブラウザー試験は Windows 用 `.exe` を直接参照するため、Linux の実行結果と区別する。[該当するブラウザー試験](../tests/period-report-real-browser.cjs)
+5. Linux 用の別添手順・補助ファイルを引き継いだ場合は、対象 SHA、出所、スクリプト中の OS・ポート・入出力先を照合する。C-02確認時点ではLinux向けの起動手順が分散していた。現行の復元手順は上のE-03を使う。足りない試験はファイル名・不足条件を記録する。日常 DB のリセットや本番接続で穴埋めしない。Windows 側では README の `npm.cmd` を利用できる。旧ブラウザー試験のEdge・ビルド・専用DBの前提は[試験一覧](browser-tests.md)で確認する。
 
 ## 5. GitHub に反映する（承認後）
 
@@ -252,6 +274,6 @@ node --require ./tests/register.cjs --test tests/period-report-rpc.integration.c
 | 未解決事項 | 次に確認すること |
 |---|---|
 | 起動用スキルの自動配布・公開 revision 3 との対応・完全自動復元 | 独立した新規タスクでスキルの有無、公開版との対応、起動直後の HEAD・ツール・ボリュームを記録。C-02 は同一環境の手動起動まで |
-| ログイン後の主要機能 | ローカル専用公開キー・合成アカウント・合成カタログでログイン、入力、分析を検証 |
+| Cloud の会員ブラウザと画面集計 | Cloud で対応ブラウザをサンドボックス有効で起動できる環境が整ったら、§4 の Windows 会員試験と同じ合成条件で比較 |
 | 統合環境のタスク間再現性 | E-03のスクリプトを、独立した新規クラウドタスクとキャッシュなしの環境で別途検証 |
-| Windows 固有の依存関係 | VS Code で該当するブラウザー実行ファイル、パス、PowerShell・文字コードの前提を個別に確認 |
+| Windows 固有の残項目 | PowerShell 5.1 のランチャー起動、過去専用の agent-browser・PostgREST・initdb を使う固定環境試験は未検証 |

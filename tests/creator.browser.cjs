@@ -3,7 +3,8 @@
 // is emulated in memory; never reads environment credentials or connects remotely.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
+const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+const chromium = loadChromium(path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
 const sharp = require('sharp');
 const { createDb, identity, ADMIN, MEMBER } = require('./creator-db.cjs');
 const out = path.resolve(process.env.CREATOR_EVIDENCE_DIR || 'build/creator-evidence'), origin = 'http://localhost:3296';
@@ -115,7 +116,7 @@ async function main() {
   let browser;
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(origin + '/privacy')).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
-    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', args: ['--remote-debugging-port=9356'] });
+    browser = await chromium.launch({ ...launchOptions({ preferWindowsEdge: true }), args: ['--remote-debugging-port=9356'] });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1080 }, timezoneId: 'Asia/Tokyo' });
     await context.route('**/*', route => { const u = new URL(route.request().url()); if (['localhost', '127.0.0.1'].includes(u.hostname) || ['data:', 'blob:'].includes(u.protocol)) return route.continue(); report.unexpected.push('External request: ' + u.origin); return route.abort(); });
     const exp = Math.floor(Date.now() / 1000) + 3600;

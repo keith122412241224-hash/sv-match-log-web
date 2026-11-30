@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const out='build/period-real',read=p=>{const b=fs.readFileSync(p);return b.toString(b[0]===255?'utf16le':'utf8');};
+const { readFixtureText: read } = require('./read-fixture-text.cjs');
+const out='build/period-real';
 const failures=s=>s.slice(s.indexOf('✖ failing tests:')).split(/\r?\n/).flatMap((line,i,lines)=>line.startsWith('✖ ')&&!line.includes('failing tests:')?[{name:line.replace(/ \([\d.]+ms\)$/,''),reason:lines.slice(i+1).find(l=>l.includes('AssertionError [ERR_ASSERTION]:'))?.trim()}]:[]);
 const baseline=failures(read('build/period-environment/baseline-unit.log')),previous=failures(read('build/period-environment/unit.log')),current=failures(read(out+'/unit-current.log'));
 assert.equal(baseline.length,7);assert.deepEqual(current,baseline);assert.deepEqual(previous,baseline);

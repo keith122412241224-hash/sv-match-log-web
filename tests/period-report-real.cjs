@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const { localTool } = require('./local-tool-path.cjs');
 // Real Auth + PostgREST, exclusively the dedicated 59321/59322 loopback stack.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),cp=require('node:child_process'),crypto=require('node:crypto');
 const network=global.fetch;require('./register.cjs');global.fetch=network;
-const {Client}=require('../build/migration-step3-local/tools/node_modules/pg');
-process.env.PGLITE_MODULE=path.resolve('build/migration-step2-baseline/tools/node_modules/@electric-sql/pglite');
+const {Client}=require(process.env.PG_MODULE || '../build/migration-step3-local/tools/node_modules/pg');
+process.env.PGLITE_MODULE ||= path.resolve('build/migration-step2-baseline/tools/node_modules/@electric-sql/pglite');
 const f=require('./period-report-environment-db.cjs'),old=require('./fixtures/weekly-report-e430a56'),current=require('../src/lib/weekly-report');
 const {ANALYSIS_RANK_FILTERS}=require('../src/lib/analysis-rank-filter'),{RANK_ATOMS}=require('../src/lib/rank-selection');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'build/period-real'),stack=path.join(out,'stack');
-const cli=path.join(root,'build/migration-step3-local/tools/cli/supabase.exe');
+const cli=localTool('SUPABASE_CLI', 'supabase', 'build/migration-step3-local/tools/cli/supabase.exe');
 const cliEnv={...process.env,SUPABASE_HOME:path.join(root,'build/period-environment/cli-home'),SUPABASE_TELEMETRY_DISABLED:'1'};
 const runCli=args=>cp.execFileSync(cli,[...args,'--workdir',stack],{env:cliEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true});
 const save=(name,data)=>fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify(data,null,2));
