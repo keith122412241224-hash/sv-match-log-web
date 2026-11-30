@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const { localTool } = require('./local-tool-path.cjs');
 // Native local PostgreSQL + real HTTP/JWT load. No cloud credentials or URLs accepted.
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process'), assert = require('node:assert/strict'), crypto = require('node:crypto');
 assert.equal(process.env.ENVIRONMENT_TRENDS_LOCAL, 'local-only');
 const out = path.resolve('build/environment-trends-local'), local = path.join(out, 'local');
 const container = 'supabase_db_svml-environment-trends-20261114', api = 'http://127.0.0.1:16321';
 assert(!fs.existsSync(path.join(local, 'supabase/.temp/project-ref')));
-const status = cp.spawnSync(path.resolve('build/stable-operations-creator-backup-tools/supabase.exe'), ['status', '--workdir', local, '-o', 'json'], { encoding: 'utf8', windowsHide: true });
+const status = cp.spawnSync(localTool('SUPABASE_CLI', 'supabase', 'build/stable-operations-creator-backup-tools/supabase.exe'), ['status', '--workdir', local, '-o', 'json'], { encoding: 'utf8', windowsHide: true });
 assert.equal(status.status, 0); const config = JSON.parse(status.stdout); assert.equal(config.API_URL, api);
 const nativeFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => { assert.equal(new URL(typeof input === 'string' || input instanceof URL ? input : input.url).origin, api); return nativeFetch(input, init); };

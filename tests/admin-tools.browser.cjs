@@ -5,7 +5,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const { spawn } = require('node:child_process');
 const nativeFetch = globalThis.fetch;
 require('./register.cjs'); globalThis.fetch = nativeFetch;
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
+const { loadChromium, launchOptions, edgeExecutable } = require('./browser-runtime.cjs');
+const chromium = loadChromium(path.resolve('build/r1b-rank-compatibility/tools/node_modules/playwright'));
 const fixture = require('./environment-dashboard-v4-fixture.cjs');
 const { periodFixture } = require('./period-report-fixture.cjs');
 const { aggregates } = require('./obs-matchups-fixture.cjs');
@@ -78,25 +79,27 @@ const api = http.createServer(async (req, res) => {
 async function main() {
   await new Promise(resolve => api.listen(54339, '127.0.0.1', resolve));
   const log = fs.openSync(path.join(out, 'server.log'), 'w');
-  const app = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-p', '3299'], {
+  const app = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '-p', '3299'], {
     windowsHide: true, stdio: ['ignore', log, log],
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54339', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-public-key', OPENAI_API_KEY: '' },
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54339', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-public-key', ADMIN_SUGGESTION_WRITES: 'rpc', OPENAI_API_KEY: '' },
   });
   let browser;
   try {
     let ready = false;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(origin + '/privacy')).ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 300)); }
     assert.ok(ready, 'local server ready');
-    const browsers = [{ name: 'chromium', ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}) }];
-    const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-    if (fs.existsSync(edge)) browsers.push({ name: 'edge', executablePath: edge });
-    for (const config of browsers) {
-      const { name, ...options } = config;
-      browser = await chromium.launch({ headless: true, ...options });
+    const browsers = ['chromium'];
+    if (edgeExecutable()) browsers.push('edge');
+    for (const name of browsers) {
+      browser = await chromium.launch(launchOptions({ edge: name === 'edge' }));
       report.browsers.push({ name, version: browser.version() });
       const context = await browser.newContext({ viewport: { width: 1440, height: 1080 }, timezoneId: 'Asia/Tokyo' });
       await context.route('**/*', route => {
         const url = new URL(route.request().url());
+        // Vercel serves this deployment asset; the local Next server has no analytics service.
+        if (url.origin === origin && url.pathname === '/_vercel/insights/script.js' && route.request().method() === 'GET') {
+          return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* Local analytics fixture */' });
+        }
         if (['localhost', '127.0.0.1'].includes(url.hostname) || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
         report.unexpected.push('External browser request: ' + url.origin); return route.abort();
       });
@@ -105,7 +108,12 @@ async function main() {
       await context.addCookies([{ name: 'sb-127-auth-token', value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'), url: origin }]);
       context.on('page', p => {
         p.on('pageerror', e => report.events.push({ browser: name, type: 'pageerror', message: e.message }));
-        p.on('console', m => { if (['warning', 'error'].includes(m.type())) report.events.push({ browser: name, type: m.type(), message: m.text() }); });
+        p.on('console', m => {
+          if (['warning', 'error'].includes(m.type())) {
+            const location = URL.parse(m.location().url);
+            report.events.push({ browser: name, type: m.type(), message: m.text(), path: location?.pathname });
+          }
+        });
       });
       const page = await context.newPage();page.on('dialog',d=>d.accept());
       const go = async url => { const response = await page.goto(origin + url, { waitUntil: 'networkidle' }); assert.equal(response.status(), 200, url); };
@@ -120,7 +128,7 @@ async function main() {
         await page.setViewportSize({ width, height: 1080 });
         await go('/admin?section=tools');
         assert.deepEqual(await page.getByRole('navigation', { name: '管理機能', exact: true }).getByRole('link').allTextContents(), ['環境管理', '標準デッキ管理', '運用ツール']);
-        assert.deepEqual(await page.locator('main section > h2, main section > div > h2').allTextContents(), ['Tier表メーカー', '相関図メーカー', 'OBS表示管理', '環境データ']);
+        assert.deepEqual(await page.locator('main section > h2, main section > div > h2').allTextContents(), ['総合環境評価管理', 'Tier表メーカー', '相関図メーカー', 'OBS表示管理', '環境データ']);
         assert.equal(await page.getByText('期間レポート', { exact: true }).count(), 0);
         assert.equal(await page.locator('a[href^="/admin/weekly-report"]').count(), 0);
         assert.equal(await page.getByText('環境データOBS表示', { exact: true }).count(), 0);
@@ -128,6 +136,7 @@ async function main() {
         assert.equal(await page.getByText('Tier表・相関図制作', { exact: true }).count(), 0);
         assert.equal(await page.getByRole('link', { name: '制作画面を開く', exact: true }).count(), 0);
         for (const [title, description, href] of [
+          ['総合環境評価管理', '実戦データを出力し、総合評価の取り込み・編集・公開を行います。', '/admin/environment-review'],
           ['Tier表メーカー', 'Tier表を作成・編集し、PNG・OBSで利用できます。', '/admin/creator/tier'],
           ['相関図メーカー', 'Tier表を作らずに、相関図を単独で作成・編集できます。', '/admin/creator/correlation'],
           ['OBS表示管理', '環境データ・Tier表・相関図を自由に組み合わせて表示できます。', '/admin/creator/obs-sets']
@@ -148,8 +157,10 @@ async function main() {
           const buttons = await page.locator('main section').evaluateAll(nodes => nodes.slice(0, 3).map(n => n.querySelector('a').getBoundingClientRect().y));
           assert.equal(buttons[0], buttons[1]); assert.equal(buttons[1], buttons[2]);
           assert.ok(cards[3].y > cards[0].bottom);
+          assert.equal(cards[3].x, cards[0].x); assert.equal(cards[3].right, cards[0].right);
+          assert.ok(cards[4].y > cards[3].bottom);
           const creatorRow = await section('Tier表メーカー').locator('..').boundingBox();
-          assert.equal(cards[3].x, creatorRow.x); assert.equal(cards[3].right, creatorRow.x + creatorRow.width);
+          assert.equal(cards[4].x, creatorRow.x); assert.equal(cards[4].right, creatorRow.x + creatorRow.width);
         } else { for (let i = 0; i < cards.length - 1; i++) assert.ok(cards[i].bottom < cards[i+1].y); }
         await page.screenshot({ path: path.join(screenshots, name+'-cards-'+width+'.png'), fullPage:true });
         const direct = section('環境データ');
@@ -286,7 +297,7 @@ async function main() {
       await page.getByRole('link',{name:'運用ツールへ戻る',exact:true}).click();
       await page.getByRole('link', { name: '通常画面へ', exact: true }).click(); await page.waitForURL(origin + '/');
       report.checks.push(`${name}: all periods, environment, multiple ranks, all-time/fixed OBS new tabs, query persistence/RPC args, normal screen`);
-      if (config === browsers.at(-1)) {
+      if (name === browsers.at(-1)) {
         await go('/admin');
         const create = page.locator('form').filter({ has: page.locator('input[name=operation][value=create]') });
         await create.locator('input[name=name]').fill('追加確認環境'); await create.locator('input[name=start_date]').fill('2026-10-03');

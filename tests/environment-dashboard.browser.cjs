@@ -5,8 +5,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const {Client}=require(process.env.PG_MODULE||'pg'),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'build/e1-ui-evidence');fs.mkdirSync(out,{recursive:true});
-const raw=fs.readFileSync(path.join(root,'build/e1-evidence/start.log'));
-const keys=JSON.parse(raw.toString(raw[0]===255?'utf16le':'utf8').replace(/^\uFEFF/,'').trim());
+const { readFixtureText } = require('./read-fixture-text.cjs');
+const keys=JSON.parse(readFixtureText(path.join(root,'build/e1-evidence/start.log')));
 assert.equal(keys.API_URL,'http://127.0.0.1:56321');
 const origin='http://localhost:3264',rpc='get_environment_dashboard_aggregates_v1',id=n=>`e3000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const envs={main:id(800),old:id(801),empty:id(802),private:id(803)};

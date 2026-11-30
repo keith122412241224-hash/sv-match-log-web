@@ -4,7 +4,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {spawn,spawnSync,execFileSync}=require('node:child_process'),{AsyncLocalStorage}=require('node:async_hooks');
 const root=process.cwd(),out=path.resolve(process.env.NORMAL_MATCH_OUTPUT||'build/normal-match-idempotency/native');
 const bin=path.resolve(process.env.POSTGRES_BIN||'build/guest-import-final-audit/tools/pgsql/bin');
-const restBin=path.resolve(process.env.POSTGREST_BIN||'build/guest-import-final-audit/tools/postgrest/postgrest.exe');
+const { localTool } = require('./local-tool-path.cjs');
+const restBin = localTool('POSTGREST_BIN', 'postgrest', 'build/guest-import-final-audit/tools/postgrest/postgrest.exe');
+const pgBinary = name => path.join(bin, process.platform === 'win32' ? name + '.exe' : name);
 const {Client}=require(path.resolve(process.env.PG_MODULE||'build/migration-step3-local/tools/node_modules/pg'));
 const host='127.0.0.1',port=55519,apiPort=55520,database='normal_match_request_test';
 const connection={host,port,user:'auditadmin',database,connectionTimeoutMillis:2000};
@@ -16,11 +18,11 @@ const start=(exe,args,name,extra={})=>{const fd=fs.openSync(path.join(out,name+'
 async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await sleep(100);}throw Error('readiness timeout');}
 (async()=>{
  fs.mkdirSync(out,{recursive:true});const data=fs.mkdtempSync(path.join(out,'pgdata-'));
- const init=spawnSync(path.join(bin,'initdb.exe'),['-D',data,'-U','auditadmin','-A','trust','-E','UTF8','--locale=C'],{windowsHide:true,encoding:'utf8'});
+ const init=spawnSync(pgBinary('initdb'),['-D',data,'-U','auditadmin','-A','trust','-E','UTF8','--locale=C'],{windowsHide:true,encoding:'utf8'});
  fs.writeFileSync(path.join(out,'initdb.log'),init.stdout+init.stderr);assert.equal(init.status,0);
- start(path.join(bin,'postgres.exe'),['-D',data,'-h',host,'-p',String(port)],'postgres');
+ start(pgBinary('postgres'),['-D',data,'-h',host,'-p',String(port)],'postgres');
  await until(async()=>{const c=new Client({...connection,database:'postgres'});try{await c.connect();await c.end();return true;}catch{await c.end().catch(()=>{});return false;}});
- const bootstrap=await connect('postgres');assert.equal(path.resolve((await bootstrap.query("select current_setting('data_directory') d")).rows[0].d).toLowerCase(),data.toLowerCase());
+ const bootstrap=await connect('postgres');assert.equal(path.relative(data, (await bootstrap.query("select current_setting('data_directory') d")).rows[0].d), '');
  await bootstrap.query('create role postgres superuser');await bootstrap.query('create database '+database);
  const admin=await connect();report.target=(await admin.query('select current_database() name,inet_server_addr()::text host,version() version')).rows[0];
  assert.equal(report.target.name,database);assert.equal(report.target.host.split('/')[0],host);
@@ -50,7 +52,7 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await sleep
  const locked=row(crypto.randomUUID());await connections[0].query('begin');await insert(connections[0],locked);await connections[1].query("set lock_timeout='100ms'");await assert.rejects(insert(connections[1],locked),e=>e.code==='55P03');await connections[0].query('commit');await connections[1].query('set lock_timeout=0');assert.equal((await insert(connections[1],locked)).rowCount,0);
  report.checks.push('transaction rollback and lock timeout retries save exactly once');
  const secret=crypto.randomBytes(48).toString('hex');
- start(restBin,[],'postgrest',{PATH:bin+';'+process.env.PATH,PGRST_DB_URI:`postgresql://authenticator@${host}:${port}/${database}`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secret,PGRST_SERVER_HOST:host,PGRST_SERVER_PORT:String(apiPort),PGRST_DB_POOL:'10'});
+ start(restBin,[],'postgrest',{PATH:bin+path.delimiter+process.env.PATH,PGRST_DB_URI:`postgresql://authenticator@${host}:${port}/${database}`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secret,PGRST_SERVER_HOST:host,PGRST_SERVER_PORT:String(apiPort),PGRST_DB_POOL:'10'});
  const origin=`http://${host}:${apiPort}`;await until(async()=>{try{return(await nativeFetch(origin+'/')).status===200;}catch{return false;}});
  const jwt=u=>{const a=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),b=Buffer.from(JSON.stringify({role:'authenticated',sub:u,is_anonymous:false,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url');return a+'.'+b+'.'+crypto.createHmac('sha256',secret).update(a+'.'+b).digest('base64url');};
  require('./register.cjs');global.fetch=nativeFetch;

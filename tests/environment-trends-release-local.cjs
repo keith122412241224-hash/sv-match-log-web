@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const { localTool } = require('./local-tool-path.cjs');
 // Dedicated unlinked local Supabase only. No cloud URL or credentials accepted.
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process'), crypto = require('node:crypto'), assert = require('node:assert/strict');
 assert.equal(process.env.ENVIRONMENT_TRENDS_LOCAL, 'local-only');
 const root = path.resolve(__dirname, '..'), out = path.join(root, 'build/environment-trends-release-local');
 const work = path.join(out, 'local'), dest = path.join(work, 'supabase'), project = 'svml-trends-release-20261115';
 const container = 'supabase_db_' + project, api = 'http://127.0.0.1:16521';
-const cli = path.join(root, 'build/stable-operations-creator-backup-tools/supabase.exe');
+const cli = localTool('SUPABASE_CLI', 'supabase', 'build/stable-operations-creator-backup-tools/supabase.exe');
 const indexFile = '20261114104651_environment_trends.sql', rpcFile = '20261114212352_environment_trends_rpc.sql';
 const read = f => fs.readFileSync(path.join(root, f), 'utf8').replaceAll('\r\n', '\n');
 assert(!fs.existsSync(path.join(dest, '.temp/project-ref')));

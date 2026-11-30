@@ -2,7 +2,8 @@
 // Actual built Next page/API -> local simulated Auth/PostgREST -> real PostgreSQL SQL.
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict'), { spawn, spawnSync } = require('node:child_process');
 const nativeFetch = global.fetch; require('./register.cjs'); global.fetch = nativeFetch;
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.resolve('build/environment-trends-tools/node_modules/playwright'));
+const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+const chromium = loadChromium(path.resolve('build/environment-trends-tools/node_modules/playwright'));
 const h = require('./environment-trends-db.cjs');
 const { analysisFixture } = require('./analysis-browser-fixture.cjs');
 const origin = 'http://localhost:3296', out = path.resolve('build/environment-trends-browser');
@@ -59,7 +60,7 @@ async function main() {
     let ready = false;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(origin + '/privacy')).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 200)); }
     assert.ok(ready);
-    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
+    browser = await chromium.launch(launchOptions({ preferWindowsEdge: true }));
     const context = await browser.newContext({ timezoneId: 'Asia/Tokyo' });
     await context.route('**/*', route => { const u = new URL(route.request().url()); return ['localhost', '127.0.0.1'].includes(u.hostname) || ['data:', 'blob:'].includes(u.protocol) ? route.continue() : route.abort(); });
     const exp = Math.floor(Date.now() / 1000) + 3600, session = { access_token: ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp })).toString('base64url'), 'fixture'].join('.'), refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user };

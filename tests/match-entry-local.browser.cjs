@@ -5,8 +5,8 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const assert = require('node:assert/strict'), { spawn } = require('node:child_process');
 const { Client } = require(process.env.PG_MODULE || 'pg');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const raw = fs.readFileSync(process.env.LOCAL_SUPABASE_KEYS);
-const keys = JSON.parse(raw.toString(raw[0] === 255 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''));
+const { readFixtureText } = require('./read-fixture-text.cjs');
+const keys = JSON.parse(readFixtureText(process.env.LOCAL_SUPABASE_KEYS));
 assert.equal(keys.API_URL, 'http://127.0.0.1:57321');
 assert.equal(keys.DB_URL, 'postgresql://postgres:postgres@127.0.0.1:57322/postgres');
 const db = new Client({ host: '127.0.0.1', port: 57322, user: 'postgres', password: 'postgres', database: 'postgres' });

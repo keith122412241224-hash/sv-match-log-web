@@ -2,7 +2,9 @@
 // Local synthetic HTTP boundary only. No database, real credentials or remote writes.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const nativeFetch=fetch;require('./register.cjs');globalThis.fetch=nativeFetch;
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),sharp=require('sharp');
+const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
+const chromium = loadChromium();
+const sharp = require('sharp');
 const f=require('./environment-dashboard-v4-fixture.cjs'),{analysisFixture}=require('./analysis-browser-fixture.cjs'),{aggregates}=require('./obs-matchups-fixture.cjs');
 const {periodFixture}=require('./period-report-fixture.cjs');
 const origin='http://localhost:3397',out=path.resolve(process.env.THEME_OUTPUT||'build/theme'),environments=f.environments,decks=f.decks;
@@ -57,7 +59,7 @@ async function main(){
   let browser;
   try{
     let ready=false;for(let i=0;i<100;i++){try{if((await fetch(origin+'/privacy')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,200));}assert(ready);
-    browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+    browser=await chromium.launch(launchOptions({ preferWindowsEdge: true }));
     const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'Asia/Tokyo',colorScheme:'dark'});
     await context.route('**/*',route=>{const u=new URL(route.request().url());return ['localhost','127.0.0.1'].includes(u.hostname)||['data:','blob:'].includes(u.protocol)?route.continue():route.abort();});
     const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('dialog',d=>d.accept());
