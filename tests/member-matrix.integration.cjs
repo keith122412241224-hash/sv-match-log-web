@@ -54,8 +54,13 @@ const catalog=async database=>({
     functions:(await database.query("select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid) args,pg_get_functiondef(p.oid) def,p.proacl::text acl from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname<>'get_member_matchup_aggregates_v1' order by 1,2,3")).rows
   });
 test('member matrix: introduction and later migrations preserve existing policies, table grants and functions', {timeout:180000}, async t=>{
-  const {setup}=require('./match-mutations-db.cjs');let before;
-  const {db}=await setup({seed:false,beforeMigration:async(database,file)=>{if(file===h.migration.split('/').at(-1))before=await catalog(database);},afterMigration:async(database,file)=>{
+  const {setup}=require('./match-mutations-db.cjs');
+  const effectiveMigration = '20261201070537_effective_environment_periods.sql';
+  let before, beforeEffective;
+  const {db}=await setup({seed:false,beforeMigration:async(database,file)=>{
+    if(file===h.migration.split('/').at(-1))before=await catalog(database);
+    if(file===effectiveMigration)beforeEffective=await catalog(database);
+  },afterMigration:async(database,file)=>{
     if(file===h.migration.split('/').at(-1))assert.deepEqual(await catalog(database),before);
     if(file==='20261022050000_analysis_deck_sets.sql'){
       require('./analysis-deck-multi-scope.cjs').assertReviewed('supabase/migrations/'+file);
@@ -91,6 +96,24 @@ test('member matrix: introduction and later migrations preserve existing policie
       assert.equal(added.length,2);
       assert.deepEqual({...current,functions:current.functions.filter(f=>f.proname!=='get_environment_trend_aggregates_v1')},before,'later trend RPC preserves every existing policy/grant/function');
       before=current;
+    }
+    if (file === effectiveMigration) {
+      const path = 'supabase/migrations/' + file;
+      const sql = fs.readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+      require('./theme-source.cjs').beforeEffective(path, sql);
+      const bodies = new Map([...sql.matchAll(/create or replace function private\.(\w+)\([\s\S]*?\bas\s+(\$\w*\$)([\s\S]*?)\2;/gi)]
+        .map(match => [match[1], match[3]]));
+      assert.deepEqual([...bodies.keys()].sort(), ['current_public_encounters', 'get_environment_dashboard_aggregates_v4']);
+      // PostgreSQL normalizes the delimiter in pg_get_functiondef. Replace only
+      // the body in the oracle, retaining the signature, security options and ACL.
+      const withReviewedBodies = functions => functions.map(row => {
+        if (row.nspname !== 'private' || !bodies.has(row.proname)) return row;
+        const def = row.def.replace(/\nAS \$function\$[\s\S]*\$function\$\n$/, () => '\nAS $function$' + bodies.get(row.proname) + '$function$\n');
+        assert.notEqual(def, row.def);
+        return { ...row, def };
+      });
+      assert.deepEqual(await catalog(database), { ...beforeEffective, functions: withReviewedBodies(beforeEffective.functions) });
+      before.functions = withReviewedBodies(before.functions);
     }
   }});
   t.after(()=>db.close());

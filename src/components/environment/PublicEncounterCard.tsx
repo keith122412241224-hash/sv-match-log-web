@@ -47,7 +47,7 @@ function EncounterCard({ environment, snapshot }: { environment?: { name: string
           </dl>
         </> : <p className={styles.pending}>
           <Hourglass size={24} strokeWidth={1.5} aria-hidden="true" />
-          新環境のデータを集計中
+          {environment ? "現在表示できる集計データはありません。" : "新環境のデータを集計中"}
         </p>}
         <Link href="/login" className={styles.link}>
           <span>詳しい環境データを見る<span className="inline-block text-xs">（無料ログイン）</span></span>

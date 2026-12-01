@@ -1,0 +1,14 @@
+{
+  "src/components/creator/CorrelationEditor.tsx": "e6d52a52cb8a8cd005890ed05ff0164e117f4cf7abce856ef5f6ddd006241c26",
+  "src/components/environment/EnvironmentData.tsx": "9e1e9c0a820452fc202d3e83a263d1134db0772433cc71c22214d6d5606e9088",
+  "src/components/environment/ObsEnvironmentView.tsx": "094a502e7bbbbaeff4c508d1a03f298c6acd7fa77fe57d867a90c0da6dfcff94",
+  "src/components/environment/PublicEncounterCard.tsx": "aa63f42d54ebea78c924f8f3985d14a92a339df365ef8919b875f24a8e1fa941",
+  "src/lib/creator/matchup-data.ts": "6269c14400b00762526e7b4fb8e18b81fdcb869102bf65a3369eaa444b45d89a",
+  "src/lib/creator/matchup-server.ts": "23e52ac67aa166d5f28d749c69351cd6c6f311dceed36b3078671a3dc62a39a5",
+  "src/lib/environment-dashboard-period.ts": "fdc83a1e89d25db963608f6d19d36d6e790697f21996e74e346d88879bc89959",
+  "src/lib/environment-dashboard-v4.ts": "d450d70697eb29dd6020938f0fe8aed6159a93800cf371dbef329e17a74eb5ea",
+  "src/lib/environment-trends.ts": "2ec0269d1798c7471c92499aaca7daaf7ce588668f61989dd2bec4a114962d1a",
+  "src/lib/postgres-timestamp.ts": "bf6192e0605eb2d83a86f9bcb1c041d6d8114e461412e4bffe04dbb7452dfa71",
+  "src/lib/public-encounter-snapshot.ts": "06d86d3123d5e799f4f8c874c826e0113733a938c96aa4d186a06e10929b6095",
+  "supabase/migrations/20261201070537_effective_environment_periods.sql": "dc42610097ee9c1ada41edd7b00d28e416c2d6e10117086c9fcdfe9a07d71e97"
+}

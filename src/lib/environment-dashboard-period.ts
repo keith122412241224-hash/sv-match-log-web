@@ -1,3 +1,5 @@
+import { formatJstDateTime } from "@/lib/utils";
+import { timestampMicros } from "@/lib/postgres-timestamp";
 import { ENVIRONMENT_PERIODS } from "@/lib/environment-dashboard";
 import { serializeRankSelection, type RankSelection } from "@/lib/rank-selection";
 
@@ -16,4 +18,10 @@ export function dashboardPeriodLabel(period: DashboardPeriodV4) {
 }
 export function environmentHrefV4(selection: DashboardSelectionV4) {
   return `/environment?${new URLSearchParams({ environment: selection.environment, period: selection.period, ranks: serializeRankSelection(selection.ranks) })}`;
+}
+
+export function formatDashboardRange(start: string | null, end: string, note = "（JST・終了時刻を含まない）") {
+  if (start !== null && timestampMicros(start) === timestampMicros(end)) return "対象期間なし";
+  const from = start === null ? "環境全期間" : formatJstDateTime(start);
+  return `${from} ～ ${formatJstDateTime(end)}${note}`;
 }

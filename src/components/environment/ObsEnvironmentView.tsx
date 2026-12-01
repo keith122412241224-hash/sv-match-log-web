@@ -1,8 +1,7 @@
-import { dashboardPeriodLabel } from "@/lib/environment-dashboard-period";
+import { dashboardPeriodLabel, formatDashboardRange } from "@/lib/environment-dashboard-period";
 import { buildEnvironmentViewV4, type EnvironmentDashboardV4 } from "@/lib/environment-dashboard-v4";
 import { formatEnvironmentPercent as percent } from "@/lib/environment-dashboard";
 import { ATOMIC_RANK_GROUPS, getRankSelectionLabel } from "@/lib/rank-selection";
-import { formatJstDateTime } from "@/lib/utils";
 import styles from "./ObsEnvironmentView.module.css";
 import { ObsMatchupMatrix } from "./ObsMatchupMatrix";
 import type { ObsMatchups } from "@/lib/obs-environment-matchups";
@@ -40,7 +39,7 @@ export function ObsEnvironmentView({ data, environmentName, matchups, embedded =
       </header>
       <Ranking title="遭遇率TOP5" rows={view.encounters} metric="encounterRate" total={data.current.total.totalMatches} />
       <Ranking title="勝率TOP5" rows={view.wins} metric="winRate" total={data.current.total.totalMatches} />
-      {data.previous && <div className={styles.trends}>
+      {data.previous && data.comparison !== "partial_period" && <div className={styles.trends}>
         {([["増加TOP3", view.increases, "increase"], ["減少TOP3", view.decreases, "decrease"]] as const).map(([title, rows, direction]) => <section key={title} aria-label={title} className={styles[direction]}>
           <h2>{title}<span>順位：遭遇率の前期間比 ／ 表示：当期の遭遇率・対戦数</span></h2>
           {rows.length ? <ol>{rows.map(row => <li key={row.key}>
@@ -50,8 +49,9 @@ export function ObsEnvironmentView({ data, environmentName, matchups, embedded =
             : <p className={styles.empty}>{data.previous?.total.status === "no_data" ? "前の期間のデータがありません。" : data.current.total.status === "no_data" ? "今の期間のデータがありません。" : `比較できる${direction === "increase" ? "増加" : "減少"}データがありません。`}</p>}
         </section>)}
       </div>}
+      {data.comparison === "partial_period" && <p>環境開始により同じ長さの前期間を確保できないため、前期間比は表示しません。</p>}
       <footer className={styles.footer}>
-        <span>{formatJstDateTime(data.dataThrough)}まで（JST）</span>
+        <span>{formatDashboardRange(data.current.start, data.current.end)}</span>
         <span>勝率TOP5：対象登録戦績10件以上</span>
       </footer>
     </div>

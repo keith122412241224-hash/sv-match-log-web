@@ -14,7 +14,8 @@ export async function getCreatorMatchups(client: SupabaseClient, selectionInput:
   const imageDecks:Record<string,string|null>=Object.fromEntries((images.data??[]).map(i=>[i.id,i.archetype_id]));
   const dashboard=await getEnvironmentDashboard(selection);
   const decks=[...new Set(Object.values(imageDecks).filter((id):id is string=>!!id))].map(id=>({id,name:id,class_name:""}));
-  const meta={selection,start:dashboard.current.start,end:dashboard.current.end,aggregatedAt:dashboard.aggregatedAt,imageDecks};
+  const meta={selection,start:dashboard.current.start,end:dashboard.current.end,aggregatedAt:dashboard.aggregatedAt,
+    ...(dashboard.environmentStart ? { effective:true as const } : {}), imageDecks};
   if (!decks.length) return {...meta,cells:[]};
   const {data,error}=await client.rpc("get_analysis_aggregates_v3_exclusive",{
     p_environment_id:dashboard.environmentId,p_played_from:dashboard.current.start,p_played_to:dashboard.current.end,

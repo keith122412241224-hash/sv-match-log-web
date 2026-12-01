@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import type { CreatorImage, TierWork } from "@/lib/creator/model";
 import { boundNode, newCorrelationDocument, parseCorrelation, removeNode, type CorrelationDocument, type CorrelationEdge, type CorrelationNode, type CorrelationWork } from "@/lib/creator/correlation";
 import { linkedDeck, matchupCandidates, sameSelection, withAutomaticData, type DataSelection, type MatchupCandidate, type MatchupData } from "@/lib/creator/matchup-data";
-import { DASHBOARD_PERIODS, dashboardPeriodLabel } from "@/lib/environment-dashboard-period";
+import { DASHBOARD_PERIODS, dashboardPeriodLabel, formatDashboardRange } from "@/lib/environment-dashboard-period";
 import { RANK_ATOMS } from "@/lib/rank-selection";
 import { RankMultiSelect } from "@/components/RankMultiSelect";
 import { formatJstDateTime } from "@/lib/utils";
@@ -85,7 +85,9 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     if(edge.dataSource!=="auto")return "手動入力";
     if(!snapshot)return "未取得 — データを更新してください。手動入力にも切り替えられます。";
     if(!sameSelection(selection,snapshot.selection)||a!==snapshot.sourceDeckId||b!==snapshot.targetDeckId)return "条件が変更されています — 表示中の値を更新するには「データを更新」を押してください。";
-    return `${edge.matchCount===0?"データなし · ":""}${snapshot.start === null ? "環境全期間" : formatJstDateTime(snapshot.start)} 〜 ${formatJstDateTime(snapshot.end)}（終了時刻を含まない）· 取得 ${formatJstDateTime(snapshot.aggregatedAt)}`;
+    const range = snapshot.effective ? formatDashboardRange(snapshot.start, snapshot.end)
+      : `${snapshot.start === null ? "環境全期間" : formatJstDateTime(snapshot.start)} 〜 ${formatJstDateTime(snapshot.end)}（終了時刻を含まない）`;
+    return `${edge.matchCount===0?"データなし · ":""}${range} · 取得 ${formatJstDateTime(snapshot.aggregatedAt)}`;
   }
   const obsQuery = transparent ? "?transparent=1" : "";
   return <main className={styles.page}>

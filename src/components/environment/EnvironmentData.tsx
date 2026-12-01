@@ -1,6 +1,6 @@
 "use client";
 
-import { dashboardPeriodLabel } from "@/lib/environment-dashboard-period";
+import { dashboardPeriodLabel, formatDashboardRange } from "@/lib/environment-dashboard-period";
 import { useState, type ReactNode } from "react";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { ClassIcon, isShadowverseClass } from "@/components/ClassIcon";
@@ -85,7 +85,9 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
   // Filter the displayed catalog only; registration totals and rates keep their original population.
   const activeDecks = new Set(activeDeckIds);
   const visibleRows = view.rows.filter(d => d.key !== "unclassified" && activeDecks.has(d.key));
-  const filteredRows = filterEnvironmentDeckRows(visibleRows, options);
+  const comparable = Boolean(data.previous) && data.comparison !== "partial_period";
+  const displayOptions = comparable ? options : { ...options, trend: "all" as const, sort: options.sort === "delta" ? "encounter" as const : options.sort };
+  const filteredRows = filterEnvironmentDeckRows(visibleRows, displayOptions);
   const groups = options.grouped ? classNames.map(name => ({ name, rows: filteredRows.filter(row => deckClass(row) === name) })).filter(group => group.rows.length) : [{ name: "", rows: filteredRows }];
   const noRanking = "表示できるデータがありません。";
   return <>
@@ -94,12 +96,13 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
       <dl className="mb-3"><dt className="font-semibold">登録戦績</dt>
         <dd className="mt-1 break-words text-4xl font-bold leading-tight tabular-nums text-sky-800 sm:text-5xl">{total.status === "available" ? `${integer(total.totalMatches)}件` : "データなし"}</dd>
       </dl>
+      {data.comparison === "partial_period" && <p className="mt-2 text-xs text-muted">環境開始により同じ長さの前期間を確保できないため、前期間比は表示しません。</p>}
       <details>
         <summary className="min-h-11 w-fit cursor-pointer rounded py-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700">集計の詳細</summary>
         <div>
           <p className="mt-2">集計対象：{formatJstDateTime(data.dataThrough)}まで（JST）</p>
-          {data.current.start !== null && <p className="mt-1 text-xs text-muted">今期：{formatJstDateTime(data.current.start)} ～ {formatJstDateTime(data.current.end)}（終了時刻は含みません）</p>}
-          {data.previous && <p className="mt-1 text-xs text-muted">前期間：{formatJstDateTime(data.previous.start)} ～ {formatJstDateTime(data.previous.end)}（JST）</p>}
+          {data.current.start !== null && <p className="mt-1 text-xs text-muted">今期：{formatDashboardRange(data.current.start, data.current.end, "（終了時刻は含みません）")}</p>}
+          {data.previous && <p className="mt-1 text-xs text-muted">前期間：{formatDashboardRange(data.previous.start, data.previous.end, "（JST）")}</p>}
           {data.endSource === "configured" && <p className="mt-1 text-xs text-muted">集計基準：設定した集計終了時点（{formatJstDateTime(data.dataThrough)} JST）</p>}
           {data.period === "all" && <p className="mt-1 text-xs text-muted">全期間では前期間比較を行いません。終了時刻は含みません。</p>}
           <p className="mt-2 text-xs text-muted">{data.endSource !== "configured" && "30分単位の集計対象時刻です。"}ランクは登録者の対戦時点の条件で、「すべて」は未登録も含みます。</p>
@@ -118,7 +121,7 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
           <span className="min-w-0 break-words text-sm font-semibold">{i + 1}. {d.name}</span><div><WinText row={d} /><p className="mt-1 text-sm text-muted">対象戦績数{integer(d.current.winrate.evaluationCount!)}件</p></div>
         </li>)}</ol> : <p className="text-sm text-muted">{noRanking}</p>}
       </Panel>
-      {data.previous && ([ ["増加TOP3", view.increases], ["減少TOP3", view.decreases] ] as const).map(([title, rows]) => <Panel key={title} title={title}>
+      {comparable && ([ ["増加TOP3", view.increases], ["減少TOP3", view.decreases] ] as const).map(([title, rows]) => <Panel key={title} title={title}>
         <p className="mb-4 text-xs text-muted">前の期間より遭遇率が{title === "増加TOP3" ? "増えた" : "減った"}デッキを表示します。</p>
         {rows.length ? <ol className="space-y-4">{rows.map(d => <li key={d.key}><p className="mb-1 break-words text-sm font-semibold">{d.name}</p>{d.trend && <TrendText trend={d.trend} />}</li>)}</ol>
           : <p className="text-sm text-muted">{data.previous?.total.status === "no_data" ? "前の期間のデータがありません。" : total.status === "no_data" ? "今の期間のデータがありません。" : `比較できる${title === "増加TOP3" ? "増加" : "減少"}データがありません。`}</p>}
@@ -140,13 +143,13 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
       </fieldset>
       <div className="mb-4 grid min-w-0 gap-3 sm:grid-cols-3">
         <label className="grid min-w-0 gap-2 text-sm font-semibold">前期間比較
-          <select value={options.trend} disabled={!data.previous} onChange={e => setOptions({ ...options, trend: e.target.value as DeckOptions["trend"] })} className="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-base disabled:bg-slate-100">
+          <select value={displayOptions.trend} disabled={!comparable} onChange={e => setOptions({ ...options, trend: e.target.value as DeckOptions["trend"] })} className="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-base disabled:bg-slate-100">
             {trendOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label className="grid min-w-0 gap-2 text-sm font-semibold">並び替え
-          <select value={options.sort} onChange={e => setOptions({ ...options, sort: e.target.value as DeckOptions["sort"] })} className="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-base">
-            {sortOptions.map(([value, label]) => <option key={value} value={value} disabled={value === "delta" && !data.previous}>{label}</option>)}
+          <select value={displayOptions.sort} onChange={e => setOptions({ ...options, sort: e.target.value as DeckOptions["sort"] })} className="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-base">
+            {sortOptions.map(([value, label]) => <option key={value} value={value} disabled={value === "delta" && !comparable}>{label}</option>)}
           </select>
         </label>
         <fieldset className="min-w-0"><legend className="mb-2 text-sm font-semibold">表示形式</legend><div className="flex flex-wrap gap-1">
@@ -159,7 +162,7 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
       {filteredRows.length === 0 && <p className="mb-4 text-sm text-muted">{visibleRows.length === 0 ? "この期間に対象戦績のあるデッキがありません。" : "条件に一致するデッキがありません。表示条件を変更するか、リセットしてください。"}</p>}
       {groups.map(group => <div key={group.name} className="mb-5 last:mb-0">
         {options.grouped && <h3 className="mb-3 rounded-md bg-slate-100 px-3 py-2 font-bold">{group.name}（{group.rows.length}件）</h3>}
-        <DeckRows rows={group.rows} total={total.totalMatches} comparison={Boolean(data.previous)} grouped={options.grouped} />
+        <DeckRows rows={group.rows} total={total.totalMatches} comparison={comparable} grouped={options.grouped} />
       </div>)}
     </Panel>
   </>;

@@ -28,9 +28,23 @@ const publicEncounterAdded = new Set([
   'src/lib/public-encounter-snapshot.ts',
   'supabase/migrations/20261126105932_public_encounter_top3.sql'
 ]);
+// Validate the complete live source before projecting through older byte-for-byte scope tests.
+const effectiveBase = 'b799c2ffbd5ab8c68d870299d65f2e04fba2a988';
+const effectiveHashes = require('./fixtures/effective-period-hashes.json');
+const effectiveAdded = ['src/lib/postgres-timestamp.ts', 'supabase/migrations/20261201070537_effective_environment_periods.sql'];
+const effectiveOriginals = new Map();
+function beforeEffective(file, source) {
+  if (!Object.hasOwn(effectiveHashes, file)) return source;
+  const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
+  assert.equal(hash, effectiveHashes[file], 'unreviewed effective period change: ' + file);
+  if (effectiveAdded.includes(file)) return '';
+  if (!effectiveOriginals.has(file)) effectiveOriginals.set(file, gitSource(effectiveBase, file));
+  return effectiveOriginals.get(file);
+}
 const publicEncounterSources = new Map();
 function assertPublicEncounterSource(file, source = fs.readFileSync(file, 'utf8')) {
   assert.ok(file === landingPage || publicEncounterAdded.has(file), 'not a reviewed public encounter file: ' + file);
+  source = beforeEffective(file, source);
   if (!publicEncounterSources.has(file)) {
     const revision = file === landingPage ? publicEncounterLanding : publicEncounterRefresh;
     const expected = file.endsWith('.sql')
@@ -109,7 +123,7 @@ function beforeLegal(file, source) {
   return legalSources.get(file);
 }
 function readBeforeGoogleLogin(file, source) {
-  source = beforeLegal(file, source);
+  source = beforeLegal(file, beforeEffective(file, source));
   source = readBeforePatch(file, source, '1b93054c4c0c09b63c3393fdb6df024ef3fa8f98', pkceConfirmChanges, pkceConfirmSources);
   source = readBeforePatch(file, source, '00a91b06fc7561a6e4b74975a94a031b1a6d2ed2', signupNoticeChanges, signupNoticeSources);
   return readBeforePatch(file, source, '7a14e7e73a1374765bccd8a04af86a3cd15a60b2', googleLoginChanges, googleLoginSources);
@@ -161,6 +175,7 @@ function readBeforeTheme(file) {
 function historicalFiles(files, ref) {
   // Every theme file is verified before excluding its reviewed delta. Unknown
   // files stay in the result, so existing inventory guards still reject them.
+  for (const file of Object.keys(effectiveHashes)) beforeEffective(file, fs.readFileSync(file, 'utf8'));
   for (const file of changes.keys()) assertReviewed(file);
   for (const file of authScreenChanges.keys()) {
     if (!changes.has(file)) readBeforeTheme(file);
@@ -176,8 +191,9 @@ function historicalFiles(files, ref) {
       assert.equal(normalize(fs.readFileSync(file, 'utf8')), applyExact('', googleChange.section));
       return false;
     }
+    if (effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
-    if (ref && (authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
+    if (ref && (Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
     }
     if (!ref || !changes.has(file)) return true;
@@ -186,4 +202,4 @@ function historicalFiles(files, ref) {
     return reviewed(file).before !== gitSource(ref, file);
   });
 }
-module.exports = { base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };
+module.exports = { effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };

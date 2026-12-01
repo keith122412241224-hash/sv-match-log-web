@@ -58,3 +58,32 @@ test('Creator snapshot accepts NULL only for all-time and preserves fixed snapsh
   const fixed = { ...snapshot, selection: { ...selection, period: '7d' }, start: payload('7d').current.start };
   assert.deepEqual(parseDataSnapshot(fixed), fixed);
 });
+
+test('short previous periods retain both ranges and suppress trend rankings, even with observations', () => {
+  const data = payload('7d');
+  const request = { ...selection, period: '7d' };
+  const nominalStart = data.previous.start;
+  data.environmentStart = new Date(Date.parse(nominalStart) + 60000).toISOString();
+  data.previous.start = data.environmentStart;
+  data.comparison = 'partial_period';
+  const parsed = parse(data, request);
+  for (const Component of [EnvironmentData, ObsEnvironmentView]) {
+    const html = render(React.createElement(Component, { data: parsed, activeDeckIds: fixture.decks.map(d => d.id), environmentName: 'test' }));
+    assert.match(html, /同じ長さの前期間を確保できない/);
+    assert.doesNotMatch(html, /増加TOP3|減少TOP3|>前期間比較<\/th>/);
+  }
+  assert.throws(() => parse({ ...data, comparison: 'previous_period' }, request));
+  assert.throws(() => parse({ ...data, previous: { ...data.previous, start: nominalStart } }, request));
+});
+
+test('new Creator snapshots round-trip bounded all-time, empty and sub-millisecond ranges', () => {
+  const end = '2026-11-26T08:00:00.000001Z';
+  const snapshot = { effective: true, selection, start: '2026-11-26T08:00:00Z', end,
+    aggregatedAt: end, sourceDeckId: fixture.decks[0].id, targetDeckId: fixture.decks[1].id };
+  for (const start of [snapshot.start, end]) {
+    assert.deepEqual(parseDataSnapshot({ ...snapshot, start }), { ...snapshot, start });
+  }
+  assert.throws(() => parseDataSnapshot({ ...snapshot, start: '2026-11-26T08:00:00.000002Z' }));
+  assert.throws(() => parseDataSnapshot({ ...snapshot, aggregatedAt: snapshot.start }));
+  assert.throws(() => parseDataSnapshot({ ...snapshot, start: null }));
+});
