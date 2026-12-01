@@ -133,3 +133,196 @@ test('public encounters match member rankings, cache boundaries and anonymous pe
       assert.equal(await getPublicEncounterSnapshot(environment),null);
   });
 });
+
+test('public and member counts cover the effective environment period', async t => {
+  // Freeze PostgreSQL's clock in the WASM fixture. All application migrations,
+  // input triggers, cache reads and role checks run with their real definitions.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T05:38:00Z') });
+  const { db, ids, claim } = await require('./match-mutations-db.cjs').setup();
+  t.after(() => db.close());
+  // Exercise PostgreSQL's session zone too when the regression runs under TZ.
+  await db.query("select set_config('TimeZone',$1,false)", [process.env.TZ || 'UTC']);
+  const opening = '2026-11-26T08:00:00Z';
+  const end = '2026-12-01T05:30:00Z';
+  await db.exec('delete from public.matches');
+  await db.query(`update public.environments set start_date='2026-11-26',
+    match_input_start_at=$1, created_at='2026-11-25T00:00Z' where id=$2`, [opening, ids.env]);
+  await db.query("update public.environments set created_at='2026-11-01T00:00Z' where id=$1", [ids.env2]);
+
+  const member = async (period, user = ids.b) => {
+    await claim(user);
+    const { rows } = await db.query('select public.get_environment_dashboard_aggregates_v4($1,$2) as data', [ids.env, period]);
+    return parseEnvironmentDashboardV4(rows[0].data, { environment: ids.env, period, ranks: RANK_ATOMS });
+  };
+  const publicSnapshot = async () => {
+    await claim(null);
+    return (await db.query('select public.get_current_public_encounters($1) as data', [ids.env])).rows[0].data;
+  };
+  const insert = async (time, result, env = ids.env, reversed = false) => {
+    await claim(ids.a);
+    const [pilot, opponent] = reversed ? [ids.arch2, ids.arch] : [ids.arch, ids.arch2];
+    await db.query(`insert into public.matches
+      (user_id,environment_id,my_deck_id,opponent_deck_id,my_archetype_id,opponent_archetype_id,result,turn_order,played_at)
+      values ($1,$2,$3,$4,$5,$6,$7,'first',$8)`, [ids.a, env, ids.deck, ids.deck2, pilot, opponent, result, time]);
+  };
+
+  await t.test('overlap with zero matches', async () => {
+    const { current } = await member('7d');
+    assert.equal(current.total.status, 'no_data');
+    assert.ok(Date.parse(current.start) < Date.parse(current.end));
+    assert.equal(await publicSnapshot(), null);
+  });
+  // Keep the cached empty projection until the normal refresh interval expires.
+  t.mock.timers.tick(5 * 60 * 1000);
+  for (const time of [opening, '2026-11-26T14:59:59.999999Z', '2026-11-26T15:00Z',
+    '2026-11-27T00:00Z', '2026-11-28T00:00Z', '2026-11-29T00:00Z',
+    '2026-11-30T05:30Z', '2026-11-30T12:00Z']) await insert(time, 'win');
+  await insert('2026-12-01T00:00Z', 'lose');
+  await insert('2026-12-01T05:29:59.999999Z', 'lose');
+  await insert(end, 'win'); // exclusive cutoff
+  await insert(opening, 'win', ids.env2); // different ID, same timestamp
+  await insert('2026-11-25T23:00Z', 'lose');
+  await insert('2026-11-26T07:59:59.999999Z', 'win', ids.env, true);
+
+  await t.test('one day entirely inside the environment, including the lower endpoint', async () => {
+    assert.equal((await member('24h')).current.total.totalMatches, 4);
+  });
+  async function renderPublicCard(t) {
+    await db.exec('reset role');
+    const { rows } = await db.query('select to_jsonb(e) as env from public.environments e where id=$1', [ids.env]);
+    const snapshot = await publicSnapshot();
+    t.mock.method(require('../src/lib/data'), 'getInputEnabledEnvironments', async () => [rows[0].env]);
+    t.mock.method(server, 'createSupabaseServerClient', async () => ({ rpc: async () => ({ data: snapshot, error: null }) }));
+    const cssLoader = require.extensions['.css'];
+    require.extensions['.css'] = module => { module.exports = {}; };
+    t.after(() => {
+      if (cssLoader) require.extensions['.css'] = cssLoader;
+      else delete require.extensions['.css'];
+    });
+    const { PublicEncounterCard } = require('../src/components/environment/PublicEncounterCard');
+    const { renderToReadableStream } = require('react-dom/server');
+    const stream = await renderToReadableStream(require('react').createElement(PublicEncounterCard));
+    await stream.allReady;
+    return new Response(stream).text();
+  }
+  await t.test('public card shows the effective JST timestamps for the selected environment', async t => {
+    const markup = await renderPublicCard(t);
+    const times = [...markup.matchAll(/<time [^>]*>([^<]+)<\/time>/g)].map(match => match[1]);
+    assert.deepEqual(times.slice(0, 2), ['2026/11/26 17:00', '2026/12/01 14:30']);
+  });
+  await t.test('anonymous TOP3 counts only the ten matches at or after the opening', async () => {
+    const snapshot = await publicSnapshot();
+    assert.deepEqual({ matches: snapshot.totalMatches, topRate: snapshot.decks[0].encounterRate },
+      { matches: 10, topRate: 100 });
+  });
+  await t.test('member and administrator see the same ten eligible matches', async () => {
+    const ordinary = await member('7d');
+    const admin = await member('7d', ids.a);
+    assert.deepEqual(admin.current, ordinary.current);
+    const a = buildEnvironmentViewV4(ordinary).rows.find(row => row.key === ids.arch);
+    assert.deepEqual({ matches: ordinary.current.total.totalMatches, winRate: a.winRate },
+      { matches: 10, winRate: 80 });
+  });
+  await t.test('old cache keys miss even inside the existing five-minute TTL', async () => {
+    await db.exec('reset role');
+    await db.query(`update private.public_encounter_cache set period_start='2026-11-24T05:30Z',
+      snapshot=jsonb_set(snapshot,'{totalMatches}','12') where environment_id=$1`, [ids.env]);
+    const fresh = await publicSnapshot();
+    assert.equal(fresh.totalMatches, 10);
+    assert.equal(Date.parse(fresh.periodStart), Date.parse(opening));
+    assert.deepEqual(await publicSnapshot(), fresh);
+  });
+  await t.test('both comparison windows use their own intersection', async () => {
+    const week = await member('7d');
+    assert.equal(week.comparison, 'partial_period');
+    assert.equal(week.previous.start, week.previous.end);
+    assert.equal(week.previous.total.status, 'no_data');
+    const three = await member('3d');
+    assert.equal(three.comparison, 'partial_period');
+    assert.equal(Date.parse(three.previous.start), Date.parse(opening));
+    assert.equal(three.previous.end, three.current.start);
+    assert.ok(three.previous.total.totalMatches > 0);
+    assert.ok(buildEnvironmentViewV4(three).rows.every(row => row.trend === null));
+    assert.equal((await member('24h')).comparison, 'previous_period');
+  });
+  await t.test('OBS and creator fetch the dashboard interval and persist the actual matchup period', async t => {
+    const dashboard = await member('7d', ids.a);
+    const selection = { environment: ids.env, period: '7d', ranks: RANK_ATOMS };
+    const { getCreatorMatchups } = require('../src/lib/creator/matchup-server');
+    const { withAutomaticData } = require('../src/lib/creator/matchup-data');
+    const { newCorrelationDocument, parseCorrelation } = require('../src/lib/creator/correlation');
+    const { getObsEnvironmentMatchups } = require('../src/lib/obs-environment-matchups');
+    const { analysis } = require('./obs-matchups-db.cjs');
+    const images = [ids.arch, ids.arch2].map(id => ({ id, archetype_id: id }));
+    const client = {
+      from: name => {
+        assert.equal(name, 'creator_images');
+        return { select: () => ({ in: () => ({ data: images }) }) };
+      },
+      rpc: async (name, args) => {
+        if (name === 'get_environment_dashboard_aggregates_v4') return { data: dashboard };
+        assert.equal(name, 'get_analysis_aggregates_v3_exclusive');
+        assert.equal(args.p_environment_id, ids.env);
+        assert.equal(Date.parse(args.p_played_from), Date.parse(opening));
+        assert.equal(Date.parse(args.p_played_to), Date.parse(end));
+        assert.deepEqual(args.p_rank_filters, RANK_ATOMS);
+        assert.equal(args.p_include_reversed, true);
+        return { data: await analysis(db, dashboard, { combined: true }) };
+      }
+    };
+    t.mock.method(server, 'createSupabaseServerClient', async () => client);
+    const obs = await getObsEnvironmentMatchups(dashboard);
+    assert.deepEqual(obs.map(row => row.myDeck.id), [ids.arch2]); // Only B was encountered.
+    const data = await getCreatorMatchups(client, selection, images.map(i => i.id));
+    const doc = { ...newCorrelationDocument(), dataSelection: selection,
+      nodes: images.map((image, i) => ({ id: image.id, imageId: image.id, x: i * 100, y: 0, width: 80, height: 80 })) };
+    const edge = withAutomaticData(doc, { id: ids.match, origin: 'manual', label: '有利', visible: true,
+      sourceNodeId: ids.arch, targetNodeId: ids.arch2 }, data);
+    assert.deepEqual([edge.matchCount, edge.winRate], [10, 80]);
+    assert.equal(dashboard.decks.find(d => d.key === ids.arch).current.winrate.wins, 8);
+    for (const image of images) {
+      await db.query('insert into public.creator_images(id,name,object_path,archetype_id) values ($1,$2,$3,$4)',
+        [image.id, 'Test', image.id + '.png', image.archetype_id]);
+    }
+    const parsed = parseCorrelation({ ...doc, edges: [edge] });
+    await db.query('insert into public.creator_correlations(id,document) values ($1,$2)', [ids.env, parsed]);
+    const stored = (await db.query('select document from public.creator_correlations where id=$1', [ids.env])).rows[0].document;
+    const saved = parseCorrelation(stored).edges[0].dataSnapshot;
+    assert.equal(saved.effective, true);
+    assert.equal(saved.start, dashboard.current.start);
+    assert.equal(saved.end, dashboard.current.end);
+  });
+  await t.test('finished environment excludes the cutoff and later matches', async () => {
+    await db.exec('reset role');
+    await db.query("update public.environments set dashboard_end_at='2026-11-30T05:30Z' where id=$1", [ids.env]);
+    const all = await member('all');
+    assert.equal(all.endSource, 'configured');
+    assert.equal(all.current.total.totalMatches, 6);
+  });
+  await t.test('a fixed window starting exactly at the opening', async () => {
+    await db.exec('reset role');
+    await db.query("update public.environments set dashboard_end_at='2026-11-27T08:00Z' where id=$1", [ids.env]);
+    const day = await member('24h');
+    assert.equal(Date.parse(day.current.start), Date.parse(opening));
+    assert.equal(day.current.total.totalMatches, 4);
+  });
+  await t.test('a window ending at the opening has no overlap', async t => {
+    await db.exec('reset role');
+    await db.query('update public.environments set dashboard_end_at=$1 where id=$2', [opening, ids.env]);
+    const { current } = await member('7d');
+    assert.equal(current.total.status, 'no_data');
+    assert.equal(current.start, current.end);
+    const markup = await renderPublicCard(t);
+    assert.ok(markup.includes('現在表示できる集計データはありません。'));
+    assert.doesNotMatch(markup, /<time /);
+    assert.equal(require('../src/lib/environment-dashboard-period').formatDashboardRange(current.start, current.end), '対象期間なし');
+  });
+  await t.test('a later reopening preserves the master opening date, falling back to creation when undated', async () => {
+    await db.exec('reset role');
+    await db.query("update public.environments set match_input_start_at='2026-11-29T08:00Z',dashboard_end_at=null where id=$1", [ids.env]);
+    assert.equal(Date.parse((await member('all')).current.start), Date.parse('2026-11-25T15:00Z'));
+    await db.exec('reset role');
+    await db.query('update public.environments set start_date=null where id=$1', [ids.env]);
+    assert.equal(Date.parse((await member('all')).current.start), Date.parse('2026-11-25T00:00Z'));
+  });
+});

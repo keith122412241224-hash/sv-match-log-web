@@ -1,3 +1,4 @@
+import { timestampMicros } from "@/lib/postgres-timestamp";
 import { normalizeRankSelection, type RankSelection } from "@/lib/rank-selection";
 
 export const TREND_PERIODS = [
@@ -13,14 +14,6 @@ export type TrendDeck = { id: string; name: string; className: string; points: T
 export type EnvironmentTrends = { version: 1; environmentId: string; period: TrendPeriod; rankFilters: RankSelection; aggregatedAt: string; dataThrough: string; decks: TrendDeck[] };
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 function invalid(): never { throw new Error("推移データの形式が不正です。"); }
-// PostgreSQL timestamps retain six fractional digits. Date.parse alone truncates
-// a cutoff one microsecond after JST midnight to midnight and rejects that day.
-function timestampMicros(value: string): bigint {
-  const match = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
-  const milliseconds = Date.parse(value);
-  if (!match || !Number.isFinite(milliseconds)) return invalid();
-  return BigInt(milliseconds) * BigInt(1000) + BigInt((match[1] ?? "").padEnd(6, "0").slice(3));
-}
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
   return value as Record<string, unknown>;

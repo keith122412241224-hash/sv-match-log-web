@@ -1,3 +1,4 @@
+import { timestampMicros } from "@/lib/postgres-timestamp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type Deck = { name: string; encounterRate: number };
@@ -28,8 +29,8 @@ export async function getPublicEncounterSnapshot(environment: { id: string; name
     const { data, error } = await client.rpc("get_current_public_encounters", { p_expected_environment_id: environment.id });
     if (error || !record(data) || data.environmentName !== environment.name) return null;
     const { periodStart, periodEnd, updatedAt, totalMatches, decks } = data;
-    if (!timestamp(periodEnd) || !timestamp(updatedAt) || Date.parse(updatedAt) < Date.parse(periodEnd) ||
-      !(periodStart === null || (timestamp(periodStart) && Date.parse(periodStart) < Date.parse(periodEnd))) ||
+    if (!timestamp(periodEnd) || !timestamp(updatedAt) || timestampMicros(updatedAt) < timestampMicros(periodEnd) ||
+      !(periodStart === null || (timestamp(periodStart) && timestampMicros(periodStart) < timestampMicros(periodEnd))) ||
       typeof totalMatches !== "number" || !Number.isSafeInteger(totalMatches) || totalMatches < 1 ||
       !Array.isArray(decks) || !decks.length || decks.length > 3 || !decks.every(deck)) return null;
     return { periodStart, periodEnd, updatedAt, totalMatches, decks: decks.map(({ name, encounterRate }) => ({ name, encounterRate })) };

@@ -1,3 +1,4 @@
+import { timestampMicros } from "@/lib/postgres-timestamp";
 import { deckTrend, encounterRate, winRate } from "@/lib/environment-dashboard";
 import { DASHBOARD_PERIODS, type DashboardSelectionV4 } from "@/lib/environment-dashboard-period";
 import { normalizeRankSelection, serializeRankSelection, type RankSelection } from "@/lib/rank-selection";
@@ -9,17 +10,17 @@ type Winrate = Metric<{ targetRegistrations: number; evaluationCount: number; wi
 type DeckPeriod = { encounter: Encounter; winrate: Winrate };
 type DashboardPeriod = { start: string; end: string; total: Total };
 type FixedWindow = {
-  period: Exclude<DashboardSelectionV4["period"], "all">; comparison: "previous_period";
+  period: Exclude<DashboardSelectionV4["period"], "all">; comparison: "previous_period" | "partial_period";
   current: DashboardPeriod; previous: DashboardPeriod;
   decks: { key: string; name: string; className: string | null; current: DeckPeriod; previous: DeckPeriod }[];
 };
 type AllWindow = {
   period: "all"; comparison: "not_applicable";
-  current: { start: null; end: string; total: Total }; previous: null;
+  current: { start: string | null; end: string; total: Total }; previous: null;
   decks: { key: string; name: string; className: string | null; current: DeckPeriod; previous: null }[];
 };
 export type EnvironmentDashboardV4 = {
-  version: 4; environmentId: string; rankFilters: RankSelection;
+  version: 4; environmentStart?: string; environmentId: string; rankFilters: RankSelection;
   aggregatedAt: string; dataThrough: string; endSource: "now" | "configured";
 } & (FixedWindow | AllWindow);
 
@@ -46,12 +47,12 @@ function metric(value: unknown, fields: string[]) {
   }
   return v;
 }
-function period(value: unknown, all = false) {
+function period(value: unknown, unbounded = false) {
   const v = object(value, ["start", "end", "total"]);
   const total = metric(v.total, ["totalMatches"]) as Total;
   if (total.status === "available" && total.totalMatches! < 1) return invalid();
-  if (all && v.start !== null) return invalid();
-  return { start: all ? null : timestamp(v.start), end: timestamp(v.end), total };
+  if (unbounded && v.start !== null) return invalid();
+  return { start: unbounded ? null : timestamp(v.start), end: timestamp(v.end), total };
 }
 function deckPeriod(value: unknown, total: Total): DeckPeriod {
   const v = object(value, ["encounter", "winrate"]);
@@ -68,24 +69,41 @@ function deckPeriod(value: unknown, total: Total): DeckPeriod {
   return { encounter, winrate };
 }
 export function parseEnvironmentDashboardV4(value: unknown, selection: DashboardSelectionV4): EnvironmentDashboardV4 {
-  const v = object(value, ["version", "period", "rankFilters", "environmentId", "aggregatedAt", "dataThrough", "endSource", "comparison", "current", "previous", "decks"]);
+  const hasOpening = value !== null && typeof value === "object" && Object.hasOwn(value, "environmentStart");
+  const v = object(value, [...(hasOpening ? ["environmentStart"] : []), "version", "period", "rankFilters", "environmentId", "aggregatedAt", "dataThrough", "endSource", "comparison", "current", "previous", "decks"]);
   const ranks = normalizeRankSelection(v.rankFilters);
   if (v.version !== 4 || !DASHBOARD_PERIODS.some(p => p.value === v.period)
     || JSON.stringify(v.rankFilters) !== JSON.stringify(ranks) || serializeRankSelection(ranks) !== serializeRankSelection(selection.ranks)
     || !uuid(v.environmentId) || v.environmentId !== selection.environment || v.period !== selection.period) return invalid();
   const aggregatedAt = timestamp(v.aggregatedAt), dataThrough = timestamp(v.dataThrough);
-  const t = Date.parse(dataThrough), at = Date.parse(aggregatedAt);
+  const through = timestampMicros(dataThrough), at = timestampMicros(aggregatedAt);
+  const halfHour = BigInt(1800000000);
+  if (!["now", "configured"].includes(v.endSource as string) || through > at) return invalid();
+  if (v.endSource === "now" && (through % halfHour !== BigInt(0) || at >= through + halfHour)) return invalid();
+
+  // During rollout the pre-migration RPC still returns fixed windows (and NULL for all-time).
+  const environmentStart = hasOpening ? timestamp(v.environmentStart) : undefined;
+  const opening = environmentStart === undefined ? null : timestampMicros(environmentStart);
   const all = selection.period === "all";
-  if (v.comparison !== (all ? "not_applicable" : "previous_period")
-    || !["now", "configured"].includes(v.endSource as string) || t > at) return invalid();
-  if (v.endSource === "now" && (t % 1800000 !== 0 || at >= t + 1800000)) return invalid();
-  const current = period(v.current, all), previous = all ? null : period(v.previous);
-  if (Date.parse(current.end) !== t || (all && v.previous !== null)) return invalid();
-  if (!all) {
-    const span = DASHBOARD_PERIODS.find(p => p.value === selection.period)!.hours! * 3600000;
-    if (Date.parse(current.start!) !== t - span || Date.parse(previous!.end) !== t - span
-      || Date.parse(previous!.start!) !== t - 2 * span) return invalid();
+  const current = period(v.current, all && !hasOpening), previous = all ? null : period(v.previous);
+  if (timestampMicros(current.end) !== through || (all && v.previous !== null)) return invalid();
+  function checkStart(window: ReturnType<typeof period>, requested: bigint | null, end: bigint) {
+    const lower = opening !== null && (requested === null || opening > requested) ? opening : requested;
+    const start = lower !== null && lower > end ? end : lower;
+    if ((window.start === null ? null : timestampMicros(window.start)) !== start ||
+      (start === end && window.total.status !== "no_data")) invalid();
   }
+  const hours = DASHBOARD_PERIODS.find(p => p.value === selection.period)!.hours;
+  const span = hours === null ? null : BigInt(hours * 3600000000);
+  checkStart(current, span === null ? null : through - span, through);
+  let comparison = "not_applicable";
+  if (span !== null && previous) {
+    const boundary = through - span;
+    if (timestampMicros(previous.end) !== boundary) return invalid();
+    checkStart(previous, boundary - span, boundary);
+    comparison = opening !== null && opening > boundary - span ? "partial_period" : "previous_period";
+  }
+  if (v.comparison !== comparison) return invalid();
   if (!Array.isArray(v.decks)) return invalid();
   const seen = new Set<string>();
   const decks = v.decks.map(value => {
@@ -105,7 +123,7 @@ export function parseEnvironmentDashboardV4(value: unknown, selection: Dashboard
     const count = decks.filter(d => d[label]!.encounter.status === "available").reduce((sum, d) => sum + d[label]!.encounter.count!, 0);
     if (total.status === "available" && count > total.totalMatches!) return invalid();
   }
-  return { version: 4, endSource: v.endSource, comparison: v.comparison, period: selection.period, rankFilters: ranks, environmentId: selection.environment,
+  return { version: 4, ...(environmentStart ? { environmentStart } : {}), endSource: v.endSource, comparison: v.comparison, period: selection.period, rankFilters: ranks, environmentId: selection.environment,
     aggregatedAt, dataThrough, current, previous, decks } as EnvironmentDashboardV4;
 }
 
@@ -113,7 +131,7 @@ export function parseEnvironmentDashboardV4(value: unknown, selection: Dashboard
 export function buildEnvironmentViewV4(data: EnvironmentDashboardV4) {
   const rows = data.decks.filter(d => d.key !== "unclassified" && d.current.winrate.status === "available" && d.current.winrate.targetRegistrations! > 0)
     .map(d => ({ ...d, encounterRate: d.current.encounter.status === "no_data" && data.current.total.status === "available" ? 0 : encounterRate(d.current.encounter, data.current.total),
-      winRate: winRate(d.current.winrate), trend: d.previous && data.previous ? deckTrend({ ...d, previous: d.previous }, data.current.total, data.previous.total) : null }));
+      winRate: winRate(d.current.winrate), trend: data.comparison !== "partial_period" && d.previous && data.previous ? deckTrend({ ...d, previous: d.previous }, data.current.total, data.previous.total) : null }));
   const stable = (a: { key: string }, b: { key: string }) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   return {
     rows,
