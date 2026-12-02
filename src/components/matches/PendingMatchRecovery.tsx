@@ -14,7 +14,7 @@ import type { Deck, DeckArchetype, Environment, MatchResult, TurnOrder } from "@
 // when no environment accepts new matches.
 export function PendingMatchRecovery({ userId, environments, decks, archetypes, onSaved }: {
   userId?: string; environments: Environment[]; decks: Deck[]; archetypes: DeckArchetype[];
-  onSaved: (id: string, form: FormData) => void;
+  onSaved: (id: string, form: FormData, continuing: boolean, savedAt?: string) => Promise<void>;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<PendingMatchSubmission | null>(null);
@@ -49,11 +49,9 @@ export function PendingMatchRecovery({ userId, environments, decks, archetypes, 
       if (response.ok) {
         const rank = validateMatchRank(pending.fields);
         if (rank.ok) rememberLastRank(lastRankKey(userId, false), rank.value);
+        if (response.matchId) await onSaved(response.matchId, form, pending.nextAction === "continue", response.savedAt);
         if (pending.nextAction === "home") router.push("/");
-        else {
-          if (response.matchId) onSaved(response.matchId, form);
-          router.refresh();
-        }
+        else router.refresh();
       } else setMessage(response.message ?? "保存状態を確認できませんでした。再試行してください。");
     } catch (error) { setMessage(error instanceof Error ? error.message : "保存状態を確認できませんでした。再試行してください。"); }
   }

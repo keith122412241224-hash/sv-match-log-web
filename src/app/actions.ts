@@ -14,6 +14,7 @@ import type { MatchEditData, MatchMutationResult } from "@/lib/match-edit";
 type CreateMatchResult = {
   ok: boolean;
   matchId?: string;
+  savedAt?: string;
   message?: string;
   status?: "inserted" | "replayed" | "conflict" | "error";
 };
@@ -492,7 +493,7 @@ async function saveMatchFromForm(
       ok: false, status: "conflict", message: "この登録は別の内容で保存済みです。保存済みの戦績を確認してください。上書きはしていません。"
     };
     if (revalidate) revalidateMatchDerivedPaths();
-    return { ok: true, status: "replayed", matchId: row.id };
+    return { ok: true, status: "replayed", matchId: row.id, savedAt: row.created_at };
   };
   if (!existing) {
     // This precedes input-window/deck resolution: an already saved request can
@@ -556,7 +557,7 @@ async function saveMatchFromForm(
     : await supabase.from("matches").upsert(
       { ...values, user_id: user.id, request_id: requestId, played_at: new Date().toISOString() },
       { onConflict: "user_id,request_id", ignoreDuplicates: true }
-    ).select("id").maybeSingle();
+    ).select("id,created_at").maybeSingle();
   const { error } = response;
 
   if (error) {
@@ -579,7 +580,9 @@ async function saveMatchFromForm(
     revalidatePath("/admin/obs/environment");
   }
 
-  return existing ? { ok: true } : { ok: true, status: "inserted", matchId: response.data!.id };
+  if (existing) return { ok: true };
+  const inserted = response.data as Pick<Database["public"]["Tables"]["matches"]["Row"], "id" | "created_at">;
+  return { ok: true, status: "inserted", matchId: inserted.id, savedAt: inserted.created_at };
 }
 
 async function ensureCompatDecksForSelectedArchetypes(

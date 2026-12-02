@@ -11,6 +11,7 @@ import { RankFields } from "@/components/matches/RankFields";
 import { SaveToast, type SaveNotification } from "@/components/SaveToast";
 import { lastRankKey, readLastRank, rememberLastRank } from "@/lib/match-rank-preference";
 import { safeGetItem, safeSetItem } from "@/lib/browser-preferences";
+import { recentDeckKey, recentDeckIds, rememberRecentDeck } from "@/lib/recent-match-decks";
 import { EMPTY_RANK, validateMatchRank, type MatchRank } from "@/lib/match-rank";
 import type { MatchEditData, MatchMutationResult } from "@/lib/match-edit";
 import { Button } from "@/components/Button";
@@ -66,7 +67,7 @@ export function QuickMatchForm({
   userId?: string;
   onGuestSubmit?: (match: GuestMatchDraft) => { ok: boolean; message?: string };
   onSaveStart?: () => void;
-  onSaved?: (id: string, form: FormData) => void;
+  onSaved?: (id: string, form: FormData, continuing: boolean, savedAt?: string) => Promise<void>;
   confirmation?: ReactNode;
   initialMatch?: MatchEditData["match"];
   onEditSubmit?: (form: FormData, draft: GuestMatchDraft) => Promise<MatchMutationResult>;
@@ -133,6 +134,7 @@ export function QuickMatchForm({
     return () => window.removeEventListener(MATCH_SUBMISSION_EVENT, update);
   }, [guest, initialMatch, userId, dismissNotification]);
   const rankKey = lastRankKey(userId, guest);
+  const historyKey = recentDeckKey(userId, guest);
   useEffect(() => { if (!initialMatch) setRank(readLastRank(rankKey)); }, [rankKey, initialMatch]);
   function notify(kind: SaveNotification["kind"]) {
     setNotification({ id: ++notificationId.current, kind });
@@ -271,8 +273,8 @@ export function QuickMatchForm({
 
         if (response.ok) {
           if (submittedRank.ok) rememberLastRank(rankKey, submittedRank.value);
-          if (nextAction === "continue" && response.matchId && onSaved) onSaved(response.matchId, formData);
-          else notify("success");
+          if (response.matchId) await onSaved?.(response.matchId, formData, nextAction === "continue", response.savedAt);
+          if (nextAction === "home" || !response.matchId || !onSaved) notify("success");
           if (nextAction === "home") {
             notifyNavigationStart("/");
             startNavigation(() => router.push("/"));
@@ -327,6 +329,7 @@ export function QuickMatchForm({
       played_at: new Date().toISOString()
     });
     if (response?.ok) {
+      await rememberRecentDeck(historyKey, { matchId: null, deckId: selectedMyChoice.id, savedAt: new Date().toISOString() });
       rememberLastRank(rankKey, rankResult.value);
       setSaveState("saved");
       setSaveMessage("");
@@ -372,7 +375,8 @@ export function QuickMatchForm({
         <input name="environment_id" type="hidden" value={environmentId} />
       </div>
 
-      <DeckSelectDialog label="使用デッキ" decks={myChoices} value={myChoiceId} onChange={setMyChoiceId} />
+      <DeckSelectDialog label="使用デッキ" decks={myChoices} value={myChoiceId} onChange={setMyChoiceId}
+        getRecentIds={!initialMatch && historyKey ? () => recentDeckIds(historyKey) : undefined} />
 
       {usesArchetypes ? <>
         <input name="opponent_archetype_id" type="hidden" value={opponentArchetypeId} />

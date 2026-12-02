@@ -33,7 +33,8 @@ test('R2 actual authenticated actions, CHECK and rank-independent Phase 2-A/B/C 
  for(const rank of ranks){const f=form();for(const [k,v]of Object.entries(rank))if(v!==null)f.set(k,v);
  const inserted=await actions.createMatchInline(f);
  assert.equal(inserted.ok,true);
- assert.equal(inserted.matchId,(await db.query('select id from public.matches where user_id=$1 and request_id=$2',[user.id,f.get('request_id')])).rows[0].id);
+ const stored=(await db.query('select id,created_at from public.matches where user_id=$1 and request_id=$2',[user.id,f.get('request_id')])).rows[0];
+ assert.deepEqual({id:inserted.matchId,created_at:inserted.savedAt},stored);
  f.set('request_id',randomUUID());await assert.rejects(actions.createMatch(f),/REDIRECT:\/$/);
  const g=new FormData();g.set('guest_matches_json',JSON.stringify([{local_id:'guest-'+ranks.indexOf(rank),environment_id:env,my_deck_id:my,opponent_deck_id:opponent,result:'win',turn_order:'first',played_at:'2026-09-20T00:00:00Z',...rank}]));assert.deepEqual((await actions.importGuestMatches(g)).importedIds,['guest-'+ranks.indexOf(rank)]);
  }
@@ -41,9 +42,9 @@ test('R2 actual authenticated actions, CHECK and rank-independent Phase 2-A/B/C 
  const rows=(await db.query('select rank_tier,master_group,grandmaster_rating from public.matches')).rows;
  assert.equal(rows.length,53);assert.equal(rows.filter(r=>r.rank_tier===null).length,5);assert.equal(rows.filter(r=>r.grandmaster_rating==='none').length,3);
  for(const rank of ranks)assert.equal(rows.filter(r=>Object.keys(rank).every(k=>r[k]===rank[k])).length,rank.rank_tier===null?5:3);
- const saved=(await db.query('select id,request_id from public.matches where request_id is not null and rank_tier is null limit 1')).rows[0];
+ const saved=(await db.query('select id,request_id,created_at from public.matches where request_id is not null and rank_tier is null limit 1')).rows[0];
  const replay=form();replay.set('request_id',saved.request_id);
- assert.deepEqual(await actions.createMatchInline(replay),{ok:true,status:'replayed',matchId:saved.id});
+ assert.deepEqual(await actions.createMatchInline(replay),{ok:true,status:'replayed',matchId:saved.id,savedAt:saved.created_at});
  assert.equal((await db.query('select count(*)::int n from public.matches')).rows[0].n,53);
  const bad=form();bad.set('rank_tier','master');assert.equal((await actions.createMatchInline(bad)).ok,false);assert.equal(writes.length,51);
  const calls=[['matchup-mine','select public.get_matchup_aggregates_v1($1,false) as data',[env]],['matchup-all','select public.get_matchup_aggregates_v1($1,true) as data',[env]],
