@@ -28,6 +28,18 @@ const publicEncounterAdded = new Set([
   'src/lib/public-encounter-snapshot.ts',
   'supabase/migrations/20261126105932_public_encounter_top3.sql'
 ]);
+const tierHashes = require('./fixtures/public-tier-hashes.json');
+const tierAdded = ['src/components/environment/PublicTierCard.tsx',
+  'supabase/migrations/20261202070254_public_environment_tiers.sql'];
+const tierOriginals = new Map();
+function beforePublicTiers(file, source) {
+  if (!Object.hasOwn(tierHashes, file)) return source;
+  const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
+  assert.equal(hash, tierHashes[file], 'unreviewed public tier change: ' + file);
+  if (tierAdded.includes(file)) return '';
+  if (!tierOriginals.has(file)) tierOriginals.set(file, gitSource('97dd8460bda4bd8c4b53bca62a83a072836cdd5b', file));
+  return tierOriginals.get(file);
+}
 // Check the current navigation source before comparing earlier feature boundaries.
 const navigationHashes = require('./fixtures/admin-navigation-hashes.json');
 const navigationBase = 'a7b89886fc31065057212031b0245b6cf768c07c';
@@ -137,7 +149,7 @@ function beforeLegal(file, source) {
   return legalSources.get(file);
 }
 function readBeforeGoogleLogin(file, source) {
-  source = beforeLegal(file, beforeEffective(file, source));
+  source = beforeLegal(file, beforeEffective(file, beforePublicTiers(file, source)));
   source = readBeforePatch(file, source, '1b93054c4c0c09b63c3393fdb6df024ef3fa8f98', pkceConfirmChanges, pkceConfirmSources);
   source = readBeforePatch(file, source, '00a91b06fc7561a6e4b74975a94a031b1a6d2ed2', signupNoticeChanges, signupNoticeSources);
   return readBeforePatch(file, source, '7a14e7e73a1374765bccd8a04af86a3cd15a60b2', googleLoginChanges, googleLoginSources);
@@ -189,6 +201,7 @@ function readBeforeTheme(file) {
 function historicalFiles(files, ref) {
   // Every theme file is verified before excluding its reviewed delta. Unknown
   // files stay in the result, so existing inventory guards still reject them.
+  for (const file of Object.keys(tierHashes)) beforePublicTiers(file, fs.readFileSync(file, 'utf8'));
   for (const file of Object.keys(navigationHashes)) beforeNavigation(file, fs.readFileSync(file, 'utf8'));
   for (const file of Object.keys(effectiveHashes)) beforeEffective(file, fs.readFileSync(file, 'utf8'));
   for (const file of changes.keys()) assertReviewed(file);
@@ -206,7 +219,7 @@ function historicalFiles(files, ref) {
       assert.equal(normalize(fs.readFileSync(file, 'utf8')), applyExact('', googleChange.section));
       return false;
     }
-    if (file === navigationAdded || effectiveAdded.includes(file)) return false;
+    if (tierAdded.includes(file) || file === navigationAdded || effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
     if (ref && (Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
@@ -217,4 +230,4 @@ function historicalFiles(files, ref) {
     return reviewed(file).before !== gitSource(ref, file);
   });
 }
-module.exports = { navigationAdded, effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };
+module.exports = { tierAdded, tierHashes, beforePublicTiers, navigationAdded, effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };

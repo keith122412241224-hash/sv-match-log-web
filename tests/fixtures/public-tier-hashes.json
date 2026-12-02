@@ -1,0 +1,6 @@
+{
+  "src/app/page.tsx": "5097f259d2c513d30d54642fc7838ef13e5766ba1de5d5ca1295c571e9c16196",
+  "src/components/environment-review/MemberReleaseControls.tsx": "02df867ba065b578192ff4740fd5836d701fffa9510ef0e3ea5d0dae68e59907",
+  "src/components/environment/PublicTierCard.tsx": "f793982367f7fa4f54847f293a7bb8fc6f643dd372a8058c4aaf948b1267b86d",
+  "supabase/migrations/20261202070254_public_environment_tiers.sql": "dd50bb8aeb3e9e5102b9b65db276cdf97fa6e5889be39f309107e2449e5a29c3"
+}

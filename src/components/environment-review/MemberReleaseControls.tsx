@@ -14,8 +14,10 @@ export function MemberReleaseControls({ environment, name, trial, member }: {
   async function submit(action: "member_publish" | "member_stop") {
     const target = action === "member_publish" ? trial : member?.active ? {run_id:member.run_id,published_at:member.source_published_at} : null;
     if (!target || lock.current) return;
-    const label = action === "member_publish" ? "この確定版を会員に公開" : "この版の会員公開を停止";
-    if (!window.confirm(name + "\n版ID " + target.run_id + "\n確定日時 " + target.published_at + "\n" + label + "しますか？")) return;
+    const label = action === "member_publish"
+      ? "会員には総合環境評価の詳細を公開し、未ログイントップページにはTier表のみを一般公開します。公開しますか？"
+      : "会員向けの詳細評価と未ログイントップページのTier表の両方を公開停止しますか？";
+    if (!window.confirm(name + "\n版ID " + target.run_id + "\n確定日時 " + target.published_at + "\n" + label)) return;
     lock.current = true;
     setBusy(true);
     try {
