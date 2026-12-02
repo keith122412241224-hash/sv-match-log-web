@@ -16,13 +16,18 @@ test('theme scope exactly reviews every changed/added file; DB/RPC/auth/aggregat
   const legalSources = ['src/app/terms/page.tsx', 'src/components/LegalDocument.tsx', 'src/components/LegalLinks.tsx', 'src/components/SiteAnalytics.tsx'];
   assert.deepEqual(theme.historicalFiles(legalSources), []); // Each addition must match its reviewed blob.
   assert.deepEqual(theme.historicalFiles(googleSources), []); // Verify exact added sources against their patch.
-  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded,theme.navigationAdded].sort());
+  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded,theme.navigationAdded,...theme.tierAdded].sort());
 });
 test('historical projection rejects arbitrary edits to every reviewed theme file',()=>{
   for(const file of theme.changes.keys()){
     const source=fs.readFileSync(file,'utf8');
-    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation) change/);
-    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation) change/);
+    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier) change/);
+    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier) change/);
+  }
+  for(const file of Object.keys(theme.tierHashes)){
+    const source=fs.readFileSync(file,'utf8');
+    assert.throws(()=>theme.beforePublicTiers(file,source+'x'),/unreviewed public tier change/);
+    assert.throws(()=>theme.beforePublicTiers(file,source.slice(1)),/unreviewed public tier change/);
   }
   for(const file of Object.keys(theme.effectiveHashes)){
     const source=fs.readFileSync(file,'utf8');

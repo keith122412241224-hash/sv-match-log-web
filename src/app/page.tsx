@@ -1,4 +1,5 @@
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { PublicTierCard } from "@/components/environment/PublicTierCard";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import { RankBadge } from "@/components/RankBadge";
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
@@ -227,6 +228,8 @@ async function LandingPage() {
 
         <PublicEncounterCard />
       </section>
+
+      <PublicTierCard />
 
       <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto grid max-w-6xl gap-3 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4">

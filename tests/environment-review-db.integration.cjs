@@ -215,3 +215,95 @@ test('environment review permissions, history and transactional publication', as
   const modernPublished=(await rows('select payload from public.environment_review_publications where environment_id=$1',[otherEnv]))[0].payload;
   assert.deepEqual(modernPublished,payload);
 });
+
+test('public Tier RPC exposes only the current approved edition, across publish, replacement, stop and revoke', async t => {
+  const { setup, ids } = require('./match-mutations-db.cjs');
+  const migration = '20261202070254_public_environment_tiers.sql';
+  const rpc = 'public.get_current_public_environment_tiers()';
+  const helper = 'private.current_public_environment_tiers()';
+  const { db, claim } = await setup({ stopBeforeMigration: migration });
+  t.after(() => db.close());
+  const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
+  const catalog = async () => ({
+    relations: (await db.query("select oid, relowner, relacl::text, relrowsecurity, relforcerowsecurity from pg_class where relnamespace in ('public'::regnamespace,'private'::regnamespace) order by oid")).rows,
+    policies: (await db.query("select * from pg_policies where schemaname in ('public','private') order by tablename,policyname")).rows,
+    functions: (await db.query("select oid, proowner, proacl::text, pg_get_functiondef(oid) from pg_proc where pronamespace in ('public'::regnamespace,'private'::regnamespace) and proname not in ('get_current_public_environment_tiers','current_public_environment_tiers') order by oid")).rows,
+  });
+  const window = async next => {
+    await db.exec('reset role');
+    await db.query('update public.environments set allow_match_input = (id=$1), match_input_start_at=null, match_input_end_at=null',[next]);
+  };
+  await window(ids.env);
+  const run = uuid(700);
+  const oldId = '5fa97cd2-2607-4d66-bfb2-d8db0cd85914';
+  const currentId = '45ac59ea-037c-4b2f-8334-9bdd3839f4c3';
+  const fixtures = [
+    [uuid(110),'ランプドラゴン','ドラゴン',2,9], [uuid(111),'コンボエルフ','エルフ',1,21],
+    [oldId,'連携ロイヤル','ロイヤル',null,33], [currentId,'連携ロイヤル','ロイヤル',2,15],
+    [uuid(113),'スペルウィッチ','ウィッチ',3,9], [uuid(114),'守護ビショップ','ビショップ',4,9],
+    [uuid(115),'進化ナイトメア','ナイトメア',null,18], [uuid(116),'AFネメシス','ネメシス',5,3],
+    [uuid(117),'テンポエルフ','エルフ',2,9],
+  ];
+  const start = '2026-10-01T00:00:00Z', end = '2026-10-05T00:00:00Z';
+  const snapshot = { environmentId:ids.env, environmentName:'能力調整後の環境', periodStart:start, asOf:end, matchCount:160,
+    decks:fixtures.map(([deckId,name,className,,encounterRate])=>({deckId,name,className,encounterRate,winRate:57.1})),pairs:[] };
+  const evaluation = { overview:{facts:'PRIVATE_FACT'},decks:fixtures.map(([deckId,,,tier])=>({deckId,tier,reason:'PRIVATE_REASON'})),pairs:[],changes:'PRIVATE_SOURCE' };
+  const payload = { snapshot, evaluation, previousTiers:{} };
+  await db.query("insert into public.environment_review_runs(id,environment_id,as_of,snapshot,mode) values($1,$2,$3,$4,'manual')",[run,ids.env,end,JSON.stringify(snapshot)]);
+  await db.query("insert into public.environment_review_publications(environment_id,run_id,as_of,published_at,payload) values($1,$2,$3,$3,$4)",[ids.env,run,end,JSON.stringify(payload)]);
+  const publish = async (action,source,edition) => {
+    await claim(ids.a);
+    await db.query('select public.environment_review_member_action($1,$2,$3,$4,$5)',[ids.env,run,source,edition,action]);
+    return one('select edition, published_at::text, payload from public.environment_review_member_releases where environment_id=$1',[ids.env]);
+  };
+  // Already member-approved before the new migration: it becomes eligible at EXECUTE grant.
+  let member = await publish('member_publish',end,null);
+  await db.exec('reset role');
+  const before = await catalog();
+  await db.exec(fs.readFileSync(path.join(migrationDir,migration),'utf8'));
+  assert.deepEqual(await catalog(),before);
+  const read = async () => (await one('select '+rpc+' as result')).result;
+  const expected = [1,3,0,8,4,5,7,6].map(i=>{
+    const [,name,className,tier]=fixtures[i]; return {tier:tier ?? 5,name,className};
+  });
+  const first = await read();
+  assert.deepEqual(first, {environmentName:snapshot.environmentName,periodStart:start,periodEnd:end,publishedAt:first.publishedAt,decks:expected});
+  assert.equal(Date.parse(first.publishedAt),Date.parse(member.published_at));
+  if (process.env.PUBLIC_TIER_EVIDENCE_DIR) {
+    const output=process.env.PUBLIC_TIER_EVIDENCE_DIR;
+    fs.writeFileSync(path.join(output,'public.json'),JSON.stringify(first));
+    fs.writeFileSync(path.join(output,'member.json'),JSON.stringify(member));
+  }
+  for(const [who,anonymous] of [[null,false],[ids.b,true],[ids.b,false],[ids.a,false]]){
+    await claim(who);
+    if(anonymous) await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:who,is_anonymous:true})]);
+    assert.deepEqual(await read(),first);
+    await assert.rejects(db.query('select public.get_current_public_environment_tiers($1::uuid)',[ids.env2]),err=>err.code==='42883');
+    if (!who) await assert.rejects(db.query('select payload from public.environment_review_member_releases'),err=>err.code==='42501');
+    else if (anonymous) assert.equal((await db.query('select payload from public.environment_review_member_releases')).rows.length,0);
+  }
+  const editedAt='2026-10-06T00:00:00Z';
+  await db.exec('reset role');
+  evaluation.decks[2].tier=1; // A classified legacy row must not be hidden.
+  await db.query('update public.environment_review_publications set published_at=$1,payload=$2 where environment_id=$3',[editedAt,JSON.stringify(payload),ids.env]);
+  await claim(null); assert.deepEqual(await read(),first,'admin-only replacement stays private');
+  member=await publish('member_publish',editedAt,member.edition);
+  await claim(null);
+  const updated=await read();
+  assert.ok(Date.parse(updated.publishedAt)>=Date.parse(first.publishedAt));
+  assert.deepEqual(updated.decks,[{name:'連携ロイヤル',className:'ロイヤル',tier:1},...expected]);
+  await window(ids.env2); await claim(null); assert.equal(await read(),null,'no fallback to old environment');
+  await window(ids.env); await claim(null); assert.deepEqual(await read(),updated);
+  member=await publish('member_stop',editedAt,member.edition);
+  await claim(null); assert.equal(await read(),null);
+  await publish('member_publish',editedAt,member.edition);
+  await claim(null); assert.deepEqual((await read()).decks,updated.decks);
+  await db.exec('reset role');
+  const helperOid = (await one('select $1::regprocedure::oid as oid',[helper])).oid;
+  await db.exec('revoke execute on function '+rpc+', '+helper+' from public, anon, authenticated');
+  for(const who of [null,ids.b,ids.a]){
+    await claim(who);
+    await assert.rejects(read(),err=>err.code==='42501');
+    assert.equal((await one("select has_function_privilege(current_user,$1::oid,'EXECUTE') ok",[helperOid])).ok,false);
+  }
+});
