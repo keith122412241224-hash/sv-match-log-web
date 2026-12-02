@@ -202,21 +202,51 @@ exports.verifyRecentDecks = async ({ page, origin, output, db, ids, checks, idle
     await button('修正する').click();
     assert.equal(await edit.locator('[name=turn_order]').inputValue(),'second');
     await edit.getByRole('button',{name:'編集をキャンセル'}).click();
+    // Send both a click and a direct form submission during the real replay's lock wait.
+    async function retryWhileSubmitting(nextAction) {
+      await Promise.all([page.evaluate(async ({key,nextAction}) => {
+        const deadline = performance.now()+4000;
+        while (!(await navigator.locks.query()).pending.some(lock => lock.name === key)) {
+          if (performance.now() > deadline) throw Error('Recovery never queued for the history lock');
+          await new Promise(resolve => setTimeout(resolve, 5));
+        }
+        const submit = document.querySelector('button[name=next_action][value='+nextAction+']');
+        submit.click();
+        submit.form.requestSubmit(submit);
+      },{key,nextAction}), retry.click()]);
+    }
+    await button('勝ち').click();
     normalFault.loseReply = true;
     await button('保存して続ける').click();
     await retry.waitFor();
     assert.equal(await countMatches(),initialCount+2);
-    await retry.click();
+    await button('負け').click();
+    normalFault.failWrite = true;
+    try { await retryWhileSubmitting('home'); }
+    finally { normalFault.failWrite = false; }
     await button('修正する').waitFor({timeout:4000});
     assert.equal(await countMatches(),initialCount+2);
+    assert.equal(await retry.count(),0);
+    assert.equal(await page.locator('[name=result]').inputValue(),'lose');
+    assert.match(await summary.innerText(),/勝利/);
+    await button('修正する').click();
+    assert.equal(await edit.locator('[name=result]').inputValue(),'win');
+    await edit.getByRole('button',{name:'編集をキャンセル'}).click();
+    normalFault.loseReply = true;
     await button('保存してホームへ').click();
+    await retry.waitFor();
+    await retryWhileSubmitting('continue');
     await page.waitForURL(origin+'/',{timeout:4000});
     assert.equal(await countMatches(),initialCount+3);
 
     await goto('/guest');
     await button('戦績入力').click();
     await choose(page,'使用デッキ','デッキB','ロイヤル');
-    await button('入力を試す').click();
+    await button('入力を試す').evaluate(submit => {
+      submit.click();
+      submit.click();
+      submit.form.requestSubmit(submit);
+    });
     await page.getByRole('status').filter({hasText:'戦績を保存しました'}).waitFor({timeout:4000});
     assert.equal(await guestCount(),initialGuests+1);
     assert.equal(await countMatches(),initialCount+3);

@@ -48,6 +48,7 @@ export function QuickMatchForm({
   saved,
   error,
   guest = false,
+  recovering = false,
   userId,
   onGuestSubmit,
   onSaveStart,
@@ -64,6 +65,7 @@ export function QuickMatchForm({
   saved?: boolean;
   error?: string;
   guest?: boolean;
+  recovering?: boolean;
   userId?: string;
   onGuestSubmit?: (match: GuestMatchDraft) => { ok: boolean; message?: string };
   onSaveStart?: () => void;
@@ -252,7 +254,7 @@ export function QuickMatchForm({
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
 
       event.preventDefault();
-      if (saving.current || isNavigating) return;
+      if (saving.current || isNavigating || recovering) return;
       saving.current = true;
       onSaveStart?.();
       const nextAction = submitter?.value === "continue" ? "continue" : "home";
@@ -300,6 +302,7 @@ export function QuickMatchForm({
     }
 
     event.preventDefault();
+    if (saving.current) return;
     if (!environment) {
       setSaveState("error");
       setSaveMessage("環境を取得できません。画面を更新してください。");
@@ -316,28 +319,35 @@ export function QuickMatchForm({
       notify("error");
       return;
     }
-    setSaveState("idle");
-    const response = onGuestSubmit?.({
-      ...rankResult.value,
-      environment_id: environmentId,
-      my_deck_id: selectedMyChoice.id,
-      opponent_deck_id: selectedOpponentDeckId,
-      my_archetype_id: selectedMyChoice.id,
-      opponent_archetype_id: usesArchetypes ? selectedOpponentDeckId : null,
-      turn_order: turnOrder,
-      result,
-      played_at: new Date().toISOString()
-    });
-    if (response?.ok) {
-      await rememberRecentDeck(historyKey, { matchId: null, deckId: selectedMyChoice.id, savedAt: new Date().toISOString() });
-      rememberLastRank(rankKey, rankResult.value);
-      setSaveState("saved");
-      setSaveMessage("");
-      notify("success");
-    } else {
-      setSaveState("error");
-      setSaveMessage(response?.message ?? "端末に保存できませんでした。");
-      notify("error");
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      setSaveState("idle");
+      const response = onGuestSubmit?.({
+        ...rankResult.value,
+        environment_id: environmentId,
+        my_deck_id: selectedMyChoice.id,
+        opponent_deck_id: selectedOpponentDeckId,
+        my_archetype_id: selectedMyChoice.id,
+        opponent_archetype_id: usesArchetypes ? selectedOpponentDeckId : null,
+        turn_order: turnOrder,
+        result,
+        played_at: new Date().toISOString()
+      });
+      if (response?.ok) {
+        await rememberRecentDeck(historyKey, { matchId: null, deckId: selectedMyChoice.id, savedAt: new Date().toISOString() });
+        rememberLastRank(rankKey, rankResult.value);
+        setSaveState("saved");
+        setSaveMessage("");
+        notify("success");
+      } else {
+        setSaveState("error");
+        setSaveMessage(response?.message ?? "端末に保存できませんでした。");
+        notify("error");
+      }
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -440,7 +450,7 @@ export function QuickMatchForm({
           <Button type="submit" disabled={isSaving || !environment}>{isSaving ? "保存中..." : "変更を保存"}</Button>
           <Button type="button" variant="secondary" disabled={isSaving} onClick={onCancel}>編集をキャンセル</Button>
           <p role="status" className="text-sm text-muted sm:col-span-2">{isSaving ? "戦績を保存しています。" : ""}</p>
-        </> : <MatchSubmitButtons guest={guest} unavailable={!environment} pendingOverride={isSaving || isNavigating} confirmation={confirmation} />}
+        </> : <MatchSubmitButtons guest={guest} unavailable={!environment} pendingOverride={isSaving || isNavigating || recovering} confirmation={confirmation} />}
       </div>
       </fieldset>
     </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { QuickMatchForm } from "@/components/matches/QuickMatchForm";
@@ -24,6 +24,7 @@ export function ScheduledMatchForm({ environments, serverNow, ...props }: {
   userId?: string;
 }) {
   const router = useRouter();
+  const [recovering, startRecovery] = useTransition();
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
     window.addEventListener("focus", refresh);
@@ -54,8 +55,8 @@ export function ScheduledMatchForm({ environments, serverNow, ...props }: {
     if (lastSaved?.id === id) await correctRecentDeck(historyKey, id, usedDeck(form), lastSaved.previousDecks);
     setLastSaved(previous => previous?.id === id ? { ...previous, summary, updated: true } : previous);
   }}>
-    <PendingMatchRecovery {...props} environments={environments} onSaved={saved} />
-    {enabled.length ? <QuickMatchForm {...props} saved={props.saved && !lastSaved} environments={enabled}
+    <PendingMatchRecovery {...props} environments={environments} onSaved={saved} recovering={recovering} startRecovery={startRecovery} />
+    {enabled.length ? <QuickMatchForm {...props} recovering={recovering} saved={props.saved && !lastSaved} environments={enabled}
       onSaveStart={() => setLastSaved(null)} onSaved={saved} confirmation={confirmation} /> : <>
       <EmptyState
         title="入力できる環境がありません"
