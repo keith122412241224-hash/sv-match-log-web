@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { QuickMatchForm } from "@/components/matches/QuickMatchForm";
+import { EditSavedMatchButton, MatchActionsProvider } from "@/components/matches/MatchActions";
 import { PendingMatchRecovery } from "@/components/matches/PendingMatchRecovery";
 import { useScheduledEnvironments } from "@/components/matches/useScheduledEnvironments";
 import type { Deck, DeckArchetype, Environment } from "@/types/database";
@@ -24,14 +25,37 @@ export function ScheduledMatchForm({ environments, serverNow, ...props }: {
     return () => window.removeEventListener("focus", refresh);
   }, [router]);
   const enabled = useScheduledEnvironments(environments, serverNow);
-  return <>
-    <PendingMatchRecovery {...props} environments={environments} />
-    {enabled.length ? <QuickMatchForm {...props} environments={enabled} /> : (
-    <EmptyState
-      title="入力できる環境がありません"
-      description="手動許可と入力可能期間の両方を満たす環境がありません。予約された開始日時に自動で更新されます。"
-      href="/admin"
-      action="管理画面へ"
-    />
-  )}</>;
+  const [lastSaved, setLastSaved] = useState<{ id: string; summary: string; updated: boolean } | null>(null);
+  function describe(form: FormData, choices: Pick<typeof props, "decks" | "archetypes">) {
+    const name = (side: "my" | "opponent") =>
+      choices.archetypes.find(row => row.id === form.get(side + "_archetype_id"))?.name ??
+      choices.decks.find(row => row.id === form.get(side + "_deck_id"))?.name ?? "選択済みデッキ";
+    return `${name("my")} 対 ${name("opponent")} ／ ${form.get("turn_order") === "first" ? "先攻" : "後攻"} ／ ${form.get("result") === "win" ? "勝利" : "敗北"}`;
+  }
+  function saved(id: string, form: FormData) {
+    setLastSaved({ id, summary: describe(form, props), updated: false });
+  }
+  const confirmation = lastSaved && <div aria-label="直前の戦績" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 sm:col-span-2">
+    <div role="status" className="min-w-0 break-words">
+      <p className="font-bold">{lastSaved.updated ? "戦績を更新しました" : "戦績を保存しました"}</p>
+      <p>{lastSaved.summary}</p>
+    </div>
+    <EditSavedMatchButton matchId={lastSaved.id} />
+  </div>;
+  return <MatchActionsProvider onEdited={(id, form, data) => {
+    const summary = describe(form, data);
+    setLastSaved(previous => previous?.id === id ? { id, summary, updated: true } : previous);
+  }}>
+    <PendingMatchRecovery {...props} environments={environments} onSaved={saved} />
+    {enabled.length ? <QuickMatchForm {...props} saved={props.saved && !lastSaved} environments={enabled}
+      onSaveStart={() => setLastSaved(null)} onSaved={saved} confirmation={confirmation} /> : <>
+      <EmptyState
+        title="入力できる環境がありません"
+        description="手動許可と入力可能期間の両方を満たす環境がありません。予約された開始日時に自動で更新されます。"
+        href="/admin"
+        action="管理画面へ"
+      />
+      {confirmation}
+    </>}
+  </MatchActionsProvider>;
 }

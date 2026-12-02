@@ -94,9 +94,11 @@ async function until(fn) { for (let i = 0; i < 100; i++) { if (await fn()) retur
     await until(async () => { try { return (await fetch(origin + '/privacy')).ok; } catch { return false; } });
     fs.writeFileSync(path.join(output, 'ready.txt'), origin);
     if (process.env.MATCH_MUTATIONS_SERVE === '1') { console.log('Local fixture ready at ' + origin); await new Promise(r => process.once('SIGINT', r)); return; }
-    browser = await chromium.launch({ headless: true, ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}) });
+    browser = await chromium.launch({ headless: true, chromiumSandbox: true, ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}) });
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await context.route('**/*', route => ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
+    // The production-only Vercel Analytics endpoint is absent on loopback.
+    await context.route(origin + '/_vercel/insights/script.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url'), 'fixture'].join('.');
     for (const [filter, expected] of [['is_active=eq.true', [ids.arch, ids.arch2]], ['is_active=eq.false', []], ['name=eq.true', []]]) {
       const response = await fetch(apiOrigin + '/rest/v1/deck_archetypes?select=id&' + filter, { headers: { Authorization: 'Bearer ' + token } });
@@ -127,8 +129,13 @@ async function until(fn) { for (let i = 0; i < 100; i++) { if (await fn()) retur
     const page = await context.newPage();
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); if (msg.type() === 'warning') warnings.push(msg.text()); });
     page.on('pageerror', error => pageerrors.push(error.message));
+    const verifySavedEdit = () => require('./saved-match-edit.browser.cjs').verifySavedEdit({
+      page, origin, output, db, ids, checks, calls, idle: () => chain,
+      failEdit: value => { failWrite = value; }, normalFault
+    });
     if (process.env.MATCH_SAVE_STATUS_ONLY === '1') {
       await require('./match-save-status.browser.cjs').verifySaveStatus({ page, context, origin, output, db, claim, ids, until, checks, errors, idle: () => chain });
+      await verifySavedEdit();
       assert.deepEqual(pageerrors, []); assert.deepEqual(errors, []); assert.deepEqual(warnings, []);
       fs.writeFileSync(path.join(output, 'browser.json'), JSON.stringify({ passed: true, checks, errors, warnings, pageerrors, boundary: 'loopback HTTP adapter with real PGlite migrations/RLS/RPCs; synthetic Auth' }, null, 2));
       console.log('Save status browser verification passed');
@@ -239,6 +246,7 @@ async function until(fn) { for (let i = 0; i < 100; i++) { if (await fn()) retur
     await require('./guest-import.browser.cjs').verifyGuestReplay({ page, context, origin, output, row: editedGuest, db, claim, ids, until, guestFault, checks, idle: () => chain, errors, warnings, pageerrors });
     await require('./normal-match-request.browser.cjs').verifyNormalReplay({ page, context, origin, output, db, claim, ids, until, normalFault, checks, errors, idle: () => chain });
     await require('./match-save-status.browser.cjs').verifySaveStatus({ page, context, origin, output, db, claim, ids, until, checks, errors, idle: () => chain });
+    await verifySavedEdit();
     for (const route of ['/analysis', '/matrix', '/environment', '/admin/weekly-report', '/admin/obs/environment', '/admin', '/admin/creator', '/admin/creator/tier']) {
       await page.goto(origin + route, { waitUntil: 'networkidle' });
       assert.doesNotMatch(await page.locator('body').innerText(), /Application error|取得できませんでした/); checks.push(route + ' loads');
