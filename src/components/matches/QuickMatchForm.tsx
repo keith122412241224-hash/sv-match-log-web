@@ -4,7 +4,7 @@ import { Loader2, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { createMatch, createMatchInline } from "@/app/actions";
 import { MATCH_SUBMISSION_EVENT, isMatchSubmitting, readMatchSubmission, submitMatchSubmission } from "@/lib/match-submission";
 import { RankFields } from "@/components/matches/RankFields";
@@ -49,6 +49,9 @@ export function QuickMatchForm({
   guest = false,
   userId,
   onGuestSubmit,
+  onSaveStart,
+  onSaved,
+  confirmation,
   initialMatch,
   onEditSubmit,
   onCancel,
@@ -62,6 +65,9 @@ export function QuickMatchForm({
   guest?: boolean;
   userId?: string;
   onGuestSubmit?: (match: GuestMatchDraft) => { ok: boolean; message?: string };
+  onSaveStart?: () => void;
+  onSaved?: (id: string, form: FormData) => void;
+  confirmation?: ReactNode;
   initialMatch?: MatchEditData["match"];
   onEditSubmit?: (form: FormData, draft: GuestMatchDraft) => Promise<MatchMutationResult>;
   onCancel?: () => void;
@@ -246,6 +252,7 @@ export function QuickMatchForm({
       event.preventDefault();
       if (saving.current || isNavigating) return;
       saving.current = true;
+      onSaveStart?.();
       const nextAction = submitter?.value === "continue" ? "continue" : "home";
       setIsSaving(true);
       setSaveState("idle");
@@ -264,7 +271,8 @@ export function QuickMatchForm({
 
         if (response.ok) {
           if (submittedRank.ok) rememberLastRank(rankKey, submittedRank.value);
-          notify("success");
+          if (nextAction === "continue" && response.matchId && onSaved) onSaved(response.matchId, formData);
+          else notify("success");
           if (nextAction === "home") {
             notifyNavigationStart("/");
             startNavigation(() => router.push("/"));
@@ -428,14 +436,14 @@ export function QuickMatchForm({
           <Button type="submit" disabled={isSaving || !environment}>{isSaving ? "保存中..." : "変更を保存"}</Button>
           <Button type="button" variant="secondary" disabled={isSaving} onClick={onCancel}>編集をキャンセル</Button>
           <p role="status" className="text-sm text-muted sm:col-span-2">{isSaving ? "戦績を保存しています。" : ""}</p>
-        </> : <MatchSubmitButtons guest={guest} unavailable={!environment} pendingOverride={isSaving || isNavigating} />}
+        </> : <MatchSubmitButtons guest={guest} unavailable={!environment} pendingOverride={isSaving || isNavigating} confirmation={confirmation} />}
       </div>
       </fieldset>
     </form>
   );
 }
 
-function MatchSubmitButtons({ guest, unavailable = false, pendingOverride = false }: { guest: boolean; unavailable?: boolean; pendingOverride?: boolean }) {
+function MatchSubmitButtons({ guest, unavailable = false, pendingOverride = false, confirmation }: { guest: boolean; unavailable?: boolean; pendingOverride?: boolean; confirmation?: ReactNode }) {
   const { pending } = useFormStatus();
   const isPending = pending || pendingOverride;
 
@@ -457,9 +465,9 @@ function MatchSubmitButtons({ guest, unavailable = false, pendingOverride = fals
       >
         {isPending ? "保存中..." : "保存してホームへ"}
       </Button>
-      <p aria-live="polite" className="min-h-16 rounded-md px-3 py-2 text-sm font-semibold text-muted sm:col-span-2">
+      {!isPending && confirmation ? confirmation : <p aria-live="polite" className="min-h-16 rounded-md px-3 py-2 text-sm font-semibold text-muted sm:col-span-2">
         {isPending ? "戦績を保存しています。完了するまでこのままお待ちください。" : ""}
-      </p>
+      </p>}
     </>
   );
 }

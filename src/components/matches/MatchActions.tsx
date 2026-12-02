@@ -13,12 +13,14 @@ import type { MatchEditData, MatchMutationResult } from "@/lib/match-edit";
 
 const ActionsContext = createContext<{
   open: (id: string, guestData?: MatchEditData) => void;
+  edit: (id: string) => void;
   refreshing: boolean;
 } | null>(null);
 
-export function MatchActionsProvider({ children, onGuestMutation }: {
+export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
   children: ReactNode;
   onGuestMutation?: (id: string, draft?: GuestMatchDraft) => MatchMutationResult;
+  onEdited?: (id: string, form: FormData, data: MatchEditData) => void;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -46,24 +48,25 @@ export function MatchActionsProvider({ children, onGuestMutation }: {
   function success(deleted: boolean) {
     setBusy(false);
     close();
-    setNotification({ id: Date.now(), kind: "success", message: deleted ? "戦績を削除しました" : "戦績を更新しました" });
+    if (deleted || !onEdited) setNotification({ id: Date.now(), kind: "success", message: deleted ? "戦績を削除しました" : "戦績を更新しました" });
     if (!onGuestMutation) startRefresh(() => router.refresh());
   }
-  function open(matchId: string, guestData?: MatchEditData) {
+  function open(matchId: string, guestData?: MatchEditData, directEdit = false) {
     if (busy.current || refreshing) return;
     trigger.current = document.activeElement as HTMLElement | null;
     setTarget(matchId);
     setData(guestData ?? null);
     setError("");
-    setMode("menu");
+    setMode(directEdit ? "edit" : "menu");
     dismiss();
+    if (directEdit) void choose("edit", matchId, null);
   }
-  async function choose(next: "edit" | "delete") {
+  async function choose(next: "edit" | "delete", matchId = target, cached = data) {
     if (busy.current) return;
     setBusy(true);
     setError("");
     try {
-      const response = data ? { data } : await getMatchForEdit(target);
+      const response = cached ? { data: cached } : await getMatchForEdit(matchId);
       if (!response.data) { setError(response.message ?? "戦績を読み込めませんでした。"); return; }
       setData(response.data);
       setMode(next);
@@ -72,7 +75,10 @@ export function MatchActionsProvider({ children, onGuestMutation }: {
   }
   async function save(form: FormData, draft: GuestMatchDraft) {
     const response = onGuestMutation ? onGuestMutation(target, draft) : await updateMatchInline(target, form);
-    if (response.ok) success(false);
+    if (response.ok) {
+      if (data) onEdited?.(target, form, data);
+      success(false);
+    }
     return response;
   }
   async function remove() {
@@ -86,7 +92,7 @@ export function MatchActionsProvider({ children, onGuestMutation }: {
     } catch { setError("削除できませんでした。再度お試しください。"); }
     finally { setBusy(false); }
   }
-  return <ActionsContext.Provider value={{ open, refreshing }}>
+  return <ActionsContext.Provider value={{ open, edit: matchId => open(matchId, undefined, true), refreshing }}>
     {children}
     <SaveToast notification={notification} onDismiss={dismiss} />
     {mode && createPortal(<dialog ref={dialog} aria-labelledby={id + "-title"}
@@ -104,6 +110,10 @@ export function MatchActionsProvider({ children, onGuestMutation }: {
         <p className="mb-3 text-xs text-muted">対戦日時：{formatJstDateTime(data.match.played_at)}（変更されません）</p>
         <QuickMatchForm {...data} initialMatch={data.match} onEditSubmit={save} onCancel={close} onPendingChange={setBusy} />
       </> : null}
+      {mode === "edit" && !data ? <>
+        {pending && <p role="status" className="text-sm text-muted">戦績を読み込んでいます...</p>}
+        <Button type="button" variant="secondary" disabled={pending} onClick={close}>閉じる</Button>
+      </> : null}
       {mode === "delete" && data ? <div className="grid gap-4">
         <p className="text-sm">{formatJstDateTime(data.match.played_at)} / {data.match.result === "win" ? "勝ち" : "負け"}<br />
           {data.decks.find(row => row.id === data.match.my_deck_id)?.name ?? "-"} vs {data.decks.find(row => row.id === data.match.opponent_deck_id)?.name ?? "-"}</p>
@@ -115,6 +125,12 @@ export function MatchActionsProvider({ children, onGuestMutation }: {
       </div> : null}
     </dialog>, document.body)}
   </ActionsContext.Provider>;
+}
+
+export function EditSavedMatchButton({ matchId }: { matchId: string }) {
+  const actions = useContext(ActionsContext);
+  return <Button type="button" variant="secondary" className="min-h-11 shrink-0"
+    aria-haspopup="dialog" disabled={actions?.refreshing} onClick={() => actions?.edit(matchId)}>修正する</Button>;
 }
 
 export function MatchActions({ matchId, guestData }: { matchId: string; guestData?: MatchEditData }) {

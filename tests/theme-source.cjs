@@ -29,6 +29,16 @@ const publicEncounterAdded = new Set([
   'supabase/migrations/20261126105932_public_encounter_top3.sql'
 ]);
 const tierHashes = require('./fixtures/public-tier-hashes.json');
+const savedMatchHashes = require('./fixtures/saved-match-hashes.json');
+const savedMatchBase = '081e1a920ea1af7b68d71febd33e4a76900fb4f4';
+const savedMatchOriginals = new Map();
+function beforeSavedMatch(file, source) {
+  if (!Object.hasOwn(savedMatchHashes, file)) return source;
+  const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
+  assert.equal(hash, savedMatchHashes[file], 'unreviewed saved match change: ' + file);
+  if (!savedMatchOriginals.has(file)) savedMatchOriginals.set(file, gitSource(savedMatchBase, file));
+  return savedMatchOriginals.get(file);
+}
 const tierAdded = ['src/components/environment/PublicTierCard.tsx',
   'supabase/migrations/20261202070254_public_environment_tiers.sql'];
 const tierOriginals = new Map();
@@ -46,6 +56,7 @@ const navigationBase = 'a7b89886fc31065057212031b0245b6cf768c07c';
 const navigationAdded = 'src/components/AppHeader.tsx';
 const navigationOriginals = new Map();
 function beforeNavigation(file, source) {
+  source = beforeSavedMatch(file, source);
   if (!Object.hasOwn(navigationHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
   assert.equal(hash, navigationHashes[file], 'unreviewed admin navigation change: ' + file);
@@ -199,6 +210,7 @@ function readBeforeTheme(file) {
   return reviewed(file).before;
 }
 function historicalFiles(files, ref) {
+  for (const file of Object.keys(savedMatchHashes)) beforeSavedMatch(file, fs.readFileSync(file, 'utf8'));
   // Every theme file is verified before excluding its reviewed delta. Unknown
   // files stay in the result, so existing inventory guards still reject them.
   for (const file of Object.keys(tierHashes)) beforePublicTiers(file, fs.readFileSync(file, 'utf8'));
@@ -221,7 +233,7 @@ function historicalFiles(files, ref) {
     }
     if (tierAdded.includes(file) || file === navigationAdded || effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
-    if (ref && (Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
+    if (ref && (Object.hasOwn(savedMatchHashes, file) || Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
     }
     if (!ref || !changes.has(file)) return true;
@@ -230,4 +242,4 @@ function historicalFiles(files, ref) {
     return reviewed(file).before !== gitSource(ref, file);
   });
 }
-module.exports = { tierAdded, tierHashes, beforePublicTiers, navigationAdded, effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };
+module.exports = { savedMatchHashes, beforeSavedMatch, tierAdded, tierHashes, beforePublicTiers, navigationAdded, effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };

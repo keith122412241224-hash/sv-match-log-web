@@ -21,8 +21,13 @@ test('theme scope exactly reviews every changed/added file; DB/RPC/auth/aggregat
 test('historical projection rejects arbitrary edits to every reviewed theme file',()=>{
   for(const file of theme.changes.keys()){
     const source=fs.readFileSync(file,'utf8');
-    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier) change/);
-    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier) change/);
+    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier|saved match) change/);
+    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation|public tier|saved match) change/);
+  }
+  for(const file of Object.keys(theme.savedMatchHashes)){
+    const source=fs.readFileSync(file,'utf8');
+    assert.throws(()=>theme.beforeSavedMatch(file,source+'x'),/unreviewed saved match change/);
+    assert.throws(()=>theme.beforeSavedMatch(file,source.slice(1)),/unreviewed saved match change/);
   }
   for(const file of Object.keys(theme.tierHashes)){
     const source=fs.readFileSync(file,'utf8');

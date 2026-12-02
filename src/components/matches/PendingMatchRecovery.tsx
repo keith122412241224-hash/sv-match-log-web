@@ -12,29 +12,28 @@ import type { Deck, DeckArchetype, Environment, MatchResult, TurnOrder } from "@
 
 // Mounted outside the scheduled form so a saved request can still be recovered
 // when no environment accepts new matches.
-export function PendingMatchRecovery({ userId, environments, decks, archetypes }: {
+export function PendingMatchRecovery({ userId, environments, decks, archetypes, onSaved }: {
   userId?: string; environments: Environment[]; decks: Deck[]; archetypes: DeckArchetype[];
+  onSaved: (id: string, form: FormData) => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<PendingMatchSubmission | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [saved, setSaved] = useState(false);
   useEffect(() => {
     setMessage("");
-    setSaved(false);
     const update = () => {
       if (!userId) { setPending(null); setBusy(false); return; }
       const phase = matchSubmissionPhase(userId);
       setBusy(phase !== "idle");
-      if (phase !== "idle") { setMessage(""); setSaved(false); }
+      if (phase !== "idle") setMessage("");
       // Persistence starts before sending for reload safety. It is not a
       // warning until the initial request ends without confirmed success.
       if (phase === "saving") { setPending(null); return; }
       try {
         setPending(readMatchSubmission(userId));
       }
-      catch { setPending(null); setSaved(false); setMessage("保存確認用の入力情報を読み取れません。別の登録を始める前に戦績を確認してください。"); }
+      catch { setPending(null); setMessage("保存確認用の入力情報を読み取れません。別の登録を始める前に戦績を確認してください。"); }
     };
     update();
     window.addEventListener(MATCH_SUBMISSION_EVENT, update);
@@ -42,22 +41,23 @@ export function PendingMatchRecovery({ userId, environments, decks, archetypes }
     return () => { window.removeEventListener(MATCH_SUBMISSION_EVENT, update); window.removeEventListener("pageshow", update); };
   }, [userId]);
   async function retry() {
-    if (!pending || busy) return;
+    if (!pending || busy || !userId || matchSubmissionPhase(userId) !== "idle") return;
     setMessage("");
     try {
-      const response = await submitMatchSubmission(userId, submissionForm(pending), createMatchInline);
+      const form = submissionForm(pending);
+      const response = await submitMatchSubmission(userId, form, createMatchInline);
       if (response.ok) {
         const rank = validateMatchRank(pending.fields);
         if (rank.ok) rememberLastRank(lastRankKey(userId, false), rank.value);
-        setSaved(true);
-        setMessage("保存しました。続けて入力できます。");
         if (pending.nextAction === "home") router.push("/");
-        else router.refresh();
+        else {
+          if (response.matchId) onSaved(response.matchId, form);
+          router.refresh();
+        }
       } else setMessage(response.message ?? "保存状態を確認できませんでした。再試行してください。");
     } catch (error) { setMessage(error instanceof Error ? error.message : "保存状態を確認できませんでした。再試行してください。"); }
   }
   if (!pending && !message) return null;
-  if (!pending && saved) return <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{message}</p>;
   const name = (side: "my" | "opponent") => archetypes.find(row => row.id === pending?.fields[`${side}_archetype_id`])?.name
     ?? decks.find(row => row.id === pending?.fields[`${side}_deck_id`])?.name ?? "選択済みデッキ";
   return <section className="grid min-w-0 gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm" aria-label="未確認の戦績保存">
