@@ -1,5 +1,5 @@
 "use client";
-import { ThemeSelect } from "@/components/ThemeProvider";
+import { AdminPageLayout } from "@/components/AppHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -90,8 +90,8 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     return `${edge.matchCount===0?"データなし · ":""}${range} · 取得 ${formatJstDateTime(snapshot.aggregatedAt)}`;
   }
   const obsQuery = transparent ? "?transparent=1" : "";
-  return <main className={styles.page}>
-    <header className={styles.header}><div><p className={styles.muted}>相関図メーカー</p><h1>{work ? "相関図を編集" : "新しい相関図"}</h1><p className="break-words">{tier ? `作成元：${tier.document.title || "無題のTier表"}` : "画像を配置して、自由に相性をつなげます。"}</p></div><div className={styles.toolbar}>{tier && <Link className={styles.button} href={`/admin/creator/tier?work=${tier.id}`} onClick={e => { if (busy || !confirmLeave()) e.preventDefault(); }}>Tier表に戻る</Link>}<Link className={styles.button} href="/admin/creator/correlation" onClick={e=>{if(busy||!confirmLeave())e.preventDefault();}}>相関図一覧へ</Link></div><ThemeSelect /></header>
+  return <AdminPageLayout className={styles.page} canLeave={() => !busy && !operation.current && confirmLeave()}>
+    <header className={styles.header}><div><p className={styles.muted}>相関図メーカー</p><h1>{work ? "相関図を編集" : "新しい相関図"}</h1><p className="break-words">{tier ? `作成元：${tier.document.title || "無題のTier表"}` : "画像を配置して、自由に相性をつなげます。"}</p></div><div className={styles.toolbar}>{tier && <Link className={styles.button} href={`/admin/creator/tier?work=${tier.id}`} onClick={e => { if (busy || !confirmLeave()) e.preventDefault(); }}>Tier表に戻る</Link>}<Link className={styles.button} href="/admin/creator/correlation" onClick={e=>{if(busy||!confirmLeave())e.preventDefault();}}>相関図一覧へ</Link></div></header>
     {notice && <p role={notice.error ? "alert" : "status"} className={`${styles.notice} ${notice.error ? styles.error : ""}`}>{notice.text}</p>}
     <div className={styles.toolbar} aria-busy={busy}>
       <button className={styles.primary} disabled={busy} onClick={() => void run(async () => {
@@ -183,5 +183,5 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     <section className={styles.panel}><h2>相関図の管理</h2><p className={styles.muted}>相関図を削除しても、Tier表と画像ライブラリは残ります。OBSセットで使用中の場合は、先にセットから外してください。</p>
       <button disabled={busy || !work} onClick={() => { if (!work || !window.confirm("この相関図を削除しますか？未保存の編集も破棄されます。Tier表は残ります。")) return; void run(async () => { await request({action:"delete-correlation",id:work.id,revision:work.revision}); setDirty(false); router.push(tier ? `/admin/creator/tier?work=${tier.id}` : "/admin/creator/correlation"); }); }}>相関図を削除</button>
     </section>
-  </main>;
+  </AdminPageLayout>;
 }

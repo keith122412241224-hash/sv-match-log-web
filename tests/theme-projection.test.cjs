@@ -16,18 +16,18 @@ test('theme scope exactly reviews every changed/added file; DB/RPC/auth/aggregat
   const legalSources = ['src/app/terms/page.tsx', 'src/components/LegalDocument.tsx', 'src/components/LegalLinks.tsx', 'src/components/SiteAnalytics.tsx'];
   assert.deepEqual(theme.historicalFiles(legalSources), []); // Each addition must match its reviewed blob.
   assert.deepEqual(theme.historicalFiles(googleSources), []); // Verify exact added sources against their patch.
-  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded].sort());
+  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded,theme.navigationAdded].sort());
 });
 test('historical projection rejects arbitrary edits to every reviewed theme file',()=>{
   for(const file of theme.changes.keys()){
     const source=fs.readFileSync(file,'utf8');
-    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period) change/);
-    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period) change/);
+    assert.throws(()=>theme.assertReviewed(file,source+'\n/* unexpected edit */\n'),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation) change/);
+    assert.throws(()=>theme.assertReviewed(file,source.slice(1)),/unreviewed (?:theme|public encounter|legal or analytics|effective period|admin navigation) change/);
   }
   for(const file of Object.keys(theme.effectiveHashes)){
     const source=fs.readFileSync(file,'utf8');
-    assert.throws(()=>theme.beforeEffective(file,source+'x'),/unreviewed effective period change/);
-    assert.throws(()=>theme.beforeEffective(file,source.slice(1)),/unreviewed effective period change/);
+    assert.throws(()=>theme.beforeEffective(file,source+'x'),/unreviewed (?:effective period|admin navigation) change/);
+    assert.throws(()=>theme.beforeEffective(file,source.slice(1)),/unreviewed (?:effective period|admin navigation) change/);
   }
   for(const file of theme.publicEncounterAdded){
     const source=fs.readFileSync(file,'utf8');
