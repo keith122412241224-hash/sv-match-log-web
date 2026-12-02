@@ -129,10 +129,12 @@ async function until(fn) { for (let i = 0; i < 100; i++) { if (await fn()) retur
     const page = await context.newPage();
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); if (msg.type() === 'warning') warnings.push(msg.text()); });
     page.on('pageerror', error => pageerrors.push(error.message));
-    const verifySavedEdit = () => require('./saved-match-edit.browser.cjs').verifySavedEdit({
-      page, origin, output, db, ids, checks, calls, idle: () => chain,
-      failEdit: value => { failWrite = value; }, normalFault
-    });
+    const verifySavedEdit = async () => {
+      const fixture = { page, origin, output, db, ids, checks, calls, idle: () => chain,
+        failEdit: value => { failWrite = value; }, normalFault };
+      await require('./saved-match-edit.browser.cjs').verifySavedEdit(fixture);
+      await require('./recent-match-decks.browser.cjs').verifyRecentDecks({ ...fixture, context, cookie, session, bToken });
+    };
     if (process.env.MATCH_SAVE_STATUS_ONLY === '1') {
       await require('./match-save-status.browser.cjs').verifySaveStatus({ page, context, origin, output, db, claim, ids, until, checks, errors, idle: () => chain });
       await verifySavedEdit();

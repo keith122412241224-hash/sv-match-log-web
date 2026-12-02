@@ -12,7 +12,7 @@ async function choose(page,label,name,cls){
  await assertCollapsed(dialog);
  const group=dialog.getByRole('button',{name:new RegExp('^'+cls+'（')});
  if(await group.getAttribute('aria-expanded')==='false')await group.click();
- await dialog.getByRole('button',{name,exact:true}).click();
+ await group.locator('xpath=ancestor::section[1]').getByRole('button',{name,exact:true}).click();
  assert.equal(await dialog.count(),0);assert.ok((await trigger(page,label).innerText()).includes(name));
 }
 exports.choose=choose;

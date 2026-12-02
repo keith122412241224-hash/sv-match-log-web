@@ -20,7 +20,7 @@ const ActionsContext = createContext<{
 export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
   children: ReactNode;
   onGuestMutation?: (id: string, draft?: GuestMatchDraft) => MatchMutationResult;
-  onEdited?: (id: string, form: FormData, data: MatchEditData) => void;
+  onEdited?: (id: string, form: FormData, data: MatchEditData) => Promise<void>;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -76,7 +76,7 @@ export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
   async function save(form: FormData, draft: GuestMatchDraft) {
     const response = onGuestMutation ? onGuestMutation(target, draft) : await updateMatchInline(target, form);
     if (response.ok) {
-      if (data) onEdited?.(target, form, data);
+      if (data) await onEdited?.(target, form, data);
       success(false);
     }
     return response;

@@ -52,17 +52,20 @@ export function DeckSelectDialogField({ value, selectionRevision, ...props }: Om
   return <DeckSelectDialog {...props} value={draft} onChange={setDraft} />;
 }
 
-export function DeckSelectDialog({ decks, value, onChange, label, name, allowAll = false, disabled = false }: {
+export function DeckSelectDialog({ decks, value, onChange, label, name, getRecentIds, allowAll = false, disabled = false }: {
   decks: readonly SelectableDeck[];
   value: string;
   onChange: (id: string) => void;
   label: string;
   name?: string;
+  getRecentIds?: () => string[];
   allowAll?: boolean;
   disabled?: boolean;
 }) {
   const { id, trigger, dialog, open, setOpen, close, dialogEvents } = useDeckDialog();
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const recentDecks = recentIds.flatMap(recentId => decks.find(deck => deck.id === recentId) ?? []);
   const groups = useMemo(() => groupDecks(decks), [decks]);
   const selected = decks.find(deck => deck.id === value);
   const selectedName = selected?.name ?? (value ? "元のデッキ（現在選択肢なし）" : allowAll ? "すべて" : "デッキを選択");
@@ -75,7 +78,7 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, allowAll
     <label id={`${id}-label`} htmlFor={`${id}-trigger`}>{label}</label>
     <button ref={trigger} id={`${id}-trigger`} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
       aria-controls={open ? `${id}-dialog` : undefined} aria-labelledby={`${id}-label ${id}-value`}
-      onClick={() => { setExpanded([]); setOpen(true); }}
+      onClick={() => { setExpanded([]); setRecentIds(getRecentIds?.() ?? []); setOpen(true); }}
       className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-left font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-60">
       {selected && <span aria-hidden="true" className="shrink-0"><ClassIcon className={selected.class_name} size={24} /></span>}
       <span id={`${id}-value`} className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{selectedName}</span>
@@ -89,6 +92,16 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, allowAll
         <button type="button" aria-label="閉じる" onClick={close} className="flex size-11 shrink-0 items-center justify-center rounded hover:bg-slate-100 focus-visible:ring-2"><X aria-hidden="true" size={20} /></button>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain p-3" data-deck-options>
+        {recentDecks.length > 0 && <section aria-labelledby={id + "-recent"} className="mb-3">
+          <h3 id={id + "-recent"} className="mb-1 font-bold">最近使用したデッキ</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {recentDecks.map(deck => <button key={deck.id} type="button" onClick={() => choose(deck.id)}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-slate-300 px-3 text-left hover:bg-slate-50 focus-visible:ring-2">
+              <span aria-hidden="true" className="shrink-0"><ClassIcon className={deck.class_name} size={24} /></span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{deck.name}</span>
+            </button>)}
+          </div>
+        </section>}
         {allowAll && <button type="button" aria-pressed={value === ""} onClick={() => choose("")} className="mb-3 min-h-11 w-full rounded-md border border-slate-300 px-3 text-left font-semibold aria-pressed:border-sky-700 aria-pressed:bg-sky-50">すべて</button>}
         {value && !selected && <p role="status" className="mb-3 rounded bg-amber-50 p-3">元のデッキ（現在選択肢なし）。別のデッキを選ぶまで現在の値を保持します。</p>}
         {!groups.length && <p className="p-3 text-muted">選択できるデッキがありません。</p>}
