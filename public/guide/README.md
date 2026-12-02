@@ -18,6 +18,8 @@ STEP / file / captured view:
 6. 相性表画面.png — /matrix, member environment-wide matrix and PNG action.
 7. 環境分析画面.png — /environment?period=7d, encounter/win-rate and change rankings.
 7. 推移分析画面.png — same page, Trends tab with two decks selected.
+8. 総合環境評価画面.png — captured 2026-12-02 from the member's 総合環境評価 tab
+   at the same viewport, with one deck expanded in the Tier table.
 
 The guide labels these as sample data, not live metagame statistics. Preserve
 the existing Japanese filenames when replacing images. Update each screenshot's

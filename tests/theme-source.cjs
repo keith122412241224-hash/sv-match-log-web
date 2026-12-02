@@ -114,7 +114,7 @@ const pkceConfirmSources = new Map();
 const legalBase = '92e7e6e375bc866c2883b48aeaee44670ee6d2d6';
 const legalBlobs = {
   'src/components/guest/GuestApp.tsx': '64890000dd6de32ae3a5156ae04bfd8d571e59c9',
-  'src/app/guide/page.tsx': '5ca99d3d8cccc4c45e00d9283588efbc5779cb31',
+  'src/app/guide/page.tsx': 'e1325c47c017e32df92f7bb60b3a063db1bf1e5e',
   'src/app/auth/reset-password/page.tsx': 'b2b47e1d01cdaafd7014f2fc5ed00ba32f9ce660',
   'src/app/layout.tsx': 'c4a6166fc0903c92223a95c39b526609a9e1ccb3',
   'src/app/login/page.tsx': 'b66bc57673267876e91091f5a12d364bf89f0711',

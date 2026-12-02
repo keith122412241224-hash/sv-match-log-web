@@ -169,6 +169,25 @@ const steps = [
       "無料の会員ログイン後、メニューの「環境」を開きます。「環境サマリー」では利用者全体の戦績をもとに、デッキの遭遇率・勝率を確認できます。期間を指定すると、前の期間からの増減も確認できます。",
       "「推移分析」に切り替え、気になるデッキを選ぶと、遭遇率や勝率の変化をグラフで見られます。集計件数も確認しながら、STEP 6の環境全体の相性表とあわせてデッキ選びに活用しましょう。個別ユーザーの戦績や識別情報は表示されません。"
     ]
+  },
+  {
+    id: "environment-review",
+    icon: Trophy,
+    title: "総合環境評価を確認する",
+    href: "/environment?tab=review",
+    linkLabel: "総合環境評価を開く",
+    screenshot: {
+      src: "/guide/総合環境評価画面.png",
+      width: 1068,
+      height: 604,
+      alt: "Tier表でデッキを選び、評価理由と実測値を表示した例",
+      label: "総合環境評価画面のイメージ"
+    },
+    body: [
+      "会員ログイン後、「環境」で「総合環境評価」を開き、見たい環境を選びます。管理者が会員向けに公開した評価を閲覧できます。環境名の下にある日時は公開日時で、「集計」には対象期間が日本時間で表示されます。",
+      "遭遇率や実測勝率は、登録された戦績を集計した値です。「Tier表」は、こうした実測値や対面相性などを踏まえたデッキの立ち位置を示します。Tier 1が環境トップです。デッキ名を押すと、評価理由と実測値を確認できます。",
+      "使うデッキや対策したい相手を選ぶ際の参考にしましょう。評価はデッキの強さや今後の勝率を保証するものではありません。"
+    ]
   }
 ];
 
@@ -234,6 +253,11 @@ export default async function GuidePage() {
                   {step.body.map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
                   ))}
+                  {user?.is_anonymous === false && step.href && (
+                    <Link className="w-fit font-semibold text-emerald-700 underline" href={step.href} prefetch={false}>
+                      {step.linkLabel}
+                    </Link>
+                  )}
                 </div>
               </div>
               <div className="grid min-w-0 gap-3">
