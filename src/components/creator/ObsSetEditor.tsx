@@ -1,5 +1,5 @@
 "use client";
-import { ThemeSelect } from "@/components/ThemeProvider";
+import { AdminPageLayout } from "@/components/AppHeader";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { OBS_CONTENTS, OBS_LABELS, obsOptions, selectedObsContents, obsCompositionUrl, parseObsSet, type ObsSet, type ObsContent } from "@/lib/creator/obs-set";
@@ -60,8 +60,8 @@ export function ObsSetEditor({ initial, environments }: { environments: Environm
   }
   const canSave = !!name.trim() && enabled.length > 0 && (!enabled.includes("environment") || !!environmentId) && (!enabled.includes("tier") || !!tierId) && (!enabled.includes("correlation") || !!correlationId);
   const pager = (label: string, list: typeof tiers | typeof correlations | typeof sets) => <CreatorPager label={label} index={list.index} hasNext={!!list.page.nextCursor} busy={busy} loading={list.loading} error={list.error} onPage={i=>void run(()=>list.load(i))} onRetry={()=>void run(()=>list.load(list.retryTarget))} />;
-  return <main className={styles.page}>
-    <header className={styles.header}><h1>OBS表示管理</h1><Link className={styles.button} href="/admin?section=tools" aria-disabled={busy} onClick={e=>{if(busy||active.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link><ThemeSelect /></header>
+  return <AdminPageLayout className={styles.page} canLeave={() => !busy && !active.current && confirmLeave()}>
+    <header className={styles.header}><h1>OBS表示管理</h1><Link className={styles.button} href="/admin?section=tools" aria-disabled={busy} onClick={e=>{if(busy||active.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link></header>
     {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : styles.notice}>{notice.text}</p>}
     <section className={styles.panel} aria-label="セット編集"><div className={styles.toolbar}><button disabled={busy} onClick={()=>{if(confirmLeave()){select(null);setNotice(null);}}}>新しいセット</button><span>{dirty ? "未保存の変更あり" : current ? "保存済み" : "新規セット（未保存）"}</span></div>
       <label>セット名<input value={name} maxLength={120} disabled={busy} onChange={e=>{setName(e.target.value);setDirty(true);}} /></label>
@@ -86,5 +86,5 @@ export function ObsSetEditor({ initial, environments }: { environments: Environm
       <details className="mt-3 text-sm"><summary className="min-h-11 cursor-pointer py-3">OBSの設定・使い方</summary><p>OBSブラウザソースは幅1920 × 高さ1080を目安に設定してください。縦連続表示は「対話」からスクロールできます。環境データは内容に応じた高さで表示されます。</p><p>OBS側にも管理者ログインが必要です。最新の作品・集計はページを再読み込みすると反映されます。</p></details>
     </section>
     <section className={styles.panel} aria-label="保存済みOBSセット"><h2>保存済みOBSセット</h2>{!sets.page.items.length&&<p>このページにセットはありません。</p>}{sets.page.items.map(s=><div className={styles.work} key={s.id}><div><strong>{s.name}</strong><p className={styles.muted}>{new Date(s.updated_at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})}（日本時間）</p></div><div className={styles.toolbar}><button disabled={busy} onClick={()=>{if(confirmLeave())void run(async()=>select(await creatorRead<Selection>("obs-set",s.id)));}}>再編集</button><a className={styles.button} href={`/admin/obs/composition/${s.id}`} target="_blank" rel="noreferrer">OBS</a><button disabled={busy} onClick={()=>{if(!confirmLeave()||!window.confirm(`「${s.name}」を削除しますか？環境・Tier表・相関図は残ります。`))return;void run(async()=>{await post({action:"delete-obs-set",id:s.id,revision:s.revision});if(current?.id===s.id)select(null);await sets.load(sets.index);});}}>セットを削除</button></div></div>)}{pager("セット",sets)}</section>
-  </main>;
+  </AdminPageLayout>;
 }

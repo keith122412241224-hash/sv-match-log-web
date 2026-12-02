@@ -28,12 +28,26 @@ const publicEncounterAdded = new Set([
   'src/lib/public-encounter-snapshot.ts',
   'supabase/migrations/20261126105932_public_encounter_top3.sql'
 ]);
+// Check the current navigation source before comparing earlier feature boundaries.
+const navigationHashes = require('./fixtures/admin-navigation-hashes.json');
+const navigationBase = 'a7b89886fc31065057212031b0245b6cf768c07c';
+const navigationAdded = 'src/components/AppHeader.tsx';
+const navigationOriginals = new Map();
+function beforeNavigation(file, source) {
+  if (!Object.hasOwn(navigationHashes, file)) return source;
+  const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
+  assert.equal(hash, navigationHashes[file], 'unreviewed admin navigation change: ' + file);
+  if (file === navigationAdded) return '';
+  if (!navigationOriginals.has(file)) navigationOriginals.set(file, gitSource(navigationBase, file));
+  return navigationOriginals.get(file);
+}
 // Validate the complete live source before projecting through older byte-for-byte scope tests.
 const effectiveBase = 'b799c2ffbd5ab8c68d870299d65f2e04fba2a988';
 const effectiveHashes = require('./fixtures/effective-period-hashes.json');
 const effectiveAdded = ['src/lib/postgres-timestamp.ts', 'supabase/migrations/20261201070537_effective_environment_periods.sql'];
 const effectiveOriginals = new Map();
 function beforeEffective(file, source) {
+  source = beforeNavigation(file, source);
   if (!Object.hasOwn(effectiveHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
   assert.equal(hash, effectiveHashes[file], 'unreviewed effective period change: ' + file);
@@ -175,13 +189,14 @@ function readBeforeTheme(file) {
 function historicalFiles(files, ref) {
   // Every theme file is verified before excluding its reviewed delta. Unknown
   // files stay in the result, so existing inventory guards still reject them.
+  for (const file of Object.keys(navigationHashes)) beforeNavigation(file, fs.readFileSync(file, 'utf8'));
   for (const file of Object.keys(effectiveHashes)) beforeEffective(file, fs.readFileSync(file, 'utf8'));
   for (const file of changes.keys()) assertReviewed(file);
   for (const file of authScreenChanges.keys()) {
     if (!changes.has(file)) readBeforeTheme(file);
   }
   for (const file of publicEncounterAdded) assertPublicEncounterSource(file);
-  return environmentReview.historicalFiles(files, ref).filter(file => {
+  return environmentReview.historicalFiles(files, ref, file => beforeNavigation(file, fs.readFileSync(file, 'utf8'))).filter(file => {
     if (Object.hasOwn(legalBlobs, file) && !existsAt(legalBase, file)) {
       beforeLegal(file, fs.readFileSync(file, 'utf8'));
       return false;
@@ -191,9 +206,9 @@ function historicalFiles(files, ref) {
       assert.equal(normalize(fs.readFileSync(file, 'utf8')), applyExact('', googleChange.section));
       return false;
     }
-    if (effectiveAdded.includes(file)) return false;
+    if (file === navigationAdded || effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
-    if (ref && (Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
+    if (ref && (Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
     }
     if (!ref || !changes.has(file)) return true;
@@ -202,4 +217,4 @@ function historicalFiles(files, ref) {
     return reviewed(file).before !== gitSource(ref, file);
   });
 }
-module.exports = { effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };
+module.exports = { navigationAdded, effectiveAdded, effectiveHashes, beforeEffective, base, changes, added, gitSource, applyExact, reviewed, assertReviewed, readBeforeTheme, historicalFiles, publicEncounterAdded, assertPublicEncounterSource };

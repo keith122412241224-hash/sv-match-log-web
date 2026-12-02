@@ -4,7 +4,7 @@ import { getPeriodReportRankLabel } from "@/lib/period-report-rank";
 import { parsePeriodReportEnvironment } from "@/lib/period-report-environment";
 import { PeriodReportRankProvider } from "@/components/admin/PeriodReportRankContext";
 import Link from "next/link";
-import { ThemeSelect } from "@/components/ThemeProvider";
+import { AdminPageLayout } from "@/components/AppHeader";
 import { redirect } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { WeeklyReportInteractiveSections } from "@/components/admin/WeeklyReportInteractiveSections";
@@ -44,14 +44,13 @@ export default async function AdminWeeklyReportPage({
 
   if (!report) {
     return (
-      <main className="min-h-screen bg-surface px-4 py-6">
+      <AdminPageLayout className="min-h-screen bg-surface px-4 py-6">
         <div className="mx-auto max-w-7xl">
-          <div className="mb-4 flex justify-end"><ThemeSelect /></div>
           <p className="rounded-md border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">
             {fetchError ?? "期間レポートを表示できません。"}
           </p>
         </div>
-      </main>
+      </AdminPageLayout>
     );
   }
 
@@ -61,19 +60,15 @@ export default async function AdminWeeklyReportPage({
 
   return (
     <PeriodReportRankProvider label={rankLabel} description={reportDisplayContext(report.aiJson, rankLabel)}>
-    <main className="min-h-screen bg-surface px-4 py-6">
+    <AdminPageLayout className="min-h-screen bg-surface px-4 py-6">
       <div className="mx-auto grid max-w-7xl gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-ink">期間環境レポート</h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ThemeSelect />
             <Link className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink" href="/admin">
               管理画面へ
-            </Link>
-            <Link className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink" href="/">
-              通常画面へ
             </Link>
           </div>
         </header>
@@ -167,7 +162,7 @@ export default async function AdminWeeklyReportPage({
           hasApiKey={Boolean(process.env.OPENAI_API_KEY)}
         />
       </div>
-    </main>
+    </AdminPageLayout>
     </PeriodReportRankProvider>
   );
 }

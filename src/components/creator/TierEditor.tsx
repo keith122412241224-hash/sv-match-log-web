@@ -1,5 +1,5 @@
 "use client";
-import { ThemeSelect } from "@/components/ThemeProvider";
+import { AdminPageLayout } from "@/components/AppHeader";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -136,8 +136,8 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
       window.history.replaceState(null, "", work ? `?work=${work.id}` : "/admin/creator/tier");
     });
   }
-  return <main className={styles.page}>
-    <header className={styles.header}><div><p className={styles.muted}>コンテンツ制作</p><h1>{libraryOnly ? "共通画像ライブラリ" : "Tier表メーカー"}</h1><p className={styles.muted}>{libraryOnly ? "Tier表と相関図で使う画像を追加・管理できます。" : "画像を置いて、名前を整えて、PNG・OBSへ。"}</p></div><div className={styles.toolbar}><Link href="/admin?section=tools" className={styles.button} aria-disabled={busy} onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link></div><ThemeSelect /></header>
+  return <AdminPageLayout className={styles.page} canLeave={() => !busy && !operation.current && confirmLeave()}>
+    <header className={styles.header}><div><p className={styles.muted}>コンテンツ制作</p><h1>{libraryOnly ? "共通画像ライブラリ" : "Tier表メーカー"}</h1><p className={styles.muted}>{libraryOnly ? "Tier表と相関図で使う画像を追加・管理できます。" : "画像を置いて、名前を整えて、PNG・OBSへ。"}</p></div><div className={styles.toolbar}><Link href="/admin?section=tools" className={styles.button} aria-disabled={busy} onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link></div></header>
     {notice && <p role={notice.error ? "alert" : "status"} className={`${styles.notice} ${notice.error ? styles.error : ""}`}>{notice.text}</p>}
     {!libraryOnly && <div className={styles.toolbar} aria-busy={busy}>
       <button disabled={busy} onClick={() => openWork(null)}>新しいTier表</button>
@@ -191,5 +191,5 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
     {!libraryOnly && <section className={styles.panel} aria-label="保存済み作品"><h2>保存済みTier表</h2>{!workList.page.items.length && <p className={styles.muted}>このページに作品はありません。</p>}{workList.page.items.map(work => <div key={work.id} className={styles.work}><div><strong>{work.title || "無題のTier表"}</strong><p className={styles.muted}>{new Date(work.updated_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}（日本時間）</p></div><div className={styles.toolbar}><button disabled={busy} onClick={() => openWork(work)}>再編集</button><button disabled={busy} onClick={() => openCorrelation(work)}>{hasCorrelation(work.id) ? "相関図を編集" : "相関図を追加"}</button><button disabled={busy} onClick={() => mutation({ action: "delete-work", id: work.id, revision: work.revision }, "保存済みのTier表を削除しますか？関連する相関図やOBSセットから先に外してください。")}>作品を削除</button></div></div>)}
       <CreatorPager label="作品" index={workList.index} hasNext={!!workList.page.nextCursor} busy={busy} loading={workList.loading} error={workList.error} onPage={index => void run(() => workList.load(index))} onRetry={() => void run(() => workList.load(workList.retryTarget))} />
     </section>}
-  </main>;
+  </AdminPageLayout>;
 }

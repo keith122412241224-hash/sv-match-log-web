@@ -54,11 +54,11 @@ function readBeforeReview(file, source = fs.readFileSync(file, 'utf8')) {
   if (!before.has(file)) before.set(file, cp.execFileSync('git', ['show', base + ':' + file], {encoding:'utf8'}).replaceAll('\r\n', '\n'));
   return before.get(file);
 }
-function historicalFiles(files, ref) {
+function historicalFiles(files, ref, readSource) {
   return files.filter(file => {
     if (added.has(file)) return false;
     if (!ref || !changed.has(file)) return true;
-    const original = readBeforeReview(file);
+    const original = readBeforeReview(file, readSource?.(file));
     const old = cp.spawnSync('git', ['show', ref + ':' + file], {encoding:'utf8'});
     return old.status !== 0 || original !== old.stdout.replaceAll('\r\n', '\n');
   });

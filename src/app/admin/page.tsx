@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ThemeSelect } from "@/components/ThemeProvider";
+import { AdminPageLayout } from "@/components/AppHeader";
 import { redirect } from "next/navigation";
 import { AdminEnvironmentTable } from "@/components/admin/AdminEnvironmentTable";
 import { AdminArchetypeTable } from "@/components/admin/AdminArchetypeTable";
@@ -72,18 +72,12 @@ export default async function AdminPage({
   });
 
   return (
-    <main className="min-h-screen bg-surface px-4 py-6">
+    <AdminPageLayout className="min-h-screen bg-surface px-4 py-6">
       <div className="mx-auto grid max-w-7xl gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-ink">管理画面</h1>
             <p className="mt-1 text-sm text-muted">環境・標準デッキの管理と運用ツール。</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ThemeSelect />
-            <Link className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink" href="/">
-              通常画面へ
-            </Link>
           </div>
         </header>
 
@@ -182,6 +176,6 @@ export default async function AdminPage({
         </div>}
 
       </div>
-    </main>
+    </AdminPageLayout>
   );
 }

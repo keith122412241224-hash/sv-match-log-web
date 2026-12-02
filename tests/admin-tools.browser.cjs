@@ -19,6 +19,16 @@ const decks = structuredClone(fixture.decks);
 const user = { id: fixture.id(90), aud: 'authenticated', role: 'authenticated', is_anonymous: false, email: 'fixture@example.test', app_metadata: {}, user_metadata: {} };
 const suggestions = [{ id: fixture.id(91), user_id: user.id, class_name: 'エルフ', suggested_name: '候補デッキ', status: 'pending', memo: null }];
 const sets=[];
+const { analysisFixture } = require('./analysis-browser-fixture.cjs');
+const tier = { id: fixture.id(201), revision: 1, document: require('../src/lib/creator/model').newTierDocument() };
+const correlation = { id: fixture.id(202), tier_work_id: tier.id, revision: 1, document: require('../src/lib/creator/correlation').newCorrelationDocument() };
+const adminRoutes = [
+  '/admin', '/admin?section=decks', '/admin?section=tools', '/admin/environment-review',
+  '/admin/environment-review?view=report', '/admin/weekly-report', '/admin/creator/tier',
+  '/admin/creator/images', '/admin/creator/correlation', '/admin/creator/correlation/new',
+  '/admin/creator/correlation/' + correlation.id, '/admin/creator/tier/' + tier.id + '/correlation',
+  '/admin/creator/obs-sets'
+];
 let admin = true;
 let dashboardMode;
 const api = http.createServer(async (req, res) => {
@@ -32,6 +42,8 @@ const api = http.createServer(async (req, res) => {
       report.rpc.push({ name: table, args });
       if (table === 'get_environment_dashboard_aggregates_v4') data = fixture.dashboard(args, dashboardMode);
       else if (table === 'get_analysis_aggregates_v3_exclusive') data = aggregates();
+      else if (table === 'get_analysis_aggregates_v3') data = analysisFixture([], args);
+      else if (table === 'get_member_matchup_aggregates_v1') data = { version: 1, totalMatches: 0, groups: [] };
       else if (/get_period_report_aggregates_v[123]/.test(table)) data = periodFixture([], args);
       else if (table === 'get_home_dashboard') data = { summary: { total: 0, wins: 0, winRate: null, firstWinRate: null, secondWinRate: null }, recent: [] };
       else if (table === 'decide_deck_suggestion') {
@@ -42,6 +54,8 @@ const api = http.createServer(async (req, res) => {
         report.mutations.push({ method: 'RPC', table, args }); data = { status: 'approved', archetype_id: id };
       }
       else throw Error('Unexpected RPC: ' + table);
+    } else if (url.pathname === '/auth/v1/logout' && req.method === 'POST') {
+      res.writeHead(204); res.end(); return;
     } else if (!['GET', 'HEAD'].includes(req.method)) {
       assert.ok(admin);
       const rows = { environments, deck_archetypes: decks, deck_suggestions: suggestions, creator_obs_sets: sets }[table];
@@ -65,7 +79,10 @@ const api = http.createServer(async (req, res) => {
     else if (table === 'deck_archetypes' || table === 'decks') data = decks.filter(d => !url.searchParams.has('id') || !url.searchParams.get('id').startsWith('gt.') || d.id > url.searchParams.get('id').slice(3));
     else if (table === 'deck_suggestions') data = suggestions;
     else if(table==='creator_obs_sets')data=url.searchParams.has('id')?sets.find(r=>r.id===url.searchParams.get('id').slice(3)):sets;
-    else if (['my_decks', 'matches', 'creator_images', 'creator_tier_works', 'creator_correlations', 'creator_obs_sets'].includes(table)) data = [];
+    else if (table === 'creator_tier_works' && url.searchParams.get('id') === 'eq.' + tier.id) data = tier;
+    else if (table === 'creator_correlations' && (url.searchParams.get('id') === 'eq.' + correlation.id || url.searchParams.get('tier_work_id') === 'eq.' + tier.id)) data = correlation;
+    else if (['environment_review_member_releases', 'environment_review_publications'].includes(table)) data = null;
+    else if (['environment_review_runs', 'environment_review_events', 'my_decks', 'matches', 'creator_images', 'creator_tier_works', 'creator_correlations', 'creator_obs_sets'].includes(table)) data = [];
     else throw Error('Unexpected read: ' + url.pathname);
     if (Array.isArray(data) && ['environments', 'deck_archetypes', 'decks'].includes(table)) {
       const id = url.searchParams.get('id');
@@ -124,6 +141,58 @@ async function main() {
         }).map(n => n.tagName + ':' + n.textContent.slice(0, 40)));
         assert.deepEqual(escaped, [], 'all visible controls and cards fit viewport');
       };
+      const nav = page.getByRole('navigation', { name: 'グローバルナビゲーション' });
+      const themeSelect = page.getByRole('combobox', { name: '表示テーマ' });
+      const destinations = ['/', '/matches', '/decks', '/analysis', '/environment', '/matrix', '/admin'];
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const theme of ['light', 'dark']) {
+          await go('/admin');
+          await themeSelect.selectOption(theme);
+          for (const url of adminRoutes) {
+            await go(url);
+            assert.equal(await themeSelect.count(), 1, url);
+            assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(a => a.pathname)), destinations, url);
+            assert.equal(await nav.locator('[aria-current="page"]').innerText(), '管理');
+            assert.equal(await page.getByRole('button', {name:'ログアウト', exact:true}).count(), 1);
+            assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url + ' overflows ' + width);
+            if (name === 'chromium' && ['/admin?section=tools', '/admin/creator/correlation/new'].includes(url)) {
+              const screen = url.includes('tools') ? 'tools' : 'correlation';
+              await page.screenshot({ path: path.join(screenshots, screen + '-' + width + '-' + theme + '.png') });
+            }
+          }
+          report.checks.push(name + ' ' + width + 'px ' + theme + ': all admin pages, active navigation, single theme/logout, no horizontal overflow');
+        }
+      }
+      for (const output of ['tier/' + tier.id, 'correlation/' + tier.id, 'set/' + tier.id, 'correlation-work/' + correlation.id]) {
+        await go('/admin/obs/' + output + '?transparent=1');
+        assert.ok(await page.locator('[data-tier-artwork], [data-correlation-artwork]').count(), output);
+        assert.equal(await nav.count(), 0, output);
+        assert.equal(await themeSelect.count(), 0, output);
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'light', output);
+      }
+      await go('/admin/creator/correlation/new');
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      await page.getByRole('textbox', {name:'相関図タイトル', exact:true}).fill('未保存の相関図');
+      page.removeAllListeners('dialog');
+      const cancelled = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
+      await nav.getByRole('link', {name:'ホーム', exact:true}).click();
+      await cancelled;
+      assert.equal(new URL(page.url()).pathname, '/admin/creator/correlation/new');
+      page.on('dialog', dialog => dialog.accept());
+      for (const href of [...destinations.slice(0, -1), '/guide']) {
+        await page.locator('header').locator('a[href="' + href + '"]').last().click();
+        await page.waitForURL(url => url.pathname === href);
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+        if (href === '/guide') await go('/admin');
+        else {
+          await nav.getByRole('link', {name:'管理', exact:true}).click();
+          await page.waitForURL(origin + '/admin');
+        }
+      }
+      await themeSelect.selectOption('light');
+      report.checks.push(name + ': normal destinations, return navigation, theme persistence and unsaved edit cancellation');
       for (const width of [1920, 1440, 1152, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 1080 });
         await go('/admin?section=tools');
@@ -247,6 +316,8 @@ async function main() {
         const pending = context.waitForEvent('page'); await directLink.click(); const obs = await pending;
         await obs.setViewportSize({ width: 1152, height: 1080 });
         await obs.waitForLoadState('networkidle'); assert.equal(obs.url(), url.href);
+        assert.equal(await obs.getByRole('navigation', { name: 'グローバルナビゲーション' }).count(), 0);
+        assert.equal(await obs.getByLabel('表示テーマ').count(), 0);
         const text = await obs.locator('main').innerText(); assert.match(text, /以前の環境/);
         assert.match(text, /Master/); assert.match(text, /GrandMaster \/ EPIC/);
         assert.match(text, period === 'all' ? /環境全期間/ : new RegExp({ '24h': '直近24時間', '3d': '直近3日', '7d': '直近7日', '30d': '直近30日' }[period]));
@@ -285,6 +356,8 @@ async function main() {
       const saved=sets.find(s=>s.id===new URL(page.url()).searchParams.get('set'));assert.ok(saved.environment_ranks.some(r=>r.startsWith('master:'))&&saved.environment_ranks.includes('grandmaster:epic'));
       const popupReady = context.waitForEvent('page'); await link.click(); const popup = await popupReady;
       await popup.waitForLoadState('networkidle'); assert.equal(popup.url(), href.href);
+      assert.equal(await popup.getByRole('navigation', {name:'グローバルナビゲーション'}).count(), 0);
+      assert.equal(await popup.getByLabel('表示テーマ').count(), 0);
       assert.match(await popup.locator('main').innerText(), /環境全期間/);
       const rpc = report.rpc.filter(r => r.name === 'get_environment_dashboard_aggregates_v4').at(-1);
       assert.equal(rpc.args.p_environment_id, fixture.id(2)); assert.equal(rpc.args.p_period, 'all');
@@ -295,7 +368,7 @@ async function main() {
       const fixedReady = context.waitForEvent('page'); await link.click(); const fixed = await fixedReady;
       await fixed.waitForLoadState('networkidle'); assert.match(await fixed.locator('main').innerText(), /直近3日/); await fixed.close();
       await page.getByRole('link',{name:'運用ツールへ戻る',exact:true}).click();
-      await page.getByRole('link', { name: '通常画面へ', exact: true }).click(); await page.waitForURL(origin + '/');
+      await page.getByRole('navigation', { name: 'グローバルナビゲーション' }).getByRole('link', { name: 'ホーム', exact: true }).click(); await page.waitForURL(origin + '/');
       report.checks.push(`${name}: all periods, environment, multiple ranks, all-time/fixed OBS new tabs, query persistence/RPC args, normal screen`);
       if (name === browsers.at(-1)) {
         await go('/admin');
@@ -329,7 +402,7 @@ async function main() {
         report.checks.push(`${name}: environment create/update; deck create/update/approval through unchanged actions (in-memory writes only)`);
       }
       admin = false;
-      const protectedRoutes = ['/admin', '/admin?section=decks', '/admin?section=tools', '/admin/creator', '/admin/creator/tier', '/admin/creator/correlation', '/admin/creator/obs-sets', '/admin/obs/environment', '/admin/weekly-report'];
+      const protectedRoutes = [...adminRoutes, '/admin/creator', '/admin/obs/environment'];
       for (const role of ['member', 'guest']) {
         user.is_anonymous = role === 'guest';
         for (const route of protectedRoutes) {
@@ -340,7 +413,13 @@ async function main() {
       const anonymous = await browser.newContext();
       for (const route of protectedRoutes) assert.equal((await anonymous.request.get(origin + route, { maxRedirects: 0 })).status(), 307, 'anonymous denied ' + route);
       await anonymous.close(); admin = true; user.is_anonymous = false;
-      report.checks.push(`${name}: member, Guest and anonymous denied admin tabs and three tool routes`);
+      report.checks.push(`${name}: member, Guest and anonymous denied all administrative pages and the direct OBS environment route`);
+      await go('/admin/creator/tier');
+      await page.getByRole('button', {name:'ログアウト', exact:true}).click();
+      await page.waitForURL(origin + '/login');
+      assert.ok(!(await context.cookies()).some(cookie => cookie.name.startsWith('sb-127-auth-token')));
+      assert.equal((await context.request.get(origin + '/admin', {maxRedirects:0})).status(), 307);
+      report.checks.push(name + ': logout clears session and subsequent admin request is denied');
       await context.close(); await browser.close(); browser = null;
     }
     assert.deepEqual(report.unexpected, []); assert.deepEqual(report.events, []);
