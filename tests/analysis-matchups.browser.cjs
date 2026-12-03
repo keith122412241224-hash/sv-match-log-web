@@ -65,10 +65,10 @@ async function verifyPixels(bytes, snapshot) {
 (async()=>{fs.mkdirSync(out+'/screenshots',{recursive:true});await new Promise(r=>api.listen(54339,'127.0.0.1',r));const fd=fs.openSync(out+'/server.log','w'),app=cp.spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','-p','3302'],{env:process.env,windowsHide:true,stdio:['ignore',fd,fd]});let browser,page;
  try{
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/privacy')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE});report.browser=browser.version();const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:process.env.CHROME_EXECUTABLE?.includes('Edge')?'America/Los_Angeles':'Asia/Tokyo'});
+ browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME_EXECUTABLE});report.browser=browser.version();const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:process.env.CHROME_EXECUTABLE?.includes('Edge')?'America/Los_Angeles':'Asia/Tokyo'});
  const exp=Math.floor(Date.now()/1000)+3600,session={access_token:['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:owner,exp})).toString('base64url'),'fixture'].join('.'),refresh_token:'fixture',expires_at:exp,expires_in:3600,token_type:'bearer',user};await context.addCookies([{name:'sb-127-auth-token',value:'base64-'+Buffer.from(JSON.stringify(session)).toString('base64url'),url:origin}]);
- await context.route('**/*',r=>{const u=new URL(r.request().url());if(['localhost','127.0.0.1'].includes(u.hostname)||['data:','blob:'].includes(u.protocol))return r.continue();report.unexpected.push('external '+u.hostname);return r.abort();});
- page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!fail)report.errors.push(m.text());});
+ await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin&&u.pathname==='/_vercel/insights/script.js')return r.fulfill({status:200,contentType:'application/javascript',body:'/* local analytics boundary */'});if(['localhost','127.0.0.1'].includes(u.hostname)||['data:','blob:'].includes(u.protocol))return r.continue();report.unexpected.push('external '+u.hostname);return r.abort();});
+ page=await context.newPage();page.on('response',r=>{if(r.status()>=400&&!fail)console.log('HTTP',r.status(),r.url());});page.setDefaultTimeout(30000);page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!fail)report.errors.push(m.text());});
  await page.addInitScript({content:'window.matchupGeometry = '+matchupGeometry.toString()});
  await page.clock.setFixedTime(new Date('2026-10-21T10:00:45.123Z'));
  await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.toBlob;HTMLCanvasElement.prototype.toBlob=function(...args){const s=document.querySelector('[data-report-png] > section');if(s)(window.exportPages??=[]).push({items:[...s.querySelectorAll(s.querySelector('table')?'tbody > tr':'article')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),text:s.innerText,hidden:s.querySelector('[data-png-expand]')?.hidden,width:s.getBoundingClientRect().width,height:s.getBoundingClientRect().height,buttons:s.querySelectorAll('button,select').length,images:[...s.querySelectorAll('img')].every(e=>e.complete&&e.naturalWidth>0),overflow:s.scrollWidth>s.clientWidth+1,icons:[...s.querySelectorAll('img')].map(e=>({alt:e.alt,src:e.currentSrc,x:e.getBoundingClientRect().x-s.getBoundingClientRect().x,y:e.getBoundingClientRect().y-s.getBoundingClientRect().y,w:e.width,h:e.height}))});return original.apply(this,args);};});
@@ -77,7 +77,7 @@ async function verifyPixels(bytes, snapshot) {
  const {selectAnalysisMatchups}=require('../src/lib/analysis-matchups');
  const {formatPercent}=require('../src/lib/utils');
  async function go(query=''){
-  const before=report.rpc.length;await page.goto(origin+'/analysis'+query,{waitUntil:'networkidle'});
+  const before=report.rpc.length, started=performance.now();await page.goto(origin+'/analysis'+query,{waitUntil:'networkidle'});report.timings.push({query,milliseconds:Math.round(performance.now()-started)});
   assert.equal(report.rpc.length,before+1);assert.equal(await page.getByRole('region',{name:'相手デッキ別の勝率',exact:true}).count(),0);
   assert.equal(await page.getByRole('heading',{name:'対面別勝率',exact:true}).count(),0);
   for(const name of ['使用デッキ別の勝率','デッキ別の環境勝率'])assert.equal(await region(name).count(),0);
@@ -98,20 +98,20 @@ async function verifyPixels(bytes, snapshot) {
   const sort=await matchup().getByLabel('並び替え',{exact:true}).inputValue(),min=(await matchup().getByLabel('件数フィルター',{exact:true}).inputValue())==='all'?0:Number(await minimumField().inputValue());
   const selected=new URL(page.url()).searchParams.get('myDeck')||'';
   const groups=selectAnalysisMatchups(model.matrix,sort,min,selected);
-  const actual=await matchup().locator('[data-matchup-cell]').evaluateAll(rows=>rows.map(r=>({id:r.dataset.matchupCell,rate:r.cells[1].textContent,wins:r.cells[2].textContent,total:r.cells[3].textContent})));
+  const actual=await matchup().locator('[data-matchup-cell]').evaluateAll(rows=>rows.map(r=>({id:r.dataset.matchupCell,rate:r.cells[1].firstChild.textContent,wins:r.cells[2].textContent,total:r.cells[3].textContent})));
   assert.deepEqual(actual,groups.flatMap(g=>g.cells.map(c=>({id:g.myDeck.id+'/'+c.opponentDeckId,rate:formatPercent(c.winRate),wins:c.wins.toLocaleString('ja-JP'),total:c.total.toLocaleString('ja-JP')}))));
   assert.deepEqual(await matchup().locator('[data-matchup-heading]').evaluateAll(rows=>rows.map(r=>r.dataset.matchupHeading)),groups.map(g=>g.myDeck.id));
   for(const g of groups)assert.ok((await matchup().locator(`[data-matchup-heading="${g.myDeck.id}"]`).innerText()).includes(String(g.total)));
   const summary=region(args.p_include_reversed?'デッキ別サマリー（反転込み）':'使用デッキ別サマリー');
-  const summarySort=await summary.getByLabel('並び順',{exact:true}).inputValue(),minimum=(await summary.locator('button[aria-pressed=true]').textContent()).includes('10')?10:0;
+  const summarySort=await summary.getByLabel('並び順',{exact:true}).inputValue(),minimum=(await summary.locator('fieldset button[aria-pressed=true]').textContent()).includes('10')?10:0;
   const html=renderToStaticMarkup(React.createElement(DeckAnalysisCards,{summaries:selectAnalysisSummaries(model.summaries,summarySort,minimum),combined:args.p_include_reversed,showTitle:false,recentDetails:true,showStreak:!args.p_include_all_users&&!args.p_include_reversed}));
   const expectedCards=await page.evaluate(html=>{const template=document.createElement('template');template.innerHTML=html;return [...template.content.querySelectorAll('article')].map(e=>e.textContent);},html);
-  assert.deepEqual(await summary.locator('article').allTextContents(),expectedCards,'summary counts, rates, turns, TOP3, recent results and streaks are unchanged');
+  assert.deepEqual(await summary.locator('[data-summary-export] article').allTextContents(),expectedCards,'summary counts, rates, turns, TOP3, recent results and streaks are unchanged');
   return groups;
  }
  async function exportBlock(name,label,{zip=false,mobile=false}={}){
   const section=region(name),before=report.rpc.length;
-  const state=await section.evaluate(e=>({articles:[...e.querySelectorAll('article')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),selects:[...e.querySelectorAll('select')].map(e=>e.value),inputs:[...e.querySelectorAll('input')].map(e=>({value:e.value,disabled:e.disabled})),pressed:[...e.querySelectorAll('[aria-pressed]')].map(e=>e.getAttribute('aria-pressed')),cells:[...e.querySelectorAll('[data-matchup-cell]')].map(r=>({id:r.dataset.matchupCell,hidden:r.hidden,text:r.textContent})),expanded:[...e.querySelectorAll('[aria-expanded]')].map(e=>e.getAttribute('aria-expanded'))}));
+  const state=await section.evaluate(e=>({articles:[...e.querySelectorAll('[data-summary-export] article')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),selects:[...e.querySelectorAll('select')].map(e=>e.value),inputs:[...e.querySelectorAll('input')].map(e=>({value:e.value,disabled:e.disabled})),pressed:[...e.querySelectorAll('[aria-pressed]')].map(e=>e.getAttribute('aria-pressed')),cells:[...e.querySelectorAll('[data-matchup-cell]')].map(r=>({id:r.dataset.matchupCell,hidden:r.hidden,text:r.textContent})),expanded:[...e.querySelectorAll('[aria-expanded]')].map(e=>e.getAttribute('aria-expanded'))}));
   await page.evaluate(()=>{window.exportPages=[];});
   let download;
   if(mobile){
@@ -140,7 +140,7 @@ async function verifyPixels(bytes, snapshot) {
    const p=snapshots[i];assert.equal(p.buttons,0);assert.equal(p.images,true);assert.equal(p.overflow,false);await verifyPixels(bytes,p);
    if(zip)fs.writeFileSync(out+'/screenshots/'+label+'-'+i+'.png',bytes);
   }
-  assert.deepEqual(await section.evaluate(e=>({articles:[...e.querySelectorAll('article')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),selects:[...e.querySelectorAll('select')].map(e=>e.value),inputs:[...e.querySelectorAll('input')].map(e=>({value:e.value,disabled:e.disabled})),pressed:[...e.querySelectorAll('[aria-pressed]')].map(e=>e.getAttribute('aria-pressed')),cells:[...e.querySelectorAll('[data-matchup-cell]')].map(r=>({id:r.dataset.matchupCell,hidden:r.hidden,text:r.textContent})),expanded:[...e.querySelectorAll('[aria-expanded]')].map(e=>e.getAttribute('aria-expanded'))})),state);
+  assert.deepEqual(await section.evaluate(e=>({articles:[...e.querySelectorAll('[data-summary-export] article')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),selects:[...e.querySelectorAll('select')].map(e=>e.value),inputs:[...e.querySelectorAll('input')].map(e=>({value:e.value,disabled:e.disabled})),pressed:[...e.querySelectorAll('[aria-pressed]')].map(e=>e.getAttribute('aria-pressed')),cells:[...e.querySelectorAll('[data-matchup-cell]')].map(r=>({id:r.dataset.matchupCell,hidden:r.hidden,text:r.textContent})),expanded:[...e.querySelectorAll('[aria-expanded]')].map(e=>e.getAttribute('aria-expanded'))})),state);
   assert.equal(report.rpc.length,before);assert.equal(await page.locator('[data-report-png]').count(),0);
   report.exports.push({label,files:files.length,filename:download.suggestedFilename()});
  }
@@ -150,6 +150,39 @@ async function verifyPixels(bytes, snapshot) {
   settle:async()=>{await page.waitForFunction(()=>!document.querySelector('form[action="/analysis"]')?.hasAttribute('aria-busy'));await page.waitForLoadState('networkidle');},
   compare,check,fixtures,getDecks:()=>decks,setDelay:value=>{delay=value;},setFail:value=>{fail=value;},setAdmin:value=>{admin=value;},setEnvironmentName:value=>{environmentName=value;}});
  await go();await compare();
+ const summaryUi=region('使用デッキ別サマリー');
+ const beforeUi=report.rpc.length, beforeUrl=page.url();
+ const rows=summaryUi.locator('[data-summary-row]');
+ assert.equal(await summaryUi.getByRole('button',{name:'一覧表示',exact:true}).getAttribute('aria-pressed'),'true');
+ await rows.nth(0).click();await rows.nth(1).click();
+ assert.equal(await rows.nth(0).getAttribute('aria-expanded'),'true');assert.equal(await rows.nth(1).getAttribute('aria-expanded'),'true');
+ const targetId=await rows.nth(0).getAttribute('data-summary-row');
+ await summaryUi.getByRole('button',{name:'対面別勝率を見る',exact:true}).first().click();
+ await matchup().locator(`[data-matchup-heading="${targetId}"] button[aria-expanded=true]`).waitFor();
+ assert.equal(await matchup().locator(`[data-matchup-heading="${targetId}"] button`).getAttribute('aria-expanded'),'true');
+ await page.waitForTimeout(600);
+ assert.ok((await matchup().locator(`[data-matchup-heading="${targetId}"]`).boundingBox()).y>=70);
+ await rows.nth(0).click();assert.equal(await rows.nth(0).getAttribute('aria-expanded'),'false');
+ await summaryUi.getByRole('button',{name:'詳細表示',exact:true}).click();
+ assert.equal(await summaryUi.locator('article:visible').count(),await summaryUi.locator('[data-summary-export] article').count());
+ await compare();await exportBlock('使用デッキ別サマリー','summary-detail');
+ await summaryUi.getByRole('button',{name:'一覧表示',exact:true}).click();
+ await exportBlock('使用デッキ別サマリー','summary-list');
+ const low=rows.last(),lowId=await low.getAttribute('data-summary-row');
+ await low.click();await summaryUi.getByRole('button',{name:'10戦以上のみ',exact:true}).click();
+ assert.equal(await summaryUi.locator(`[data-summary-row="${lowId}"]`).count(),0);
+ await summaryUi.getByRole('button',{name:'全件表示',exact:true}).click();
+ assert.equal(await summaryUi.locator(`[data-summary-row="${lowId}"]`).getAttribute('aria-expanded'),'false');
+
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:1000});await page.getByLabel('表示テーマ',{exact:true}).selectOption(theme);
+  await summaryUi.scrollIntoViewIfNeeded();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.screenshot({path:out+`/screenshots/summary-${width}-${theme}.png`,fullPage:true});
+ }
+ assert.equal(report.rpc.length,beforeUi);assert.equal(page.url(),beforeUrl);
+ check('summary list/detail, multiple disclosures, ID navigation, export parity and zero additional RPCs');
+ await page.setViewportSize({width:1440,height:1000});await go();await compare();
  assert.equal(await matchup().getByLabel('件数フィルター',{exact:true}).inputValue(),'all');assert.equal(await minimumField().inputValue(),'5');assert.ok(await minimumField().isDisabled());
  await matchup().getByLabel('件数フィルター',{exact:true}).focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('Tab');
  assert.equal(await matchup().getByLabel('件数フィルター',{exact:true}).inputValue(),'custom');assert.ok(await minimumField().isEnabled());assert.equal(await minimumField().inputValue(),'5');

@@ -16,7 +16,7 @@ test('theme scope exactly reviews every changed/added file; DB/RPC/auth/aggregat
   const legalSources = ['src/app/terms/page.tsx', 'src/components/LegalDocument.tsx', 'src/components/LegalLinks.tsx', 'src/components/SiteAnalytics.tsx'];
   assert.deepEqual(theme.historicalFiles(legalSources), []); // Each addition must match its reviewed blob.
   assert.deepEqual(theme.historicalFiles(googleSources), []); // Verify exact added sources against their patch.
-  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded,theme.navigationAdded,...theme.tierAdded,theme.recentDeckAdded].sort());
+  assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard').filter(product).sort(),[...files,...theme.added,...environmentReview.added,...theme.publicEncounterAdded,...googleSources,...legalSources,...theme.effectiveAdded,theme.navigationAdded,...theme.tierAdded,theme.recentDeckAdded,...require("./analysis-summary-scope.cjs").added].sort());
 });
 test('historical projection rejects arbitrary edits to every reviewed theme file',()=>{
   for(const file of theme.changes.keys()){

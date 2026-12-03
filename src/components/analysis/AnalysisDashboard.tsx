@@ -1,7 +1,7 @@
 "use client";
 import { canonicalDeckQuery } from "@/lib/analysis-deck-selection";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DeckAnalysisCards } from "@/components/analysis/DeckAnalysisCards";
+import { AnalysisSummaryList } from "@/components/analysis/AnalysisSummaryList";
 import { ExportableAnalysisBlock } from "@/components/analysis/ExportableAnalysisBlock";
 import { AnalysisFilters } from "@/components/analysis/AnalysisFilters";
 import { AnalysisMatchups } from "@/components/analysis/AnalysisMatchups";
@@ -25,6 +25,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
   const [inputError, setInputError] = useState<string | null>(null);
   const [summarySort, setSummarySort] = useState<SummarySort>("count");
   const [minimumCount, setMinimumCount] = useState(0);
+  const [matchupRequest, setMatchupRequest] = useState<{ deckId: string } | null>(null);
   const [periodPreset, setPeriodPreset] = useState(new URLSearchParams(initialQuery).get('periodPreset') ?? undefined);
   const catalog = useRef(initialData.matrixDecks);
   const currentQuery = useRef(initialQuery), serverData = useRef(initialData);
@@ -192,11 +193,11 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
           </div>
           <div className="p-4">
             {minimumCount > 0 && visibleSummaries.length === 0 ? <p className="text-sm text-muted">{winRateMode === "combined" ? "対象件数が10件" : "10戦"}以上のデッキはありません。</p>
-              : <DeckAnalysisCards summaries={visibleSummaries} combined={winRateMode === "combined"} showTitle={false} recentDetails showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
+              : <AnalysisSummaryList onMatchups={deckId => setMatchupRequest({ deckId })} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
           </div>
         </ExportableAnalysisBlock>
 
-        <AnalysisMatchups matrix={matrix} decks={matrixDecks} selectedDeckId={selectedMyDeckId} combined={winRateMode === "combined"} />
+        <AnalysisMatchups reveal={matchupRequest} matrix={matrix} decks={matrixDecks} selectedDeckId={selectedMyDeckId} combined={winRateMode === "combined"} />
       </div>
   );
 }
