@@ -36,6 +36,7 @@ const recentDeckHashes = require('./fixtures/recent-deck-hashes.json');
 const recentDeckAdded = 'src/lib/recent-match-decks.ts';
 const recentDeckOriginals = new Map();
 function beforeRecentDecks(file, source) {
+  source = require("./analysis-summary-scope.cjs").read(file, source);
   if (!Object.hasOwn(recentDeckHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
   assert.equal(hash, recentDeckHashes[file], 'unreviewed recent deck change: ' + file);
@@ -222,6 +223,9 @@ function readBeforeTheme(file) {
   return reviewed(file).before;
 }
 function historicalFiles(files, ref) {
+  const summary = require("./analysis-summary-scope.cjs");
+  Object.keys(summary.hashes).forEach(file => summary.read(file));
+  files = files.filter(file => !summary.added.has(file));
   for (const file of Object.keys(recentDeckHashes)) beforeRecentDecks(file, fs.readFileSync(file, 'utf8'));
   for (const file of Object.keys(savedMatchHashes)) beforeSavedMatch(file, fs.readFileSync(file, 'utf8'));
   // Every theme file is verified before excluding its reviewed delta. Unknown
@@ -246,7 +250,7 @@ function historicalFiles(files, ref) {
     }
     if (file === recentDeckAdded || tierAdded.includes(file) || file === navigationAdded || effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
-    if (ref && (Object.hasOwn(recentDeckHashes, file) || Object.hasOwn(savedMatchHashes, file) || Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
+    if (ref && (Object.hasOwn(summary.hashes, file) || Object.hasOwn(recentDeckHashes, file) || Object.hasOwn(savedMatchHashes, file) || Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
     }
     if (!ref || !changes.has(file)) return true;
