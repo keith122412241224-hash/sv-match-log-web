@@ -1,0 +1,71 @@
+name: Production migration dry-run
+run-name: SVML dry-run · ${{ inputs.automation_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      automation_sha:
+        description: Approved automation commit (full 40-character SHA, current main)
+        required: true
+        type: string
+      confirmation:
+        description: Type DRY-RUN
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: svml-production-xbwxapwaadsrtckxewvx
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require manual main dispatch (no secrets)
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          test "$EVENT" = workflow_dispatch
+          test "$REF" = refs/heads/main
+          test "$REPOSITORY" = keith122412241224-hash/sv-match-log-web
+          test "$ATTEMPT" = 1
+  migration:
+    permissions:
+      contents: read
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: svml-production-plan
+    steps:
+      - name: Checkout reviewed workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and install CLI 2.118.0 (no DB credentials)
+        run: python3 scripts/production_migrations/install_cli.py
+      - name: Verify target and dry-run
+        id: migration
+        env:
+          TARGET_SHA: ${{ inputs.automation_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          APPROVED_AUTOMATION_SHA: ${{ vars.APPROVED_AUTOMATION_SHA }}
+          APPROVED_APP_SHA: ${{ vars.APPROVED_APP_SHA }}
+          PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
+          APPROVED_POOLER_HOST: ${{ vars.APPROVED_POOLER_HOST }}
+          APPROVED_CA_SHA256: ${{ vars.APPROVED_CA_SHA256 }}
+          DB_ROLE: ${{ vars.DB_ROLE }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_CA_PEM: ${{ secrets.DB_CA_PEM }}
+
+        run: python3 scripts/production_migrations/run.py plan
+      - name: SVML_RECEIPT:${{ steps.migration.outputs.receipt }}
+        env:
+          RECEIPT: ${{ steps.migration.outputs.receipt }}
+        run: test "${#RECEIPT}" = 64
