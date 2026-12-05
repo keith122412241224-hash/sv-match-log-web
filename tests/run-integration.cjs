@@ -11,7 +11,7 @@ const files = [
   'creator', 'environment-dashboard-v4', 'guest-import', 'matchup-rank',
   'matchup-rpc', 'obs-matchups', 'period-report-environment', 'period-report-rank',
   'period-report-rpc', 'rank-save', 'match-mutations', 'environment-dashboard-v4-admin',
-  'environment-permissions', 'analysis-date', 'admin-batch', 'suggestion-approval', 'matrix-multi-rank', 'member-matrix', 'analysis-deck-multi', 'environment-trends', 'environment-trends-preflight'
+  'environment-permissions', 'analysis-date', 'admin-batch', 'suggestion-approval', 'matrix-multi-rank', 'member-matrix', 'analysis-deck-multi', 'environment-trends', 'environment-trends-preflight', 'environment-reports'
 ].map(name => path.join(__dirname, name + '.integration.cjs'));
 // Share the existing in-memory suite inventory with the Linux full-suite runner.
 if (process.argv.includes('--list')) {

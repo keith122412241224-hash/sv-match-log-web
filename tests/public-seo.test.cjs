@@ -58,12 +58,13 @@ test('sitemap tracks active matchup publication and omits unknown update times',
   const date='2026-11-01T01:00:00Z';
   let data={environmentName:'環境',publishedAt:date,periodStart:'2026-10-20T00:00:00Z',periodEnd:date,decks:[],pairs:[]};
   t.mock.method(server,'createSupabaseServerClient',async () => ({rpc(name) {
+    if (name==='get_environment_reports') return {abortSignal:async()=>({data:[]})};
     assert.equal(name,'get_current_public_environment_matchups');
     return {abortSignal:async () => ({data})};
   }}));
   const entries=await sitemap();
   const paths=entries.map(row=>new URL(row.url).pathname);
-  assert.deepEqual(paths,['/','/matchups','/meta','/guide','/privacy','/terms']);
+  assert.deepEqual(paths,['/','/matchups','/meta','/reports','/guide','/privacy','/terms']);
   assert.equal(entries[1].lastModified,date);
   assert.ok(!('lastModified' in entries[0]) && !('lastModified' in entries[2]));
   data=null;

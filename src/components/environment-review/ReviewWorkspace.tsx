@@ -232,7 +232,7 @@ export function ReviewWorkspace({environment, environmentName}: {environment: st
       {preview && run && <><ReviewEditor document={preview.analysis} snapshot={run.snapshot} onApply={edit} onDirtyChange={dirty=>{setEditorDirty(dirty);setConfirmed(false);}}/>
         <details><summary className="cursor-pointer font-semibold">管理者用の出典・判断根拠</summary><InternalInfo analysis={preview.analysis} snapshot={run.snapshot}/></details></>}
       <label className="grid gap-1 text-sm font-semibold">修正・復元・失敗の理由<input className={field} value={reason} maxLength={1000} onChange={e=>setReason(e.target.value)} /></label>
-      <div className="flex flex-wrap gap-2"><button className={button} disabled={!run || index.current!==run.id} onClick={()=>{if(window.confirm("この環境の評価を公開停止しますか？")) void task(()=>apply("withdraw"));}}>公開停止</button>
+      <div className="flex flex-wrap gap-2"><button className={button} disabled={!run || index.current!==run.id} onClick={()=>{if(window.confirm("この環境の確定評価と、同じ確定版を元にした環境レポートの公開を停止しますか？ 対象記事は一覧・個別URL・サイトマップから取り下げられます。")) void task(()=>apply("withdraw"));}}>公開停止</button>
         <button className={button} disabled={!run || !reason.trim()} onClick={()=>task(()=>apply("failure"))}>分析失敗を記録</button></div>
       <h3 className="font-bold">過去の評価履歴</h3>
       {index.runs.map(r=><button key={r.id} aria-pressed={run?.id===r.id} className="mb-2 mr-2 rounded-md border border-slate-300 p-2 text-left text-sm aria-pressed:border-sky-700" onClick={()=>task(async()=>loadRun(await request<RunDetail>(base+"&id="+r.id)))}>{jst(r.as_of)} ／ {labels[r.status]} ／ {r.mode==="manual"?"手動":"自動"}{r.id===index.current?" ／ 管理者限定公開中":""}</button>)}

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ClassIcon } from "@/components/ClassIcon";
-import { jst, tierLabel } from "@/lib/environment-review/publication";
+import { PublishedTierList, type PublishedDeck } from "./PublishedTierList";
+import { jst } from "@/lib/environment-review/publication";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const tierNames = ["環境トップ", "環境上位", "環境中堅", "環境下位", "環境下位・評価材料不足"];
-type Deck = { tier: number; name: string; className: string | null };
+type Deck = PublishedDeck;
 type PublicTiers = { environmentName: string; publishedAt: string; periodStart: string; periodEnd: string; decks: Deck[] };
 
 function isDate(value: unknown): value is string {
@@ -44,22 +43,7 @@ export async function TierTable() {
       会員公開 {jst(summary.publishedAt)} JST
       <span className="block sm:ml-4 sm:inline">集計 {jst(summary.periodStart)} ～ {jst(summary.periodEnd)} JST</span>
     </p>
-    <dl className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-      {tierNames.map((label, index) => {
-        const tier = index + 1;
-        const decks = summary.decks.filter(deck => deck.tier === tier);
-        return <div key={tier} className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <dt><strong>{tierLabel(tier)}</strong><span className="block text-xs text-muted">{label}</span></dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-2">
-            {decks.map((deck, position) => <span key={position} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-sm font-semibold">
-              {deck.className && <ClassIcon className={deck.className} size={24} />}
-              <span className="min-w-0 break-all">{deck.name}</span>
-            </span>)}
-            {decks.length === 0 && <span className="py-1 text-sm text-muted">該当なし</span>}
-          </dd>
-        </div>;
-      })}
-    </dl>
+    <PublishedTierList decks={summary.decks}/>
   </div>;
 }
 

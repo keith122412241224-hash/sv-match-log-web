@@ -5,19 +5,19 @@
   },
   "src/app/page.tsx": {
     "added": false,
-    "hash": "60e9a7419f1e82e7c768863e5239e1ecc5c794c144f1708a591ddaa6847dac01"
+    "hash": "a3b61db6b6fda5afb30a54e011c8c3bd524e2defebba505c730c5f57b4312a29"
   },
   "src/app/sitemap.ts": {
     "added": false,
-    "hash": "e73e723a79fe57a4dedc6e0bb912a303dd2b50df77c7af6db7c519472a75ede2"
+    "hash": "6fc074cd8d42dff7f0b5baa8d1d1bb755e34644047cf26b619a57119cd2350ce"
   },
   "src/components/environment-review/MemberReleaseControls.tsx": {
     "added": false,
-    "hash": "494f72ca2ad31aa26044033ce0477f577459e8c3781f00d0e7b89e441e514891"
+    "hash": "418ad5d655561c9ed4bce3e48fcefeb9c0169397a70b8c6a16822f78b11efec2"
   },
   "src/components/environment/PublicTierCard.tsx": {
     "added": false,
-    "hash": "acf824e571f2a6f016898a544361459b1079aa3198ba234cd17e00b73127381f"
+    "hash": "f0539d799c0ddc523b73baa972496a9dbb63802214568f4970785e3b54dcf2d7"
   },
   "src/app/meta/page.tsx": {
     "added": true,
@@ -29,7 +29,7 @@
   },
   "src/components/environment/PublicEnvironmentPage.tsx": {
     "added": true,
-    "hash": "211a413f350cf41129610779b934cef1d3397700645e076183d52ecadf1f6f37"
+    "hash": "706aa434d034d73e9e6dbe54abf85ef69c28112f2ef69a06c8a45bcb782be057"
   },
   "src/lib/public-meta.ts": {
     "added": true,
@@ -62,5 +62,57 @@
   "src/components/environment-review/ReviewReport.tsx": {
     "added": false,
     "hash": "610951435c87a85e16900b733cbb7dd19464f1b208a3acebb59e8c950767613a"
+  },
+  "src/app/reports/[slug]/page.tsx": {
+    "added": true,
+    "hash": "5a8af3eefcc177f78fe93ace32d947a5c84b30bdaa0da90e1327537a6f756001"
+  },
+  "src/app/reports/page.tsx": {
+    "added": true,
+    "hash": "c33491f9711977c99e73b33f6e3e6e8c3b5b9f2ead15f3e9c53611e03bd03a66"
+  },
+  "src/components/environment-review/ReportWorkspace.tsx": {
+    "added": true,
+    "hash": "f88d441adf0e5f85d04bd861c43f9286b1e082fa7e89c54d7be1c32a8d9a9d82"
+  },
+  "src/components/environment/PublishedTierList.tsx": {
+    "added": true,
+    "hash": "657ead977e89257cd98cdb8b6a8d95fb2088fa602ea5bc76e298ed34feea477d"
+  },
+  "src/components/environment/ReportArticle.tsx": {
+    "added": true,
+    "hash": "c2911dad04fc344b122948b925499965d111d406df6a2f484232e55f89d93690"
+  },
+  "src/lib/environment-report.ts": {
+    "added": true,
+    "hash": "f2343ab6c7f153541291c7fd992aac40ad8344bd1c79e6406dc32bc5cde5e94a"
+  },
+  "src/lib/public-reports.ts": {
+    "added": true,
+    "hash": "679a14b72e3b0062f0b8648605108f186a5b281a8bc0da3804249a4250107972"
+  },
+  "supabase/migrations/20261205111514_environment_reports.sql": {
+    "added": true,
+    "hash": "755961ba84e4e2196dd95cb97d04f40c54bc865a187d0754d791282342c1fd2f"
+  },
+  "src/app/admin/environment-review/api/route.ts": {
+    "added": false,
+    "hash": "97674c3d0e15c941e6ed4c26e7226ba59f6fc6f6843d16bfb82a06c3a0b070da"
+  },
+  "src/app/admin/environment-review/page.tsx": {
+    "added": false,
+    "hash": "5a29ba739dbf183406442c1a80e708b634bc8340f7d6a0a8625953a352e69ad5"
+  },
+  "src/lib/environment-review/metrics.ts": {
+    "added": false,
+    "hash": "e0144c6e398f53c38e55c674eca71e63444f44412ecfef6dffa0c0ff23d38687"
+  },
+  "src/lib/environment-review/period-source.ts": {
+    "added": false,
+    "hash": "42784cdfb1581cbef58ae6e5bf33b1f4627b97e94cd7f558be444d0c1a548db3"
+  },
+  "src/components/environment-review/ReviewWorkspace.tsx": {
+    "added": false,
+    "hash": "1f059bd570fd26fa4aec491a807c6238c105c4de5249e61b829a5180905c805f"
   }
 }

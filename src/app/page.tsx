@@ -61,6 +61,7 @@ export default async function HomePage({
           </p>
         </section>
 
+        <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>
         <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />
 
         <GuestImportPrompt />
@@ -222,6 +223,7 @@ async function LandingPage() {
           <nav aria-label="最新の環境分析" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-emerald-700">
             <Link className="underline" prefetch={false} href="/matchups">最新環境相性表を見る</Link>
             <Link className="underline" prefetch={false} href="/meta">最新環境データを見る</Link>
+            <Link className="underline" prefetch={false} href="/reports">環境レポートを見る</Link>
           </nav>
           <div className="mt-5"><FirstUseTerms /></div>
           <div className="mt-3 flex flex-wrap gap-3">
