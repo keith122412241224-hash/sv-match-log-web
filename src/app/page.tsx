@@ -17,6 +17,11 @@ import { RESULT_LABELS, TURN_ORDER_LABELS } from "@/lib/constants";
 import { getCurrentUser, getEnvironments, getHomeDashboard } from "@/lib/data";
 import { formatJstDateTime, formatPercent } from "@/lib/utils";
 
+import { publicPageMetadata } from "@/lib/public-page-metadata";
+
+export const metadata = publicPageMetadata("/", "シャドバWBの最新環境・Tier表・戦績管理｜SV Match Log",
+  "シャドバWBの最新Tier表と、登録戦績から集計したデッキ別の遭遇率・勝率を公開。無料の戦績管理で自分の勝率やデッキ相性も確認できます。");
+
 export default async function HomePage({
   searchParams
 }: {
@@ -210,11 +215,15 @@ async function LandingPage() {
         <div>
           <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond 向け</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">
-            戦績を記録するだけで、自分の勝率も、環境の動きも見える。
+            シャドバWBの最新環境を読み、自分の戦績を振り返る
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-muted">
-            SV Match Log Webは、シャドバWBの対戦結果を記録・分析できる無料の戦績管理ツールです。自分の勝率やデッキ相性だけでなく、利用者全体の対戦データから、デッキの遭遇率・勝率・環境の変化を確認できます。
+            最新Tier表とデッキ別の遭遇率・勝率を公開しています。無料の戦績管理ツールで対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
           </p>
+          <nav aria-label="最新の環境分析" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-emerald-700">
+            <Link className="underline" prefetch={false} href="/tier">最新Tier表を見る</Link>
+            <Link className="underline" prefetch={false} href="/meta">最新環境データを見る</Link>
+          </nav>
           <div className="mt-5"><FirstUseTerms /></div>
           <div className="mt-3 flex flex-wrap gap-3">
             <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white" href="/login?mode=signup">

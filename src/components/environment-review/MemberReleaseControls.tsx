@@ -15,8 +15,8 @@ export function MemberReleaseControls({ environment, name, trial, member }: {
     const target = action === "member_publish" ? trial : member?.active ? {run_id:member.run_id,published_at:member.source_published_at} : null;
     if (!target || lock.current) return;
     const label = action === "member_publish"
-      ? "会員には総合環境評価の詳細を公開し、未ログイントップページにはTier表のみを一般公開します。公開しますか？"
-      : "会員向けの詳細評価と未ログイントップページのTier表の両方を公開停止しますか？";
+      ? "会員には総合環境評価の詳細を公開し、トップページと最新Tier表ページにはTier表のみを一般公開します。公開しますか？"
+      : "会員向けの詳細評価と、トップページ・最新Tier表ページのTier表を公開停止しますか？";
     if (!window.confirm(name + "\n版ID " + target.run_id + "\n確定日時 " + target.published_at + "\n" + label)) return;
     lock.current = true;
     setBusy(true);

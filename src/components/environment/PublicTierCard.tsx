@@ -19,10 +19,10 @@ function isDeck(value: unknown): value is Deck {
     "className" in value && (value.className === null || typeof value.className === "string");
 }
 
-async function currentTiers(): Promise<PublicTiers | null> {
+export async function currentTiers(): Promise<PublicTiers | null> {
   try {
     const client = await createSupabaseServerClient();
-    // One POST per dynamic landing page. Do not retain releases across requests.
+    // Read the active release on each request so a stop or replacement takes effect.
     const { data, error } = await client.rpc("get_current_public_environment_tiers").abortSignal(AbortSignal.timeout(4000));
     if (error || !data || typeof data.environmentName !== "string" || !data.environmentName ||
         !isDate(data.publishedAt) || !isDate(data.periodStart) || !isDate(data.periodEnd) ||
@@ -33,7 +33,7 @@ async function currentTiers(): Promise<PublicTiers | null> {
   }
 }
 
-async function TierTable() {
+export async function TierTable() {
   const summary = await currentTiers();
   if (!summary) return <p className="text-sm text-muted">総合環境評価を準備中</p>;
   const delayed = Date.now() - Date.parse(summary.periodEnd) > 36 * 3600000;
