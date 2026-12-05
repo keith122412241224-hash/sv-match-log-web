@@ -244,7 +244,7 @@ function historicalFiles(files, ref) {
     if (!changes.has(file)) readBeforeTheme(file);
   }
   for (const file of publicEncounterAdded) assertPublicEncounterSource(file);
-  return environmentReview.historicalFiles(files, ref, file => beforeNavigation(file, fs.readFileSync(file, 'utf8'))).filter(file => {
+  return environmentReview.historicalFiles(files, ref, file => beforeNavigation(file, beforePublicTiers(file, fs.readFileSync(file, 'utf8')))).filter(file => {
     if (Object.hasOwn(legalBlobs, file) && !existsAt(legalBase, file)) {
       beforeLegal(file, fs.readFileSync(file, 'utf8'));
       return false;
