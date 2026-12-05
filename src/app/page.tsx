@@ -28,7 +28,9 @@ export default async function HomePage({
   searchParams: Promise<{ environment?: string; view?: string }>;
 }) {
   const params = await searchParams;
-  if (params.view === "tier" || !(await getCurrentUser())) {
+  if (params.view === "tier") return <LandingPage />;
+  const user = await getCurrentUser();
+  if (!user) {
     return <LandingPage />;
   }
 
@@ -61,7 +63,7 @@ export default async function HomePage({
           </p>
         </section>
 
-        <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>
+        {user.is_anonymous !== false && <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>}
         <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />
 
         <GuestImportPrompt />

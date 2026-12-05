@@ -131,6 +131,7 @@ export function GuestApp({
 
         {tab === "home" ? (
           <MatchActionsProvider onGuestMutation={changeGuestMatch}>
+            <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <StatCard label="総試合数" value={`${summary.total}`} />
               <StatCard label="勝利数" value={`${summary.wins}`} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { EnvironmentData } from "@/components/environment/EnvironmentData";
 import { EnvironmentTrends } from "@/components/environment/EnvironmentTrends";
+import { EnvironmentReports } from "@/components/environment/EnvironmentReports";
 import { ReviewTab } from "@/components/environment-review/ReviewTab";
 import { TREND_PERIODS, type TrendPeriod, type TrendCatalogDeck } from "@/lib/environment-trends";
 import { RankMultiSelect } from "@/components/RankMultiSelect";
@@ -17,17 +18,18 @@ const environmentTabs = [
   ["summary", "環境サマリー"],
   ["trends", "推移分析"],
   ["review", "総合環境評価"],
+  ["reports", "環境レポート"],
 ] as const;
 type EnvironmentTab = typeof environmentTabs[number][0];
 
-export function EnvironmentFilters({ initialReview, canViewReview, environments, activeDeckIds, trendCatalog = [], initialSelection, initialData, initialFailed }: {
-  initialReview: boolean;
+export function EnvironmentFilters({ initialTab, canViewReview, environments, activeDeckIds, trendCatalog = [], initialSelection, initialData, initialFailed }: {
+  initialTab: "summary" | "review" | "reports";
   canViewReview: boolean;
   environments: { id: string; name: string }[]; activeDeckIds: string[]; initialSelection: DashboardSelection; initialData: EnvironmentDashboard | null; initialFailed: boolean;
   trendCatalog?: TrendCatalogDeck[];
 }) {
   const tabs = environmentTabs.filter(([value]) => value !== "review" || canViewReview);
-  const [selectedTab, setTab] = useState<EnvironmentTab>(initialReview && canViewReview ? "review" : "summary");
+  const [selectedTab, setTab] = useState<EnvironmentTab>(initialTab);
   const tab = selectedTab === "review" && !canViewReview ? "summary" : selectedTab;
   const [trendPeriod, setTrendPeriod] = useState<TrendPeriod>("30d");
   const controller = useRef<AbortController | null>(null);
@@ -70,14 +72,14 @@ export function EnvironmentFilters({ initialReview, canViewReview, environments,
   const ownQuery = new URLSearchParams({ environment: selection.environment, ranks: serializeRankSelection(selection.ranks), scope: "mine" });
   function switchTab(next: EnvironmentTab) {
     const url = new URL(window.location.href);
-    if (next === "review") url.searchParams.set("tab", "review");
+    if (next === "review" || next === "reports") url.searchParams.set("tab", next);
     else url.searchParams.delete("tab");
     window.history.replaceState(null, "", url);
     setTab(next);
     if (next === "summary" && !data && !pending && !failed && selection.environment) void load(selection);
   }
   return <>
-    <div role="tablist" aria-label="環境データの表示" className="flex gap-2 border-b border-slate-200">
+    <div role="tablist" aria-label="環境データの表示" className="grid grid-cols-2 gap-1 border-b border-slate-200 sm:flex sm:gap-2">
       {tabs.map(([value, label], index) => <button key={value} type="button" role="tab" id={`environment-tab-${value}`} aria-controls={`environment-panel-${value}`} aria-selected={tab === value} tabIndex={tab === value ? 0 : -1}
         onClick={() => switchTab(value)} onKeyDown={event => {
           let nextIndex;
@@ -95,7 +97,7 @@ export function EnvironmentFilters({ initialReview, canViewReview, environments,
         }}
         className="min-h-11 border-b-2 border-transparent px-2 text-sm font-semibold aria-selected:border-sky-700 aria-selected:text-sky-800 sm:px-4">{label}</button>)}
     </div>
-    <form onSubmit={e => e.preventDefault()} className="rounded-md border border-slate-200 bg-white p-4">
+    {tab !== "reports" && <form onSubmit={e => e.preventDefault()} className="rounded-md border border-slate-200 bg-white p-4">
       {/* Keep the native Tab sequence intact while a selection starts loading. */}
       <fieldset disabled={environments.length === 0} aria-disabled={pending || undefined}
         onPointerDownCapture={blockPendingInteraction} onClickCapture={blockPendingInteraction}
@@ -119,7 +121,7 @@ export function EnvironmentFilters({ initialReview, canViewReview, environments,
         <RankMultiSelect value={selection.ranks} disabled={pending || environments.length === 0} onApply={ranks => update({ ...selection, ranks })} />
         </>}
       </fieldset>
-    </form>
+    </form>}
     <div id="environment-panel-summary" role="tabpanel" aria-labelledby="environment-tab-summary" hidden={tab !== "summary"} className="space-y-5">
     {pending && <p role="status" className="rounded-md border border-slate-200 bg-white p-6">環境データを読み込み中…</p>}
     {!pending && (failed ? <div role="alert" className="rounded-md border border-red-200 bg-white p-5 text-sm"><p>環境データを取得できませんでした。時間をおいて再度お試しください。</p>{selection.environment && <button type="button" onClick={() => void load(selection)} className="mt-3 min-h-11 rounded-md border border-slate-300 px-4">再試行</button>}</div>
@@ -131,10 +133,13 @@ export function EnvironmentFilters({ initialReview, canViewReview, environments,
     {canViewReview && <div id="environment-panel-review" role="tabpanel" aria-labelledby="environment-tab-review" hidden={tab !== "review"}>
       {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment} />}
     </div>}
-    <section className="rounded-md border border-slate-200 bg-white p-4"><h2 className="font-semibold">自分の登録データを見る</h2><p className="mt-2 text-sm text-muted">環境とランクを引き継ぎます。期間の指定は引き継ぎません。</p>
+    <div id="environment-panel-reports" role="tabpanel" aria-labelledby="environment-tab-reports" hidden={tab !== "reports"}>
+      {tab === "reports" && <EnvironmentReports articleQuery={environmentHref(selection).slice("/environment".length) + "&tab=reports"} />}
+    </div>
+    {tab !== "reports" && <section className="rounded-md border border-slate-200 bg-white p-4"><h2 className="font-semibold">自分の登録データを見る</h2><p className="mt-2 text-sm text-muted">環境とランクを引き継ぎます。期間の指定は引き継ぎません。</p>
       <div className="mt-3 flex flex-wrap gap-3">{([ ["analysis", "分析"], ["matrix", "相性表"] ] as const).map(([target, label]) => <div key={target}>
         <Link prefetch={false} href={`/${target}?${ownQuery}`} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold">自分の{label}を見る</Link>
       </div>)}</div>
-    </section>
+    </section>}
   </>;
 }
