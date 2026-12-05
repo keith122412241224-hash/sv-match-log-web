@@ -15,6 +15,61 @@ const server = require('../src/lib/supabase/server');
 const migrations = 'supabase/migrations/';
 const read = name => fs.readFileSync(migrations + name, 'utf8');
 
+test('approved matchup matrix uses only frozen pair evidence for the current release', async t => {
+  const {db, ids, claim} = await require('./match-mutations-db.cjs').setup();
+  t.after(() => db.close());
+  await db.query('update public.environments set allow_match_input=(id=$1)', [ids.env]);
+  const run = h.uuid(800), asOf = '2025-12-01T12:00:00Z';
+  const decks = Array.from({length:10}, (_,i) => ({deckId:h.uuid(500+i), name:'Deck '+i,
+    className:'エルフ', encounterRate:[21,26,24,19,18,17,16,15,15,null][i]}));
+  const major = [...decks].reverse().sort((a,b) => (b.encounterRate ?? -1) - (a.encounterRate ?? -1)
+    || a.deckId.localeCompare(b.deckId)).slice(0,8);
+  const pairs=[], ratings=[], frozen=[], expected=[];
+  for (let i=0;i<decks.length;i++) for (let j=i+1;j<decks.length;j++) {
+    const k=pairs.length, pair={a:decks[i].deckId,b:decks[j].deckId};
+    const count=k===2?9:10, contributors=k===3?2:3, rating=k===4?null:(k%5)-2;
+    pairs.push({...pair,count,winRate:73});
+    ratings.push({...pair,rating,reason:'PRIVATE_REASON'});
+    const evidence={...pair,count:k===5?count+1:count,contributors:k===6?undefined:contributors};
+    if (k!==7) frozen.push(evidence);
+    if (k===9) frozen.push(evidence);
+    const a=major.findIndex(d=>d.deckId===pair.a), b=major.findIndex(d=>d.deckId===pair.b);
+    if (a>=0 && b>=0 && ![2,3,4,5,6,7,9].includes(k)) expected.push({a,b,rating});
+  }
+  const snapshot={environmentId:ids.env,environmentName:'確定版',periodStart:'2025-11-01T00:00:00Z',asOf,decks:[...decks].reverse(),pairs};
+  const raw={...snapshot,snapshotId:run,pairs:frozen};
+  const payload={snapshot,evaluation:{decks:[],pairs:ratings}};
+  const call=async ()=>(await db.query('select public.get_current_public_environment_matchups() as v')).rows[0].v;
+  await db.query('insert into public.environment_review_runs (id,environment_id,as_of,snapshot,mode) values ($1,$2,$3,$4,\'manual\')',
+    [run,ids.env,asOf,raw]);
+  assert.equal(await call(),null);
+  await db.query('insert into public.environment_review_member_releases values ($1,$2,$3,now(),now(),gen_random_uuid(),true,$4)',
+    [ids.env,run,asOf,payload]);
+  for (const role of ['anonymous','guest','member','admin']) {
+    await claim(role==='anonymous'?null:role==='admin'?ids.a:ids.b);
+    if (role==='guest') await db.exec(`select set_config('request.jwt.claims','{"is_anonymous":true}',false)`);
+    const result=await call();
+    assert.deepEqual(Object.keys(result).sort(),['decks','environmentName','pairs','periodEnd','periodStart','publishedAt']);
+    assert.deepEqual(result.decks,major.map(({name,className})=>({name,className})));
+    assert.deepEqual(result.pairs,[...expected].sort((x,y)=>x.a-y.a || x.b-y.b));
+    if (role==='anonymous') await assert.rejects(db.exec('select payload from public.environment_review_member_releases'),/permission denied/);
+    if (role==='guest') assert.equal((await db.query('select payload from public.environment_review_member_releases')).rows.length,0);
+  }
+  await db.exec('reset role');
+  const update = p=>db.query('update public.environment_review_member_releases set payload=$1 where environment_id=$2',[p,ids.env]);
+  const replaced=structuredClone(payload); replaced.evaluation.pairs[0].rating=2;
+  await update(replaced);
+  assert.equal((await call()).pairs.find(p=>p.a===2 && p.b===0).rating,2);
+  replaced.snapshot.periodStart='2025-11-02T00:00:00Z';
+  await update(replaced); assert.equal(await call(),null);
+  await update(payload);
+  await db.query('update public.environments set allow_match_input=(id=$1)',[ids.env2]);
+  assert.equal(await call(),null);
+  await db.query('update public.environments set allow_match_input=(id=$1)',[ids.env]);
+  await db.exec('update public.environment_review_member_releases set active=false,payload=null');
+  assert.equal(await call(),null);
+});
+
 test('public encounters match member rankings, cache boundaries and anonymous permissions', async t => {
   const db = await h.createDb();
   t.after(() => db.close());

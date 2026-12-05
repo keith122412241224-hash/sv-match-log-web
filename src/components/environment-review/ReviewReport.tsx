@@ -1,6 +1,6 @@
 "use client";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ClassIcon } from "@/components/ClassIcon";
+import { JudgmentLegend, judgmentByRating, ReviewIcon, ReviewMatrixTable } from "./ReviewMatrixTable";
 import { getRankSelectionLabel } from "@/lib/rank-selection";
 import type { Divergence } from "@/lib/environment-review/evaluation";
 import { changeLabel, jst, matchupLabel, percent, tierLabel, type DisplayPublication, type Publication } from "@/lib/environment-review/publication";
@@ -18,25 +18,9 @@ const CURRENT_RALLY_SWORD_ID = "45ac59ea-037c-4b2f-8334-9bdd3839f4c3";
 const LEGACY_RALLY_SWORD_ID = "5fa97cd2-2607-4d66-bfb2-d8db0cd85914";
 type GapRow = { id: string; name: string; gap: Divergence; metrics: string; reason: string; confidence: string };
 
-function ReviewIcon({ deck }: { deck: Deck }) {
-  // The 160px class art includes wide margins around the centered emblem.
-  return <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900">
-    <ClassIcon className={deck.className} size={28} imageClassName="scale-[2.15] brightness-125" />
-  </span>;
-}
-
 function DeckName({ deck }: { deck: Deck }) {
   return <span className="inline-flex min-w-0 items-center gap-2"><ReviewIcon deck={deck} /><span className="break-words font-semibold">{deck.name}</span></span>;
 }
-
-const judgments = [
-  { rating: 2, label: "有利", mark: "◎", color: "bg-emerald-700 text-white" },
-  { rating: 1, label: "微有利", mark: "○", color: "bg-emerald-50 text-emerald-900" },
-  { rating: 0, label: "五分", mark: "△", color: "bg-slate-100 text-ink" },
-  { rating: -1, label: "微不利", mark: "▲", color: "bg-red-50 text-red-800" },
-  { rating: -2, label: "不利", mark: "×", color: "bg-red-700 text-white" },
-];
-const judgmentByRating = new Map(judgments.map(item => [item.rating, item]));
 
 function Gaps({ heading, rows, comparison }: { heading: string; rows: GapRow[]; comparison: string }) {
   const ordered = [...rows].sort((a,b) => b.gap.importance - a.gap.importance || a.id.localeCompare(b.id));
@@ -88,38 +72,17 @@ function Matrix({ publication }: { publication: DisplayPublication }) {
       {decks.length > 8 && <button type="button" aria-pressed={showAll} className="min-h-10 rounded-md border px-3 font-semibold"
         onClick={() => { setShowAll(!showAll); select(null); }}>{showAll ? "主要8デッキに戻す" : "全" + decks.length + "デッキを表示"}</button>}
     </div>
-    <ul aria-label="総合判定の凡例" className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-      {judgments.map(item => <li key={item.rating} className="inline-flex items-center gap-1">
-        <b className={item.color + " inline-block min-w-5 rounded text-center"}>{item.mark}</b>{item.label}
-      </li>)}
-    </ul>
-    {decks.length > 0 ? <div className="matrix-scrollbar my-2 max-h-[65vh] overflow-auto">
-      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 96 + visible.length * 48 }}>
-        <colgroup><col className="w-24 sm:w-32" />{visible.map(deck => <col key={deck.deckId} />)}</colgroup>
-        <thead className="sticky top-0 z-10 bg-white"><tr>
-          <th className="sticky left-0 bg-white p-1 text-left text-xs">使用 ＼ 対面</th>
-          {visible.map(deck => <th key={deck.deckId} scope="col" aria-label={deck.name} title={deck.name} className="p-1 align-bottom">
-            <span className="flex flex-col items-center gap-1"><ReviewIcon deck={deck} /><span className="break-all text-xs">{shortNames.get(deck.deckId)}</span></span>
-          </th>)}
-        </tr></thead>
-        <tbody>{visible.map(row => <tr key={row.deckId}>
-          <th scope="row" aria-label={row.name} title={row.name} className="sticky left-0 border border-slate-200 bg-white p-1 text-left">
-            <span className="flex items-center gap-1"><ReviewIcon deck={row} /><span className="break-all text-xs">{shortNames.get(row.deckId)}</span></span>
-          </th>
-          {visible.map(col => {
-            if (row.deckId === col.deckId) return <td key={col.deckId} className="border border-slate-200 text-center text-muted" aria-label="ミラー・評価対象外" title="ミラー・評価対象外">－</td>;
-            const value = detail(row, col);
-            const label = row.name + " 対 " + col.name + " " + (value.judgment?.label ?? "判定なし");
-            return <td key={col.deckId} className="border border-slate-200 p-0.5 text-center">
-              <button type="button" aria-label={label} title={label} aria-pressed={selected?.[0].deckId === row.deckId && selected[1].deckId === col.deckId}
-                className={"block min-h-9 w-full rounded text-lg font-bold focus-visible:outline aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-sky-700 " + (value.judgment?.color ?? "hover:bg-slate-50")}
-                onClick={() => select([row, col])}>
-                {value.judgment?.mark}
-              </button>
-            </td>;
-          })}
-        </tr>)}</tbody>
-      </table></div> : <p>評価対象のデッキがありません。</p>}
+    <JudgmentLegend />
+    {decks.length > 0 ? <ReviewMatrixTable visible={visible} label={d => shortNames.get(d.deckId) ?? d.name}
+      cell={(row, col) => {
+        const value = detail(row, col);
+        const label = row.name + " 対 " + col.name + " " + (value.judgment?.label ?? "判定なし");
+        return <button type="button" aria-label={label} title={label} aria-pressed={selected?.[0].deckId === row.deckId && selected[1].deckId === col.deckId}
+          className={"block min-h-9 w-full rounded text-lg font-bold focus-visible:outline aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-sky-700 " + (value.judgment?.color ?? "hover:bg-slate-50")}
+          onClick={() => select([row, col])}>
+          {value.judgment?.mark}
+        </button>;
+      }} /> : <p>評価対象のデッキがありません。</p>}
     {active && selected && <article className="mt-2 grid gap-2 rounded-md bg-slate-50 p-3 text-sm" aria-live="polite">
       <h4 className="font-bold">{selected[0].name} 対 {selected[1].name}</h4>
       <dl className="grid grid-cols-3 gap-2">

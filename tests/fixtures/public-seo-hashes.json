@@ -5,15 +5,15 @@
   },
   "src/app/page.tsx": {
     "added": false,
-    "hash": "40c9755617191c09734d2faad1b3117ae6d38f5cc2efa25f219ae37764d3903e"
+    "hash": "60e9a7419f1e82e7c768863e5239e1ecc5c794c144f1708a591ddaa6847dac01"
   },
   "src/app/sitemap.ts": {
     "added": false,
-    "hash": "64d01d4564f4d9e94376a8b7ca7f6a7478ee1d456e56c5086a3626f3f1ea1de2"
+    "hash": "e73e723a79fe57a4dedc6e0bb912a303dd2b50df77c7af6db7c519472a75ede2"
   },
   "src/components/environment-review/MemberReleaseControls.tsx": {
     "added": false,
-    "hash": "77ae49332acfed822cffb21d02c620acd0bb79cc9d9b2275d5740595e731ded0"
+    "hash": "494f72ca2ad31aa26044033ce0477f577459e8c3781f00d0e7b89e441e514891"
   },
   "src/components/environment/PublicTierCard.tsx": {
     "added": false,
@@ -21,15 +21,15 @@
   },
   "src/app/meta/page.tsx": {
     "added": true,
-    "hash": "bd9b62c4e1346fc693c45328572afb3fa0accf6b9d4c18ac04289c0501d4da7e"
+    "hash": "eb8e35f354f77ee37b32a37bbb6c9143b05b3f5b7e9c0783b76fe68910831eff"
   },
   "src/app/tier/page.tsx": {
     "added": true,
-    "hash": "926dbe39a85d322ae79a5b5fd6fba222aaaf0c1349eebb4422562fffa5f4d9d5"
+    "hash": "a941428dd7e67f0ecf29b86fc60d7c9da77901dfdb4c8ca9a9747cf6091539f7"
   },
   "src/components/environment/PublicEnvironmentPage.tsx": {
     "added": true,
-    "hash": "b5c06ec1a5737494cf9b159d657c302ef270e8c74be77bf79b6bcf3192d5cbd0"
+    "hash": "211a413f350cf41129610779b934cef1d3397700645e076183d52ecadf1f6f37"
   },
   "src/lib/public-meta.ts": {
     "added": true,
@@ -42,5 +42,25 @@
   "supabase/migrations/20261205051143_public_meta_rankings.sql": {
     "added": true,
     "hash": "72960bc3c696bbb18a37e3d04d529819031f38dd67d6a0d9e32d87176a0e521f"
+  },
+  "src/app/matchups/page.tsx": {
+    "added": true,
+    "hash": "c32d28601591adefdce0c328b340b60c7fad4c99fe9a1d68d451fe843a7cc895"
+  },
+  "src/components/environment-review/ReviewMatrixTable.tsx": {
+    "added": true,
+    "hash": "3a6ee3c4a0cbd129597d20f7847272bd880c61bf3c00807f31ae56b5f682f72c"
+  },
+  "src/lib/public-matchups.ts": {
+    "added": true,
+    "hash": "cbb56b2f010d4b34a0e7600d41452abbad18c1f1cd5f3790a8e2fbed4755ebf9"
+  },
+  "supabase/migrations/20261205062239_public_environment_matchups.sql": {
+    "added": true,
+    "hash": "49a8285ab434ce0bed2ed9dc4a5cb744d347dfda4860143b4a8125f3fca0793f"
+  },
+  "src/components/environment-review/ReviewReport.tsx": {
+    "added": false,
+    "hash": "610951435c87a85e16900b733cbb7dd19464f1b208a3acebb59e8c950767613a"
   }
 }

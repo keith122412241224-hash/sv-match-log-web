@@ -25,15 +25,14 @@ export const metadata = publicPageMetadata("/", "シャドバWBの最新環境�
 export default async function HomePage({
   searchParams
 }: {
-  searchParams: Promise<{ environment?: string }>;
+  searchParams: Promise<{ environment?: string; view?: string }>;
 }) {
-  const user = await getCurrentUser();
-
-  if (!user) {
+  const params = await searchParams;
+  if (params.view === "tier" || !(await getCurrentUser())) {
     return <LandingPage />;
   }
 
-  const [params, environments] = await Promise.all([searchParams, getEnvironments()]);
+  const environments = await getEnvironments();
   const selectedEnvironmentId = selectInitialEnvironmentId(environments, params.environment);
   let dashboard;
   try {
@@ -221,7 +220,7 @@ async function LandingPage() {
             最新Tier表とデッキ別の遭遇率・勝率を公開しています。無料の戦績管理ツールで対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
           </p>
           <nav aria-label="最新の環境分析" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-emerald-700">
-            <Link className="underline" prefetch={false} href="/tier">最新Tier表を見る</Link>
+            <Link className="underline" prefetch={false} href="/matchups">最新環境相性表を見る</Link>
             <Link className="underline" prefetch={false} href="/meta">最新環境データを見る</Link>
           </nav>
           <div className="mt-5"><FirstUseTerms /></div>
