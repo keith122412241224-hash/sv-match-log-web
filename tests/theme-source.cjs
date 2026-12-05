@@ -56,6 +56,7 @@ const tierAdded = ['src/components/environment/PublicTierCard.tsx',
   'supabase/migrations/20261202070254_public_environment_tiers.sql'];
 const tierOriginals = new Map();
 function beforePublicTiers(file, source) {
+  source = require('./public-seo-scope.cjs').read(file, source);
   if (!Object.hasOwn(tierHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
   assert.equal(hash, tierHashes[file], 'unreviewed public tier change: ' + file);
@@ -223,6 +224,9 @@ function readBeforeTheme(file) {
   return reviewed(file).before;
 }
 function historicalFiles(files, ref) {
+  const seo = require('./public-seo-scope.cjs');
+  seo.verify();
+  files = files.filter(file => !seo.added.includes(file));
   const summary = require("./analysis-summary-scope.cjs");
   Object.keys(summary.hashes).forEach(file => summary.read(file));
   files = files.filter(file => !summary.added.has(file));

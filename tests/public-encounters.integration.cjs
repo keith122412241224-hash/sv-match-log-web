@@ -326,3 +326,76 @@ test('public and member counts cover the effective environment period', async t 
     assert.equal(Date.parse((await member('all')).current.start), Date.parse('2026-11-25T00:00Z'));
   });
 });
+
+test('public TOP5 keeps the member population and stops at the first private rank', async t => {
+  t.mock.timers.enable({apis:['Date'], now: Date.parse('2026-09-30T01:37Z')});
+  const db = await h.createDb();
+  t.after(() => db.close());
+  const schedule = read('20260928060000_environment_match_input_schedule.sql');
+  await db.exec(schedule.slice(schedule.indexOf('create function public.is_match_input_window_open'), schedule.indexOf('-- Close the race')));
+  for (const migration of ['20261010042525_environment_dashboard_v4.sql','20261126105932_public_encounter_top3.sql',
+    '20261201070537_effective_environment_periods.sql','20261205051143_public_meta_rankings.sql']) await db.exec(read(migration));
+  await db.exec('revoke usage on schema private from anon');
+  const meta = async () => (await db.query('select public.get_current_public_meta() as data')).rows[0].data;
+  const anon = () => h.identity(db, null, 'anon');
+  const ids = Array.from({length:7}, (_, i) => h.uuid(200+i));
+  for (const [i,id] of ids.slice(2).entries()) await db.query('insert into public.deck_archetypes values ($1,$2,$3,false)',[id,'合成デッキ'+i,'エルフ']);
+  const start = h.environments[0].match_input_start_at;
+  const users = [h.MEMBER,h.OTHER,h.ADMIN];
+  const rows = ids.flatMap((deck, d) => Array.from({length:d === 6 ? 9 : 12}, (_, i) => h.row({
+    user_id: users[i%3], played_at:start, my_archetype_id: i%4 === 0 ? deck : null,
+    opponent_archetype_id:deck, result:i % 3 === 0 ? 'win' : 'lose', ...h.ranks[(i+d)%17]
+  })));
+  rows.push(h.row({played_at:start,my_archetype_id:null,opponent_archetype_id:null}));
+  rows.push(h.row({played_at:'2026-09-29T07:59:59.999999Z'}),h.row({played_at:'2026-09-30T01:30Z'}),h.row({environment_id:h.OLD,played_at:start}));
+  const refresh = async records => {
+    await h.seed(db,records);
+    t.mock.timers.tick(300001);
+    await anon();
+  };
+  await anon();
+  assert.deepEqual(await meta(), {environmentName:h.environments[0].name});
+  await refresh(rows);
+  const snapshot = await meta();
+  assert.equal(snapshot.totalMatches,82);
+  assert.deepEqual(Object.keys(snapshot).sort(), ['encounters','environmentName','periodEnd','periodStart','totalMatches','updatedAt','wins']);
+  const old = (await db.query('select public.get_current_public_encounters($1) as data',[h.NEW])).rows[0].data;
+  assert.deepEqual(snapshot.encounters.slice(0,3), old.decks.map(d=>({name:d.name,rate:d.encounterRate})));
+  for (const user of [h.MEMBER,h.ADMIN]) {
+    await h.identity(db,user);
+    const raw=(await db.query("select public.get_environment_dashboard_aggregates_v4($1,'7d') as data",[h.NEW])).rows[0].data;
+    const view=buildEnvironmentViewV4(parseEnvironmentDashboardV4(raw,{environment:h.NEW,period:'7d',ranks:RANK_ATOMS}));
+    assert.deepEqual(snapshot.wins,view.wins.map(d=>({name:d.name,rate:d.winRate})));
+    assert.deepEqual(snapshot.encounters,view.encounters.map(d=>({name:d.name,rate:d.encounterRate})));
+    assert.equal(snapshot.wins.length,5);
+    assert.deepEqual(await meta(),snapshot);
+  }
+  await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:h.MEMBER,is_anonymous:true})]);
+  assert.deepEqual(await meta(),snapshot);
+  await assert.rejects(db.query("select public.get_environment_dashboard_aggregates_v4($1,'7d')",[h.NEW]),{code:'42501'});
+  await anon();
+  await assert.rejects(db.exec('select * from private.public_meta_cache'),{code:'42501'});
+  await assert.rejects(db.exec("select public.get_current_public_meta('7d')"),{code:'42883'});
+  await h.seed(db,[]);
+  assert.deepEqual(await meta(),snapshot); // warm cache, even for a different role
+  await refresh(rows.map(r=>({...r,user_id:h.MEMBER})));
+  assert.deepEqual(await meta(),{environmentName:h.environments[0].name});
+  await refresh(rows.map(r=>r.opponent_archetype_id === ids[0] ? {...r,user_id:h.MEMBER} : r));
+  const limited=await meta();
+  assert.deepEqual(limited.encounters,[]);
+  assert.deepEqual(limited.wins,[]);
+  await db.exec('reset role');
+  await db.query('update public.environments set dashboard_end_at=$1 where id=$2',[start,h.NEW]);
+  await anon();
+  assert.deepEqual(await meta(),{environmentName:h.environments[0].name}); // empty intersection bypasses live cache
+  await db.exec('reset role');
+  await db.query('update public.environments set allow_match_input=(id=$1)',[h.EMPTY]);
+  await anon();
+  assert.deepEqual(await meta(),{environmentName:h.environments[2].name});
+  t.mock.timers.tick(300001);
+  await db.exec('reset role; alter table public.matches rename to unavailable_matches');
+  await anon();
+  await assert.rejects(meta(),{code:'42P01'});
+  await db.exec('reset role; alter table public.unavailable_matches rename to matches');
+  assert.deepEqual(await meta(),{environmentName:h.environments[2].name});
+});

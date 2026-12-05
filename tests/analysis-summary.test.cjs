@@ -12,7 +12,9 @@ test('exact presentation scope: all other product files including guest, aggrega
  Object.keys(s.hashes).forEach(f=>s.read(f));
  const changed=cp.execFileSync('git',['diff','--name-only',s.base,'--','src','supabase','package.json','package-lock.json'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
  const added=cp.execFileSync('git',['ls-files','--others','--exclude-standard','--','src','supabase'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
- assert.deepEqual([...new Set([...changed,...added])].sort(),Object.keys(s.hashes).sort());
+ const seo=require('./public-seo-scope.cjs');
+ seo.verify();
+ assert.deepEqual([...new Set([...changed,...added])].sort(),[...Object.keys(s.hashes),...Object.keys(seo.files)].sort());
 });
 
 test('historical UI projection rejects arbitrary edits to every new or changed component',()=>{

@@ -1,0 +1,46 @@
+{
+  "src/app/layout.tsx": {
+    "added": false,
+    "hash": "226ceedfebf95a9619b8716114f47041e4c6d987c3144ebb01b141a77af4efd7"
+  },
+  "src/app/page.tsx": {
+    "added": false,
+    "hash": "40c9755617191c09734d2faad1b3117ae6d38f5cc2efa25f219ae37764d3903e"
+  },
+  "src/app/sitemap.ts": {
+    "added": false,
+    "hash": "64d01d4564f4d9e94376a8b7ca7f6a7478ee1d456e56c5086a3626f3f1ea1de2"
+  },
+  "src/components/environment-review/MemberReleaseControls.tsx": {
+    "added": false,
+    "hash": "77ae49332acfed822cffb21d02c620acd0bb79cc9d9b2275d5740595e731ded0"
+  },
+  "src/components/environment/PublicTierCard.tsx": {
+    "added": false,
+    "hash": "acf824e571f2a6f016898a544361459b1079aa3198ba234cd17e00b73127381f"
+  },
+  "src/app/meta/page.tsx": {
+    "added": true,
+    "hash": "bd9b62c4e1346fc693c45328572afb3fa0accf6b9d4c18ac04289c0501d4da7e"
+  },
+  "src/app/tier/page.tsx": {
+    "added": true,
+    "hash": "926dbe39a85d322ae79a5b5fd6fba222aaaf0c1349eebb4422562fffa5f4d9d5"
+  },
+  "src/components/environment/PublicEnvironmentPage.tsx": {
+    "added": true,
+    "hash": "b5c06ec1a5737494cf9b159d657c302ef270e8c74be77bf79b6bcf3192d5cbd0"
+  },
+  "src/lib/public-meta.ts": {
+    "added": true,
+    "hash": "c42e8ea73dc8b88ba53ae4eb845fab72a037fcfe56653e8b1c917e930d1779c3"
+  },
+  "src/lib/public-page-metadata.ts": {
+    "added": true,
+    "hash": "3722c27f13cbe3eb07cfbae33e43cb6136f3df40bc0868c7fc0cc67180cec5fc"
+  },
+  "supabase/migrations/20261205051143_public_meta_rankings.sql": {
+    "added": true,
+    "hash": "72960bc3c696bbb18a37e3d04d529819031f38dd67d6a0d9e32d87176a0e521f"
+  }
+}

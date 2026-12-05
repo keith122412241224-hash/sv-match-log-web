@@ -19,13 +19,9 @@ export const metadata: Metadata = {
     template: "%s | SV Match Log Web"
   },
   description: "Shadowverse: Worlds Beyondの戦績入力、勝率分析、対面勝率、相性表作成ができる無料Webツールです。",
-  alternates: {
-    canonical: "/"
-  },
   openGraph: {
     title: "SV Match Log Web",
     description: "Shadowverse: Worlds Beyond向けの無料戦績管理Webツール。戦績入力から勝率分析、対面勝率、相性表まで対応。",
-    url: SITE_URL,
     siteName: "SV Match Log Web",
     locale: "ja_JP",
     type: "website",
