@@ -32,6 +32,7 @@ export type ReviewSnapshot = Omit<ReviewSource, "cells" | "decks" | "pairBias"> 
   environmentStart?: string; promptVersion?: string;
   weekly?: {
     start: string; matchCount: number;
+    reportEvidence?: { contributors: number; decks: { deckId: string; registrations: number; contributors: number; opponentContributors: number }[] };
     decks: Pick<ReviewDeck, "deckId" | "encounters" | "encounterRate" | "count" | "winRate" | "eligibleCount" | "eligibleWinRate">[];
     pairs: (Rate & {a: string; b: string})[];
   };

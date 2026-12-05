@@ -56,7 +56,8 @@ const tierAdded = ['src/components/environment/PublicTierCard.tsx',
   'supabase/migrations/20261202070254_public_environment_tiers.sql'];
 const tierOriginals = new Map();
 function beforePublicTiers(file, source) {
-  source = require('./public-seo-scope.cjs').read(file, source);
+  // The admin review route also has direct navigation-only historical checks.
+  if (file !== 'src/app/admin/environment-review/page.tsx') source = require('./public-seo-scope.cjs').read(file, source);
   if (!Object.hasOwn(tierHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');
   assert.equal(hash, tierHashes[file], 'unreviewed public tier change: ' + file);
@@ -70,6 +71,7 @@ const navigationBase = 'a7b89886fc31065057212031b0245b6cf768c07c';
 const navigationAdded = 'src/components/AppHeader.tsx';
 const navigationOriginals = new Map();
 function beforeNavigation(file, source) {
+  if (file === 'src/app/admin/environment-review/page.tsx') source = require('./public-seo-scope.cjs').read(file, source);
   source = beforeSavedMatch(file, source);
   if (!Object.hasOwn(navigationHashes, file)) return source;
   const hash = require('node:crypto').createHash('sha256').update(normalize(source)).digest('hex');

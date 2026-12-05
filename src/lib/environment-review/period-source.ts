@@ -87,8 +87,20 @@ export function periodSource(env: Environment, catalog: CatalogDeck[], rows: Obs
 export function buildPeriodSnapshot(env: Environment, catalog: CatalogDeck[], rows: Observation[], id: string): ReviewSnapshot {
   const start = periodStarts(env.environmentStart,env.asOf).week;
   const full = buildReviewSnapshotV2(periodSource(env,catalog,rows,env.environmentStart),id);
-  const week = buildReviewSnapshotV2(periodSource(env,catalog,rows.filter(r=>r.window!==0),start),id);
+  const weekRows = rows.filter(row => row.window !== 0);
+  const week = buildReviewSnapshotV2(periodSource(env,catalog,weekRows,start),id);
+  const opponents = new Map<string, Set<string>>();
+  for (const row of weekRows) {
+    if (!row.opp) continue;
+    const users = opponents.get(row.opp) ?? new Set<string>();
+    users.add(row.user);
+    opponents.set(row.opp, users);
+  }
   return {...full, weekly:{start,matchCount:week.matchCount,
+    reportEvidence: {contributors: week.contributors, decks: week.decks.map(d => ({
+      deckId: d.deckId, registrations: d.registrations, contributors: d.contributors,
+      opponentContributors: opponents.get(d.deckId)?.size ?? 0,
+    }))},
     decks:week.decks.map(({deckId,count,winRate,encounters,encounterRate,eligibleCount,eligibleWinRate})=>
       ({deckId,count,winRate,encounters,encounterRate,eligibleCount,eligibleWinRate})),
     pairs:week.pairs.map(({a,b,count,wins,winRate})=>({a,b,count,wins,winRate}))}};

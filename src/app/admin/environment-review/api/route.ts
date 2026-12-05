@@ -38,6 +38,13 @@ export async function GET(request: NextRequest) {
         "Content-Disposition": `attachment; filename="environment-review-${resource}.${resource === "prompt" ? "md" : "json"}"` }});
     }
     const environment = reviewId(q.get("environment"));
+    if (resource === "reports") {
+      const edition = q.get("edition");
+      const result = await client.rpc("manage_environment_report", {p_environment: environment,
+        p_action: edition ? "read" : "list", p_edition: edition ? reviewId(edition) : null});
+      checkDb(result.error);
+      return reply(result.data);
+    }
     if (q.has("event")) {
       const event = Number(q.get("event"));
       if (!Number.isSafeInteger(event) || event < 1) throw new Error("履歴番号が不正です。");
@@ -88,6 +95,15 @@ export async function POST(request: NextRequest) {
     }
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     const environment = reviewId(body.environment);
+    if (body.action === "report") {
+      if (!["create","save","publish","stop"].includes(body.operation)) throw new Error("操作内容が不正です。");
+      const result = await client.rpc("manage_environment_report", {
+        p_environment: environment, p_action: body.operation, p_edition: reviewId(body.edition),
+        p_revision: body.revision ?? null, p_text: body.text ?? null, p_confirmed: body.confirmed === true,
+      });
+      if (result.error) throw new CreatorError(result.error.message, result.error.code === "40001" ? 409 : 400);
+      return reply(result.data);
+    }
     let id: string | null = null;
     try {
       if (body.action === "member_publish" || body.action === "member_stop") {
