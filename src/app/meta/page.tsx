@@ -23,7 +23,7 @@ function Ranking({ title, rows }: { title: string; rows: PublicRank[] }) {
 export default async function MetaPage() {
   const data = await getPublicMeta();
   const snapshot = data?.snapshot;
-  return <PublicEnvironmentPage title="シャドバWBの最新環境データ" description={description} related="/tier">
+  return <PublicEnvironmentPage title="シャドバWBの最新環境データ" description={description} related="/matchups">
     <section className="rounded-md border border-slate-200 bg-white p-5">
       <h2 className="text-xl font-bold">{data?.environmentName ?? "対象環境を確認中"}</h2>
       {snapshot ? <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm leading-6">

@@ -5,7 +5,7 @@ import { LegalLinks } from "@/components/LegalLinks";
 import { ThemeSelect } from "@/components/ThemeProvider";
 
 export function PublicEnvironmentPage({ title, description, related, children }: {
-  title: string; description: string; related: "/tier" | "/meta"; children: ReactNode
+  title: string; description: string; related: "/matchups" | "/meta"; children: ReactNode
 }) {
   return <div className="min-h-screen bg-surface text-ink">
     <header className="border-b border-slate-200 bg-white">
@@ -20,9 +20,10 @@ export function PublicEnvironmentPage({ title, description, related, children }:
       </div>
       {children}
       <nav aria-label="関連ページ" className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-slate-200 pt-4 text-sm font-bold">
-        <Link className="underline" prefetch={false} href={related}>{related === "/tier" ? "最新Tier表を見る" : "最新環境データを見る"}</Link>
+        <Link className="underline" prefetch={false} href={related}>{related === "/matchups" ? "最新環境相性表を見る" : "最新環境データを見る"}</Link>
         <Link className="underline" href="/">トップページ</Link>
         <Link className="rounded-md bg-ink px-4 py-3 text-white" href="/login?mode=signup">無料で戦績管理を始める</Link>
+        {related === "/meta" && <Link className="underline" href="/login">ログイン</Link>}
       </nav>
     </main>
     <footer className="mx-auto max-w-4xl px-4 pb-6"><LegalLinks /></footer>
