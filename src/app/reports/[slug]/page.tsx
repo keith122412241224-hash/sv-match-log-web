@@ -4,6 +4,7 @@ import { ReportArticle } from "@/components/environment/ReportArticle";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { getReport } from "@/lib/public-reports";
 import Link from "next/link";
+import { DeckGuideMedia } from "./DeckGuideMedia";
 
 export const dynamic = "force-dynamic";
 type Props = {params: Promise<{slug: string}>};
@@ -24,6 +25,7 @@ export default async function ReportPage({params, searchParams}: Props & {search
   }
   return <PublicEnvironmentPage title={r.title} description={r.summary} related="/meta">
     {query.tab === "reports" && <Link prefetch={false} className="w-fit text-sm font-semibold underline" href={"/environment?"+back}>環境レポートタブに戻る</Link>}
+    <DeckGuideMedia slug={r.slug} />
     <ReportArticle copy={r} facts={r.facts} publishedAt={r.publishedAt}/>
   </PublicEnvironmentPage>;
 }
