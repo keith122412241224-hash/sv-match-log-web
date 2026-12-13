@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { jst } from "@/lib/environment-review/publication";
 import type { ReportCopy, ReportFacts, ReportRank } from "@/lib/environment-report";
 import { PublishedTierList } from "./PublishedTierList";
@@ -14,7 +15,7 @@ function Ranking({ title, rows }: { title: string; rows: ReportRank[] }) {
     </li>)}</ol>
   </section>;
 }
-export function ReportArticle({ copy, facts, publishedAt }: { copy: ReportCopy; facts: ReportFacts; publishedAt: string | null }) {
+export function ReportArticle({ copy, facts, publishedAt, overview }: { overview?: ReactNode; copy: ReportCopy; facts: ReportFacts; publishedAt: string | null }) {
   return <article className="grid min-w-0 gap-6 break-words">
     <section className="rounded-md border bg-white p-5"><h2 className="text-xl font-bold">{facts.environment}</h2>
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -23,7 +24,7 @@ export function ReportArticle({ copy, facts, publishedAt }: { copy: ReportCopy; 
         <dt>対戦数</dt><dd>{facts.total.toLocaleString("ja-JP")}戦</dd>
         <dt>公開日</dt><dd>{publishedAt ? <time dateTime={publishedAt}>{jst(publishedAt)} JST</time> : "未公開"}</dd>
       </dl></section>
-    <section><h2 className="mb-2 text-xl font-bold">環境の総評</h2><p className="whitespace-pre-line leading-7">{copy.overview}</p></section>
+    {overview ?? <section><h2 className="mb-2 text-xl font-bold">環境の総評</h2><p className="whitespace-pre-line leading-7">{copy.overview}</p></section>}
     <div className="grid gap-4 sm:grid-cols-2"><Ranking title="遭遇率 TOP5" rows={facts.encounters}/><Ranking title="勝率 TOP5" rows={facts.wins}/></div>
     <section className="rounded-md border bg-white p-5"><h2 className="text-xl font-bold">評価確定時のTier表</h2>
       <p className="mt-2 text-sm text-muted">評価期間　{jst(facts.tierStart)} ～ {jst(facts.end)} JST</p><PublishedTierList decks={facts.tiers}/></section>
