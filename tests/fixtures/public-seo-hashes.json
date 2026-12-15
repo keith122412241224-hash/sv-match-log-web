@@ -65,7 +65,7 @@
   },
   "src/app/reports/[slug]/page.tsx": {
     "added": true,
-    "hash": "757dc6f40a7312c17af25d13050c579645d80924efd3039ebdfadda2c2dfd2bd"
+    "hash": "eb793be03ece95d9e92bd62d3421de1d819ad51e708417949466478719eceef6"
   },
   "src/app/reports/page.tsx": {
     "added": true,
@@ -117,7 +117,7 @@
   },
   "src/app/environment/page.tsx": {
     "added": false,
-    "hash": "ea3ae278e3f47b5bf1ac81467a6a243b7888cff61c15b66b40ca870c80b61cf6"
+    "hash": "7e8b06fb16e9079aea78c4fd168084082a4a037b595a77fa360758a6d114e6e0"
   },
   "src/components/guest/GuestApp.tsx": {
     "added": false,
@@ -125,15 +125,15 @@
   },
   "src/components/environment/EnvironmentFilters.tsx": {
     "added": false,
-    "hash": "62bb485d1a9256f632f4bcaaa1188151b5e36b3619a7da4549e051df0e3aa458"
+    "hash": "d4cf9b64de516e5a784d95b8ec73f6a76bbde52407206a36a200f8f62b8f4704"
   },
   "src/components/environment/ReportList.tsx": {
     "added": true,
-    "hash": "fb42694e5361e4a15cb41f89408868a116af2498c6ee6dc7057e571aa43e46ec"
+    "hash": "6c0b5f4d5c91adc8aaf098fa977df83b85f9a92ee586355bf8180be8e97f6a67"
   },
   "src/components/environment/EnvironmentReports.tsx": {
     "added": true,
-    "hash": "e74ee9eb5cf027eafc7b05752b801a9b53d8335a788f096e4970de495153c871"
+    "hash": "cdfdf343858b26c841197521ccba5cbf5885ef7873ba0b366c2aff6efa5ab9ae"
   },
   "src/app/api/environment/reports/route.ts": {
     "added": true,
@@ -141,7 +141,7 @@
   },
   "src/app/reports/2026-12-15-deck-comparison/page.tsx": {
     "added": true,
-    "hash": "5e6fed8312eaaf5e9ffa5ac96e9f0f6ef4819917962d8fd71d10e3cc300a7abd"
+    "hash": "2064ccb85d4b16de852f2856ef29a6fdeaee4ad42075746a0c62d372705b16e2"
   },
   "src/lib/deck-comparison.ts": {
     "added": true,
@@ -189,7 +189,7 @@
   },
   "src/components/environment/LatestReport.tsx": {
     "added": true,
-    "hash": "571fd1f2edc7a8e6f602da3f7a95664c834f0655bd4d5a850c24c7c7a741fe9d"
+    "hash": "5dd3dd88bfbf04afaeb7ea74c0eb95e77ea2ea5852571aacdd83c0f1e0580b8d"
   },
   "src/components/environment/ReportThumbnail.tsx": {
     "added": true,
@@ -198,5 +198,21 @@
   "src/components/environment/PublicEnvironmentNav.tsx": {
     "added": true,
     "hash": "e409b501730533375818cf603b1ec811b8f6e65556e833a159a2cf491be64d3e"
+  },
+  "src/app/environment/reports/page.tsx": {
+    "added": true,
+    "hash": "fd086171ed4adbc7255d758ca838841a819e67f6f72b23f6b4c1090c7a955c17"
+  },
+  "src/app/environment/reports/error.tsx": {
+    "added": true,
+    "hash": "0494d4aae27c1c35a13f07532269f839b50b1fe59a87a0017dc0e6f0f6db91d8"
+  },
+  "src/components/environment/FeaturedReport.tsx": {
+    "added": true,
+    "hash": "3d76e4aac55fe0af1613e0a9bd9fe26ea7cfca06b7231ebd161d82044f681eab"
+  },
+  "src/lib/member-reports.ts": {
+    "added": true,
+    "hash": "7b27f3880909f0487bed9cd7ad1997f38f8c2d3ab92aca4b1ff22fbd48232823"
   }
 }

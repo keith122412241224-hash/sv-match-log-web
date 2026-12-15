@@ -147,7 +147,7 @@ async function main() {
       };
       const nav = page.getByRole('navigation', { name: 'グローバルナビゲーション' });
       const themeSelect = page.getByRole('combobox', { name: '表示テーマ' });
-      const destinations = ['/', '/matches', '/decks', '/analysis', '/environment', '/matrix', '/environment?tab=reports', '/admin'];
+      const destinations = ['/', '/matches', '/decks', '/analysis', '/environment', '/matrix', '/environment/reports', '/admin'];
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ['light', 'dark']) {
@@ -157,7 +157,7 @@ async function main() {
             await go(url);
             assert.equal(await themeSelect.count(), 1, url);
             assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(a => a.pathname + a.search)), destinations, url);
-            assert.equal(await nav.getByRole('link', { name: 'レポート', exact: true }).getAttribute('href'), '/environment?tab=reports', url);
+            assert.equal(await nav.getByRole('link', { name: 'レポート', exact: true }).getAttribute('href'), '/environment/reports', url);
             assert.equal(await nav.locator('[aria-current="page"]').innerText(), '管理');
             assert.equal(await page.getByRole('button', {name:'ログアウト', exact:true}).count(), 1);
             assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
@@ -190,8 +190,10 @@ async function main() {
         await page.locator('header').locator('a[href="' + href + '"]').last().click();
         const destination = new URL(href, origin);
         await page.waitForURL(url => url.pathname === destination.pathname && (!destination.search || url.search === destination.search));
-        if (href === '/environment?tab=reports') {
-          await page.getByRole('tab', { name: '環境レポート', selected: true }).waitFor();
+        if (href === '/environment/reports') {
+          await page.getByRole('heading', { name: '環境レポート', level: 1 }).waitFor();
+          assert.equal(await nav.locator('[aria-current="page"]').innerText(), 'レポート');
+          assert.equal(await page.getByRole('tablist').count(), 0);
         }
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
         if (href === '/guide') await go('/admin');

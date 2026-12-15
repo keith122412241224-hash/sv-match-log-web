@@ -5,8 +5,8 @@ import { BarChart3, Grid3X3, Home, ListPlus, LockKeyhole, LogOut, Newspaper, Swo
 import { signOut } from "@/app/actions";
 import { BrandMark } from "@/components/BrandMark";
 import { SubmitButton } from "@/components/SubmitButton";
+import { memberReportsPath } from "@/lib/member-reports";
 
-const reportsUrl = "/environment?tab=reports";
 const navItems = [
   { href: "/", label: "ホーム", icon: Home },
   { href: "/matches", label: "戦績入力", icon: ListPlus },
@@ -14,7 +14,7 @@ const navItems = [
   { href: "/analysis", label: "分析", icon: BarChart3 },
   { href: "/environment", label: "環境", icon: BarChart3 },
   { href: "/matrix", label: "相性表", icon: Grid3X3 },
-  { href: reportsUrl, label: "レポート", icon: Newspaper },
+  { href: memberReportsPath, label: "レポート", icon: Newspaper },
   { href: "/admin", label: "管理", icon: LockKeyhole }
 ];
 
@@ -22,7 +22,7 @@ type HeaderProps = {
   showAdmin: boolean;
   showEnvironment: boolean;
   navigationPrefetch?: boolean;
-  adminSection?: boolean;
+  activeHref?: string;
   canLeave?: () => boolean;
 };
 
@@ -32,14 +32,14 @@ export function AdminPageLayout({ children, className, canLeave }: {
   canLeave?: () => boolean;
 }) {
   return <>
-    <AppHeader showAdmin showEnvironment adminSection navigationPrefetch={false} canLeave={canLeave} />
+    <AppHeader showAdmin showEnvironment activeHref="/admin" navigationPrefetch={false} canLeave={canLeave} />
     <main className={className}>{children}</main>
   </>;
 }
 
-export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = true, adminSection, canLeave }: HeaderProps) {
+export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = true, activeHref, canLeave }: HeaderProps) {
   const visibleNavItems = navItems.filter((item) => (item.href !== "/admin" || showAdmin)
-    && (showEnvironment || (item.href !== "/environment" && item.href !== reportsUrl)));
+    && (showEnvironment || (item.href !== "/environment" && item.href !== memberReportsPath)));
   const guardNavigation = canLeave && ((event: { preventDefault(): void }) => {
     if (!canLeave()) event.preventDefault();
   });
@@ -73,12 +73,12 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           // Avoid preloading report lists, full-match aggregates and admin data on every page.
-          const prefetch = navigationPrefetch && !["/", "/analysis", "/matrix", "/environment", reportsUrl, "/admin"].includes(item.href);
+          const prefetch = navigationPrefetch && !["/", "/analysis", "/matrix", "/environment", memberReportsPath, "/admin"].includes(item.href);
           return (
             <Link
               className="inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-[11px] font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline sm:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"
               aria-label={item.label}
-              aria-current={adminSection && item.href === "/admin" ? "page" : undefined}
+              aria-current={item.href === activeHref ? "page" : undefined}
               href={item.href}
               onNavigate={guardNavigation}
               key={item.href}

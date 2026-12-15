@@ -82,7 +82,8 @@ test('archive, full articles and social cards share the covers while only the gu
     for(const card of [metadata.twitter, metadata.openGraph])assert.equal(card.images[0].url,url);
     const html=renderToStaticMarkup(await Page({params,searchParams:Promise.resolve({tab:'reports'})}));
     assert.ok(html.includes(url)&&list.includes(url));
-    assert.match(html,/環境レポートタブに戻る/);
+    assert.match(html,/環境レポート一覧に戻る/);
+    assert.ok(html.includes('href="/environment/reports"'));
     if (id===slug){
       assert.doesNotMatch(html+JSON.stringify(metadata),/724戦|勝率 TOP5|遭遇率 TOP5|評価確定時|集計期間|自動集計の補足|集計方法と注意事項/);
       assert.match(html,/Toli6LMpV08/);
