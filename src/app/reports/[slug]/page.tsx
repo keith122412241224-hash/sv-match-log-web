@@ -1,5 +1,7 @@
 import { getArticle } from "@/lib/editorial-server";
-import { articleImageUrl, isArticleSlug } from "@/lib/editorial-article";
+import Image from "next/image";
+import { guideSlug, reportCover } from "@/lib/report-media";
+import { isArticleSlug } from "@/lib/editorial-article";
 import { EditorialBody } from "@/components/environment/EditorialBody";
 import { jst } from "@/lib/environment-review/publication";
 import { notFound } from "next/navigation";
@@ -20,14 +22,16 @@ export async function generateMetadata({params}: Props) {
   if (!r) notFound();
   const meta = publicPageMetadata("/reports/"+r.slug,r.title+"｜SV Match Log",r.summary);
   const openGraph = { ...meta.openGraph, type: "article" as const, publishedTime: r.publishedAt, modifiedTime: r.updatedAt };
-  if (!("cover" in r) || !r.cover) return { ...meta, openGraph };
-  const images = [{ url: articleImageUrl(r.cover), alt: r.title }];
+  const cover = reportCover(r);
+  if (!cover) return { ...meta, openGraph };
+  const images = [{ url: cover, alt: r.title }];
   return { ...meta, openGraph: { ...openGraph, images },
     twitter: { card: "summary_large_image" as const, title: r.title, description: r.summary, images } };
 }
 export default async function ReportPage({params, searchParams}: Props & {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
   const r = await published((await params).slug);
   if (!r) notFound();
+  const cover = reportCover(r);
   const query = await searchParams;
   const back = new URLSearchParams({ tab: "reports" });
   for (const key of ["environment", "period", "ranks"]) {
@@ -39,7 +43,13 @@ export default async function ReportPage({params, searchParams}: Props & {search
     {"blocks" in r ? <>
       <p className="text-sm text-muted"><time dateTime={r.publishedAt}>{jst(r.publishedAt)} JST</time> ／ 自由記事</p>
       <EditorialBody content={r} sources={await articleSources(r)} />
-    </> : <ReportArticle copy={r} facts={r.facts} publishedAt={r.publishedAt}
-      overview={renderDeckGuide(r.slug, r.overview)} />}
+    </> : <>
+      {cover && <Image className="h-auto w-full rounded-lg" src={cover} width={1920} height={1080}
+        alt={r.slug === guideSlug ? "今作るならどれ？ 強さ・ローテ落ち・生成コスト" : "能力調整後の1,287戦を分析。ランプドラゴンが最多"} unoptimized loading="eager" />}
+      {r.slug === guideSlug ? <>
+        <p className="text-sm text-muted"><time dateTime={r.publishedAt}>{jst(r.publishedAt)} JST</time> ／ ゆっきー</p>
+        {renderDeckGuide(r.slug, r.overview)}
+      </> : <ReportArticle copy={r} facts={r.facts} publishedAt={r.publishedAt} />}
+    </>}
   </PublicEnvironmentPage>;
 }

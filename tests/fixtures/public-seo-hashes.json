@@ -9,7 +9,7 @@
   },
   "src/app/sitemap.ts": {
     "added": false,
-    "hash": "26455250a8d2446c6760d9311a542c75744de17704df6485bb4ae2580687aa25"
+    "hash": "6fc074cd8d42dff7f0b5baa8d1d1bb755e34644047cf26b619a57119cd2350ce"
   },
   "src/components/environment-review/MemberReleaseControls.tsx": {
     "added": false,
@@ -65,7 +65,7 @@
   },
   "src/app/reports/[slug]/page.tsx": {
     "added": true,
-    "hash": "f14c871f1375cd58a1bad54efb6a41cfcf92aea116c1d0575bca6ae2d3db25b0"
+    "hash": "757dc6f40a7312c17af25d13050c579645d80924efd3039ebdfadda2c2dfd2bd"
   },
   "src/app/reports/page.tsx": {
     "added": true,
@@ -89,7 +89,7 @@
   },
   "src/lib/public-reports.ts": {
     "added": true,
-    "hash": "9d84f01c380862a44aa05615f0428763483283df7490159142b761453bcb7436"
+    "hash": "6edd9c805d71760a810d3a9a769fcd39b2e0b7ad0ad74e6302d240d70c249b8f"
   },
   "supabase/migrations/20261205111514_environment_reports.sql": {
     "added": true,
@@ -129,7 +129,7 @@
   },
   "src/components/environment/ReportList.tsx": {
     "added": true,
-    "hash": "34616885bd1c6d5362a5df9219280cffd6b43e5986fb89d3ee3ce3a7f804626a"
+    "hash": "fb42694e5361e4a15cb41f89408868a116af2498c6ee6dc7057e571aa43e46ec"
   },
   "src/components/environment/EnvironmentReports.tsx": {
     "added": true,
@@ -145,7 +145,7 @@
   },
   "src/lib/deck-comparison.ts": {
     "added": true,
-    "hash": "6259d6dd8902af1280d2519289fe766bc61055d8bd5914a059ea947d79c1660d"
+    "hash": "079dab5025abe192dc6e9be81091bded29cc4aedba50927df71c1e8a17583e97"
   },
   "src/lib/editorial-article.ts": {
     "added": true,
@@ -178,5 +178,13 @@
   "supabase/migrations/20261215062754_editorial_articles.sql": {
     "added": true,
     "hash": "bbe3e383139ac30b4e47c1980c578ddf5ab55164f5257cc8022727d05c47ce4a"
+  },
+  "src/lib/report-media.ts": {
+    "added": true,
+    "hash": "4525be0d60dc0467abf8c11d52e27f2007645b122f360593eff708793a318c68"
+  },
+  "src/app/reports/[slug]/DeckGuideMedia.tsx": {
+    "added": true,
+    "hash": "9e70ab57ded7d46de3434a582301f084823b561ff770a66a7e526dd7c6637923"
   }
 }

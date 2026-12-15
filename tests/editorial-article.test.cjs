@@ -108,7 +108,7 @@ test('published articles join the archive by date and stopped source data is omi
       ? [{slug:weekly,publishedAt:'2026-12-05T00:00:00Z'}] : [{slug,publishedAt:'2026-12-15T00:00:00Z'}];
     return {abortSignal:async()=>({data})};
   }}));
-  assert.deepEqual((await listReports()).map(r=>r.slug),[slug,weekly]);
+  assert.deepEqual((await listReports()).map(r=>r.slug),['2026-12-15-deck-comparison',slug,weekly]);
   const stats={type:'stats',slug:weekly,kind:'wins'};
   assert.deepEqual(await articleSources({blocks:[stats,stats]}),[]);
   assert.deepEqual(calls.filter(c=>c[1]),[['get_environment_reports',weekly]]);
