@@ -64,7 +64,7 @@ test('sitemap tracks active matchup publication and omits unknown update times',
   }}));
   const entries=await sitemap();
   const paths=entries.map(row=>new URL(row.url).pathname);
-  assert.deepEqual(paths,['/','/matchups','/meta','/reports','/guide','/privacy','/terms']);
+  assert.deepEqual(paths,['/','/matchups','/meta','/reports','/reports/2026-12-15-deck-comparison','/guide','/privacy','/terms']);
   assert.equal(entries[1].lastModified,date);
   assert.ok(!('lastModified' in entries[0]) && !('lastModified' in entries[2]));
   data=null;
