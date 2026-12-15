@@ -1,16 +1,15 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { jst } from "@/lib/environment-review/publication";
+import { memberReportLinks, memberReportsPath } from "@/lib/member-reports";
 import { listReports } from "@/lib/public-reports";
-import { reportCover } from "@/lib/report-media";
-import { ReportThumbnail } from "./ReportThumbnail";
+import { FeaturedReport } from "./FeaturedReport";
 
 type Placement = "landing" | "member" | "guest";
 
 export function LatestReport({ placement }: { placement: Placement }) {
   const compact = placement !== "landing";
-  const archive = placement === "member" ? "/environment?tab=reports" : "/reports";
+  const archive = placement === "member" ? memberReportsPath : "/reports";
   return (
     <section aria-labelledby="latest-report" className={compact ? "min-w-0" : "mx-auto max-w-6xl px-4 pb-8"}>
       <div className="flex items-center justify-between gap-2">
@@ -38,26 +37,6 @@ async function LatestArticle({ placement }: { placement: Placement }) {
   const [report] = reports;
   if (!report) return <p className="text-sm text-muted">公開中の環境レポートはありません。</p>;
 
-  const compact = placement !== "landing";
-  const age = Date.now() - Date.parse(report.publishedAt);
-  if (!Number.isFinite(age)) return <p className="text-sm text-muted">公開日時を確認できませんでした。</p>;
-  const isNew = age >= 0 && age < 72 * 60 * 60 * 1000;
-  const query = placement === "member" ? "?tab=reports" : "";
-  return (
-    <Link prefetch={false} href={"/reports/" + report.slug + query}
-      className={"group grid items-center rounded-lg border border-slate-200 bg-white transition-colors hover:border-emerald-700 " +
-        (compact ? "grid-cols-[5.5rem_minmax(0,1fr)] gap-3 p-2 sm:grid-cols-[7rem_minmax(0,1fr)]" :
-          "gap-3 p-3 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-5 sm:p-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-6")}>
-      <ReportThumbnail cover={reportCover(report)} />
-      <div className="min-w-0 break-words">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          {isNew && <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-800">NEW</span>}
-          <time dateTime={report.publishedAt}>{jst(report.publishedAt)} JST</time>
-        </div>
-        <h3 className={"mt-1 font-bold group-hover:underline " +
-          (compact ? "line-clamp-2 text-sm" : "text-lg leading-snug sm:text-xl")}>{report.title}</h3>
-        {!compact && <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted sm:line-clamp-3">{report.summary}</p>}
-      </div>
-    </Link>
-  );
+  return <FeaturedReport report={report} layout={placement === "landing" ? "landing" : "compact"}
+    articleQuery={placement === "member" ? memberReportLinks().articleQuery : ""} now={Date.now()} />;
 }

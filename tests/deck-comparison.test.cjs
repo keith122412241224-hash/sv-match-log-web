@@ -15,7 +15,7 @@ test('deck comparison uses only public material, five linked images and one vide
   assert.equal(metadata.twitter.card, 'summary_large_image');
   assert.equal(html.match(/<iframe/g)?.length, 1);
   assert.match(html, /2,214戦/);
-  assert.doesNotMatch(html, /691戦|67\.2％|\dpt|評価確定時のTier表|環境レポートタブに戻る/);
+  assert.doesNotMatch(html, /691戦|67\.2％|\dpt|評価確定時のTier表|環境レポート(タブ|一覧)に戻る/);
   for (const key of ['cover', 'rates', 'encounters', 'matchups', 'deck']) {
     const src = '/report-media/2026-12-15/' + key + '.webp';
     assert.ok(fs.existsSync(path.join(__dirname, '../public', src)));
@@ -41,7 +41,7 @@ test('comparison appears once between newer and older reports and preserves memb
     abortSignal:async()=>({data:name==='get_environment_reports'?reports:[]}),
   })}));
   const articleQuery = '?tab=reports&period=7d';
-  const html = renderToStaticMarkup(ReportList({ reports:await listReports(), articleQuery }));
+  const html = renderToStaticMarkup(ReportList({ reports:await listReports(), member: { articleQuery, loadedAt: Date.parse("2026-12-19T10:00Z") } }));
   assert.doesNotMatch(html,/特別編/);
   assert.ok(html.includes(deckComparison.cover) && html.includes(deckComparison.environment));
   assert.ok(html.includes('2026/12/15 15:09 JST'));
@@ -49,6 +49,6 @@ test('comparison appears once between newer and older reports and preserves memb
   assert.deepEqual(links, ['/reports/2026-12-19', deckComparison.path, '/reports/2026-12-12'].map(href => href + articleQuery));
   assert.equal(reports.length, 2);
   const back = renderToStaticMarkup(await page({ searchParams: Promise.resolve({tab:'reports', period:'7d', other:'ignore'}) }));
-  assert.ok(back.includes('href="/environment?tab=reports&amp;period=7d"'));
+  assert.ok(back.includes('href="/environment/reports?period=7d"'));
   assert.ok(!back.includes('other=ignore'));
 });

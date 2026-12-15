@@ -15,7 +15,7 @@ test('exact presentation scope: all other product files including guest, aggrega
  const seo=require('./public-seo-scope.cjs');
  seo.verify();
  // The editorial tools entry and report navigation are covered by the navigation manifest.
- const navigation = ['src/app/admin/page.tsx','src/components/AppHeader.tsx'];
+ const navigation = ['src/app/admin/page.tsx','src/components/AppHeader.tsx','src/components/AppShell.tsx'];
  for (const file of navigation) require('./theme-source.cjs').beforeEffective(file,require('node:fs').readFileSync(file,'utf8'));
  assert.deepEqual([...new Set([...changed,...added])].sort(),[...Object.keys(s.hashes),...Object.keys(seo.files),...navigation].sort());
 });

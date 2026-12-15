@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmentPage";
 import { deckComparison } from "@/lib/deck-comparison";
+import { memberReportLinks } from "@/lib/member-reports";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 
 const src = (key: string) => key === "cover" ? deckComparison.cover : `/report-media/2026-12-15/${key}.webp`;
@@ -53,15 +54,10 @@ export default async function DeckComparisonPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const back = new URLSearchParams({ tab: "reports" });
-  for (const key of ["environment", "period", "ranks"]) {
-    const value = query[key];
-    if (typeof value === "string") back.set(key, value);
-  }
   return (
     <PublicEnvironmentPage title={title} description={summary} related="/meta">
       {query.tab === "reports" && <Link prefetch={false} className="w-fit text-sm font-semibold underline"
-        href={"/environment?" + back}>環境レポートタブに戻る</Link>}
+        href={memberReportLinks(query).archive}>環境レポート一覧に戻る</Link>}
       <article className="grid min-w-0 gap-7 break-words">
         <p className="text-sm text-muted"><time dateTime={date}>2026年12月15日</time> ／ ゆっきー ／ ニーゲルヘリア神殺事件（11/26能力調整後）</p>
         <section className="min-w-0 space-y-4 leading-7">

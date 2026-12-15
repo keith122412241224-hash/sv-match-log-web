@@ -31,7 +31,7 @@ test("report navigation respects member and admin visibility and preserves the p
     const nav = html.slice(html.indexOf("<nav"));
     assert.deepEqual(links(nav), [
       "/", "/matches", "/decks", "/analysis", ...(showEnvironment ? ["/environment"] : []),
-      "/matrix", ...(showEnvironment ? ["/environment?tab=reports"] : []), ...(showAdmin ? ["/admin"] : [])
+      "/matrix", ...(showEnvironment ? ["/environment/reports"] : []), ...(showAdmin ? ["/admin"] : [])
     ]);
   }
 });
@@ -44,7 +44,7 @@ test("only the newest published summary is featured, with a cover and role-appro
     const html = await renderReport(placement);
     const member = placement === "member";
     assert.deepEqual(links(html), [
-      member ? "/environment?tab=reports" : "/reports", deckComparison.path + (member ? "?tab=reports" : "")
+      member ? "/environment/reports" : "/reports", deckComparison.path + (member ? "?tab=reports" : "")
     ]);
     assert.ok(html.includes(deckComparison.title));
     assert.ok(html.includes('src="' + deckComparison.cover + '"'));
@@ -78,5 +78,14 @@ test("missing and unavailable reports retain the archive link without leaking er
   const html = await renderReport("member");
   assert.match(html, /取得できませんでした/);
   assert.doesNotMatch(html, /internal failure/);
-  assert.deepEqual(links(html), ["/environment?tab=reports"]);
+  assert.deepEqual(links(html), ["/environment/reports"]);
+});
+
+test("the global navigation highlights only the current destination", () => {
+  for (const activeHref of ["/environment", "/environment/reports", "/admin"]) {
+    const html = renderToStaticMarkup(React.createElement(AppHeader, { showAdmin: true, showEnvironment: true, activeHref }));
+    const active = [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)];
+    assert.equal(active.length, 1);
+    assert.ok(active[0][0].includes('href="' + activeHref + '"'));
+  }
 });

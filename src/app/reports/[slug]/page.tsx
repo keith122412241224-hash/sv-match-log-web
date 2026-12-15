@@ -7,6 +7,7 @@ import { jst } from "@/lib/environment-review/publication";
 import { notFound } from "next/navigation";
 import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmentPage";
 import { ReportArticle } from "@/components/environment/ReportArticle";
+import { memberReportLinks } from "@/lib/member-reports";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { getReport, articleSources } from "@/lib/public-reports";
 import Link from "next/link";
@@ -33,13 +34,8 @@ export default async function ReportPage({params, searchParams}: Props & {search
   if (!r) notFound();
   const cover = reportCover(r);
   const query = await searchParams;
-  const back = new URLSearchParams({ tab: "reports" });
-  for (const key of ["environment", "period", "ranks"]) {
-    const value = query[key];
-    if (typeof value === "string") back.set(key, value);
-  }
   return <PublicEnvironmentPage title={r.title} description={r.summary} related="/meta">
-    {query.tab === "reports" && <Link prefetch={false} className="w-fit text-sm font-semibold underline" href={"/environment?"+back}>環境レポートタブに戻る</Link>}
+    {query.tab === "reports" && <Link prefetch={false} className="w-fit text-sm font-semibold underline" href={memberReportLinks(query).archive}>環境レポート一覧に戻る</Link>}
     {"blocks" in r ? <>
       <p className="text-sm text-muted"><time dateTime={r.publishedAt}>{jst(r.publishedAt)} JST</time> ／ 自由記事</p>
       <EditorialBody content={r} sources={await articleSources(r)} />

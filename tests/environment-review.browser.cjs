@@ -234,7 +234,7 @@ async function verify(browser) {
   const adminUrl = origin+'/admin/environment-review'+envQuery;
   const environmentUrl = origin+'/environment'+envQuery;
   const reviewLabel = 'Tier表（総合環境評価）';
-  const tabLabels = ['環境サマリー','推移分析',reviewLabel,'環境レポート'];
+  const tabLabels = ['環境サマリー','推移分析',reviewLabel];
   const summaryTab = reportPage.getByRole('tab',{name:'環境サマリー'});
   const reviewPanel = reportPage.getByRole('tabpanel',{name:reviewLabel});
   let reviewReads = 0;
@@ -246,7 +246,7 @@ async function verify(browser) {
   assert.deepEqual(await reportPage.getByRole('tab').allTextContents(),tabLabels);
   assert.equal(reviewReads,0);
   await summaryTab.press('End');
-  await reportPage.getByRole('tab',{name:'環境レポート',selected:true}).press('ArrowLeft');
+  await reportPage.getByRole('tab',{name:reviewLabel,selected:true}).waitFor();
   await reviewPanel.getByRole('heading',{name:'評価準備中'}).waitFor();
   assert.equal(await reportPage.getByRole('radio').count(),0);
   await reportPage.screenshot({path:path.join(output,'environment-admin-empty-desktop.png')});
