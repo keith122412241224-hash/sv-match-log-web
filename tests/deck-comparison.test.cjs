@@ -8,8 +8,9 @@ const { default: page, metadata } = require('../src/app/reports/2026-12-15-deck-
 const { ReportList } = require('../src/components/environment/ReportList');
 const { deckComparison } = require('../src/lib/deck-comparison');
 
-test('special feature uses only public material, five linked images and one video', async () => {
+test('deck comparison uses only public material, five linked images and one video', async () => {
   const html = renderToStaticMarkup(await page({ searchParams: Promise.resolve({}) }));
+  assert.doesNotMatch(html + JSON.stringify(metadata), /特別編/);
   assert.equal(metadata.openGraph.images[0].url, deckComparison.cover);
   assert.equal(metadata.twitter.card, 'summary_large_image');
   assert.equal(html.match(/<iframe/g)?.length, 1);
@@ -30,12 +31,20 @@ test('special feature uses only public material, five linked images and one vide
   }
 });
 
-test('feature appears once between newer and older reports and preserves member navigation', async () => {
+test('comparison appears once between newer and older reports and preserves member navigation', async t => {
   const reports = ['2026-12-19', '2026-12-12'].map(day => ({
     title: day, slug: day, publishedAt: day + 'T09:00:00Z', summary: '概要', environment: '合成環境',
   }));
+  const server = require('../src/lib/supabase/server');
+  const { listReports } = require('../src/lib/public-reports');
+  t.mock.method(server,'createSupabaseServerClient',async()=>({rpc: name => ({
+    abortSignal:async()=>({data:name==='get_environment_reports'?reports:[]}),
+  })}));
   const articleQuery = '?tab=reports&period=7d';
-  const html = renderToStaticMarkup(ReportList({ reports, articleQuery }));
+  const html = renderToStaticMarkup(ReportList({ reports:await listReports(), articleQuery }));
+  assert.doesNotMatch(html,/特別編/);
+  assert.ok(html.includes(deckComparison.cover) && html.includes(deckComparison.environment));
+  assert.ok(html.includes('2026/12/15 15:09 JST'));
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
   assert.deepEqual(links, ['/reports/2026-12-19', deckComparison.path, '/reports/2026-12-12'].map(href => href + articleQuery));
   assert.equal(reports.length, 2);

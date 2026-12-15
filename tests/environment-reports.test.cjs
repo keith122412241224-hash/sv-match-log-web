@@ -26,7 +26,7 @@ test('report loader only requests published archive data, invalid and stopped sl
   }}));
   assert.equal(await getReport('../private'),null);
   assert.deepEqual(calls,[]);
-  assert.deepEqual(await listReports(),[]);
+  assert.deepEqual((await listReports()).map(r => r.slug),['2026-12-15-deck-comparison']);
   assert.equal(await getReport(slug),null);
   assert.deepEqual(calls,[['get_environment_reports',{p_slug:null}],['get_editorial_articles',{p_slug:null}],['get_environment_reports',{p_slug:slug}]]);
 });
