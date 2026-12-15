@@ -9,7 +9,7 @@
   },
   "src/app/sitemap.ts": {
     "added": false,
-    "hash": "6fc074cd8d42dff7f0b5baa8d1d1bb755e34644047cf26b619a57119cd2350ce"
+    "hash": "26455250a8d2446c6760d9311a542c75744de17704df6485bb4ae2580687aa25"
   },
   "src/components/environment-review/MemberReleaseControls.tsx": {
     "added": false,
@@ -129,7 +129,7 @@
   },
   "src/components/environment/ReportList.tsx": {
     "added": true,
-    "hash": "f8868fbaf50a41c8e8cb5918852773e477586d56591608f44af39d182306a5b1"
+    "hash": "73b8d77bb3fab7469fc16e2beab8bc12d48536a72c54e5c53b3350d93bd32d1b"
   },
   "src/components/environment/EnvironmentReports.tsx": {
     "added": true,
@@ -138,5 +138,13 @@
   "src/app/api/environment/reports/route.ts": {
     "added": true,
     "hash": "c96cbc29b53d98d6a57240c67b44286650a9ef8c2774f997e75c46c8595257a9"
+  },
+  "src/app/reports/2026-12-15-deck-comparison/page.tsx": {
+    "added": true,
+    "hash": "5e6fed8312eaaf5e9ffa5ac96e9f0f6ef4819917962d8fd71d10e3cc300a7abd"
+  },
+  "src/lib/deck-comparison.ts": {
+    "added": true,
+    "hash": "6259d6dd8902af1280d2519289fe766bc61055d8bd5914a059ea947d79c1660d"
   }
 }
