@@ -28,6 +28,7 @@ const api=http.createServer(async(req,res)=>{try{
   if(u.pathname==='/auth/v1/user')data=user;
   else if(u.pathname.includes('/rpc/')){
     if(table==='get_home_dashboard')data={summary:{total:60,wins:40,winRate:66.7,firstWinRate:60,secondWinRate:70},recent:[]};
+    else if(table==='get_environment_reports'||table==='get_editorial_articles'){assert.deepEqual(a,{p_slug:null});data=[];}
     else if(table.startsWith('get_period_report_aggregates'))data=periodFixture(records,a);
     else if(table==='get_environment_dashboard_aggregates_v4')data=f.dashboard(a);
     else if(table==='get_environment_trend_aggregates_v1')data=trends(a);

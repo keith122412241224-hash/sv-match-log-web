@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import Link from "next/link";
-import { BarChart3, Grid3X3, Home, ListPlus, LockKeyhole, LogOut, Swords } from "lucide-react";
+import { BarChart3, Grid3X3, Home, ListPlus, LockKeyhole, LogOut, Newspaper, Swords } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { BrandMark } from "@/components/BrandMark";
 import { SubmitButton } from "@/components/SubmitButton";
 
+const reportsUrl = "/environment?tab=reports";
 const navItems = [
   { href: "/", label: "ホーム", icon: Home },
   { href: "/matches", label: "戦績入力", icon: ListPlus },
-  { href: "/decks", label: "デッキ管理", icon: Swords },
+  { href: "/decks", label: "デッキ管理", short: "デッキ", icon: Swords },
   { href: "/analysis", label: "分析", icon: BarChart3 },
   { href: "/environment", label: "環境", icon: BarChart3 },
   { href: "/matrix", label: "相性表", icon: Grid3X3 },
+  { href: reportsUrl, label: "レポート", icon: Newspaper },
   { href: "/admin", label: "管理", icon: LockKeyhole }
 ];
 
@@ -37,7 +39,7 @@ export function AdminPageLayout({ children, className, canLeave }: {
 
 export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = true, adminSection, canLeave }: HeaderProps) {
   const visibleNavItems = navItems.filter((item) => (item.href !== "/admin" || showAdmin)
-    && (item.href !== "/environment" || showEnvironment));
+    && (showEnvironment || (item.href !== "/environment" && item.href !== reportsUrl)));
   const guardNavigation = canLeave && ((event: { preventDefault(): void }) => {
     if (!canLeave()) event.preventDefault();
   });
@@ -65,16 +67,17 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
       </div>
       <nav
         aria-label="グローバルナビゲーション"
-        className="mx-auto grid max-w-7xl gap-1 px-2 pb-2 sm:flex sm:overflow-x-auto sm:px-4 sm:pb-3"
-        style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))` }}
+        className="mx-auto grid max-w-7xl gap-0 px-1 pb-2 min-[420px]:gap-1 sm:px-4 sm:pb-3 lg:flex"
+        style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(max-content, 1fr))` }}
       >
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
-          // Fetch full-match aggregates and unpaginated admin lists only on navigation.
-          const prefetch = navigationPrefetch && !["/analysis", "/matrix", "/environment", "/admin"].includes(item.href);
+          // Avoid preloading report lists, full-match aggregates and admin data on every page.
+          const prefetch = navigationPrefetch && !["/", "/analysis", "/matrix", "/environment", reportsUrl, "/admin"].includes(item.href);
           return (
             <Link
-              className="inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px] font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline sm:min-h-10 sm:shrink-0 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+              className="inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-[11px] font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline sm:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"
+              aria-label={item.label}
               aria-current={adminSection && item.href === "/admin" ? "page" : undefined}
               href={item.href}
               onNavigate={guardNavigation}
@@ -82,7 +85,10 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
               prefetch={prefetch}
             >
               <Icon className="shrink-0" size={17} aria-hidden="true" />
-              <span className="max-w-full truncate">{item.label}</span>
+              {item.short ? <>
+                <span className="min-[480px]:hidden">{item.short}</span>
+                <span className="hidden min-[480px]:inline">{item.label}</span>
+              </> : <span>{item.label}</span>}
             </Link>
           );
         })}

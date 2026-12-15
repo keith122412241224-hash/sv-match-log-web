@@ -46,6 +46,10 @@ const api = http.createServer(async (req, res) => {
       else if (table === 'get_member_matchup_aggregates_v1') data = { version: 1, totalMatches: 0, groups: [] };
       else if (/get_period_report_aggregates_v[123]/.test(table)) data = periodFixture([], args);
       else if (table === 'get_home_dashboard') data = { summary: { total: 0, wins: 0, winRate: null, firstWinRate: null, secondWinRate: null }, recent: [] };
+      else if (table === 'get_environment_reports' || table === 'get_editorial_articles') {
+        assert.deepEqual(args, { p_slug: null });
+        data = [];
+      }
       else if (table === 'decide_deck_suggestion') {
         assert.ok(admin); assert.equal(args.p_operation, 'approve');
         const suggestion = suggestions.find(s => s.id === args.p_id); assert.ok(suggestion);
@@ -143,7 +147,7 @@ async function main() {
       };
       const nav = page.getByRole('navigation', { name: 'グローバルナビゲーション' });
       const themeSelect = page.getByRole('combobox', { name: '表示テーマ' });
-      const destinations = ['/', '/matches', '/decks', '/analysis', '/environment', '/matrix', '/admin'];
+      const destinations = ['/', '/matches', '/decks', '/analysis', '/environment', '/matrix', '/environment?tab=reports', '/admin'];
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ['light', 'dark']) {
@@ -152,7 +156,8 @@ async function main() {
           for (const url of adminRoutes) {
             await go(url);
             assert.equal(await themeSelect.count(), 1, url);
-            assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(a => a.pathname)), destinations, url);
+            assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(a => a.pathname + a.search)), destinations, url);
+            assert.equal(await nav.getByRole('link', { name: 'レポート', exact: true }).getAttribute('href'), '/environment?tab=reports', url);
             assert.equal(await nav.locator('[aria-current="page"]').innerText(), '管理');
             assert.equal(await page.getByRole('button', {name:'ログアウト', exact:true}).count(), 1);
             assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
@@ -183,7 +188,11 @@ async function main() {
       page.on('dialog', dialog => dialog.accept());
       for (const href of [...destinations.slice(0, -1), '/guide']) {
         await page.locator('header').locator('a[href="' + href + '"]').last().click();
-        await page.waitForURL(url => url.pathname === href);
+        const destination = new URL(href, origin);
+        await page.waitForURL(url => url.pathname === destination.pathname && (!destination.search || url.search === destination.search));
+        if (href === '/environment?tab=reports') {
+          await page.getByRole('tab', { name: '環境レポート', selected: true }).waitFor();
+        }
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
         if (href === '/guide') await go('/admin');
         else {
@@ -197,7 +206,7 @@ async function main() {
         await page.setViewportSize({ width, height: 1080 });
         await go('/admin?section=tools');
         assert.deepEqual(await page.getByRole('navigation', { name: '管理機能', exact: true }).getByRole('link').allTextContents(), ['環境管理', '標準デッキ管理', '運用ツール']);
-        assert.deepEqual(await page.locator('main section > h2, main section > div > h2').allTextContents(), ['総合環境評価管理', 'Tier表メーカー', '相関図メーカー', 'OBS表示管理', '環境データ']);
+        assert.deepEqual(await page.locator('main section > h2, main section > div > h2').allTextContents(), ['環境レポート｜自由記事', '総合環境評価管理', 'Tier表メーカー', '相関図メーカー', 'OBS表示管理', '環境データ']);
         assert.equal(await page.getByText('期間レポート', { exact: true }).count(), 0);
         assert.equal(await page.locator('a[href^="/admin/weekly-report"]').count(), 0);
         assert.equal(await page.getByText('環境データOBS表示', { exact: true }).count(), 0);
@@ -205,6 +214,7 @@ async function main() {
         assert.equal(await page.getByText('Tier表・相関図制作', { exact: true }).count(), 0);
         assert.equal(await page.getByRole('link', { name: '制作画面を開く', exact: true }).count(), 0);
         for (const [title, description, href] of [
+          ['環境レポート｜自由記事', '文章・画像・YouTubeを自由に並べて記事を作れます。集計表は必要なときだけ追加できます。', '/admin/editorial'],
           ['総合環境評価管理', '実戦データを出力し、総合評価の取り込み・編集・公開を行います。', '/admin/environment-review'],
           ['Tier表メーカー', 'Tier表を作成・編集し、PNG・OBSで利用できます。', '/admin/creator/tier'],
           ['相関図メーカー', 'Tier表を作らずに、相関図を単独で作成・編集できます。', '/admin/creator/correlation'],
@@ -227,9 +237,11 @@ async function main() {
           assert.equal(buttons[0], buttons[1]); assert.equal(buttons[1], buttons[2]);
           assert.ok(cards[3].y > cards[0].bottom);
           assert.equal(cards[3].x, cards[0].x); assert.equal(cards[3].right, cards[0].right);
-          assert.ok(cards[4].y > cards[3].bottom);
+          assert.equal(cards[4].y, cards[3].y); assert.equal(cards[4].x, cards[1].x);
+          assert.equal(cards[4].bottom, cards[3].bottom);
+          assert.ok(cards[5].y > cards[4].bottom);
           const creatorRow = await section('Tier表メーカー').locator('..').boundingBox();
-          assert.equal(cards[4].x, creatorRow.x); assert.equal(cards[4].right, creatorRow.x + creatorRow.width);
+          assert.equal(cards[5].x, creatorRow.x); assert.equal(cards[5].right, creatorRow.x + creatorRow.width);
         } else { for (let i = 0; i < cards.length - 1; i++) assert.ok(cards[i].bottom < cards[i+1].y); }
         await page.screenshot({ path: path.join(screenshots, name+'-cards-'+width+'.png'), fullPage:true });
         const direct = section('環境データ');

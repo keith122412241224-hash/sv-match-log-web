@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLinks";
+import { PublicEnvironmentNav } from "./PublicEnvironmentNav";
 import { ThemeSelect } from "@/components/ThemeProvider";
 
 export function PublicEnvironmentPage({ title, description, related, reportsIndex, children }: {
@@ -13,6 +14,7 @@ export function PublicEnvironmentPage({ title, description, related, reportsInde
         <Link href="/" className="flex items-center gap-2 font-bold"><BrandMark className="size-9" />SV Match Log</Link>
         <ThemeSelect />
       </div>
+      <PublicEnvironmentNav />
     </header>
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8 sm:py-12">
       <div className="min-w-0 break-words"><h1 className="text-3xl font-black tracking-tight sm:text-4xl">{title}</h1>

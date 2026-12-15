@@ -51,7 +51,7 @@ export function PublicTierCard() {
   return <section aria-labelledby="public-tier-heading" className="mx-auto max-w-6xl px-4 pb-10">
     <div className="grid min-w-0 gap-4 rounded-md border border-slate-200 bg-white p-5 sm:p-6">
       <div>
-        <h2 id="public-tier-heading" className="text-xl font-bold">最新の総合環境評価</h2>
+        <h2 id="public-tier-heading" className="scroll-mt-8 text-lg font-bold sm:text-xl">最新Tier表（総合環境評価）</h2>
         <p className="mt-2 text-sm leading-6 text-muted">SV Match Logに登録された実戦データなどをもとに、各デッキの環境での立ち位置を評価しています。</p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted">読み込み中…</p>}><TierTable /></Suspense>
