@@ -3,7 +3,7 @@ import { jst } from "@/lib/environment-review/publication";
 import type { ReportCopy, ReportFacts, ReportRank } from "@/lib/environment-report";
 import { PublishedTierList } from "./PublishedTierList";
 
-function Ranking({ title, rows }: { title: string; rows: ReportRank[] }) {
+export function Ranking({ title, rows }: { title: string; rows: ReportRank[] }) {
   if (!rows.length) return null;
   return <section className="min-w-0 space-y-4 rounded-md border bg-white p-5">
     <h2 className="text-xl font-bold">{title}</h2>

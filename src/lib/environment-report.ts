@@ -6,7 +6,7 @@ export type ReportFacts = {
   encounters: ReportRank[]; wins: ReportRank[]; tiers: PublishedDeck[];
 };
 export type ReportSummary = Pick<ReportCopy, "title" | "summary"> & {
-  slug: string; environment: string; publishedAt: string; updatedAt: string;
+  slug: string; environment: string; publishedAt: string; updatedAt: string; cover?: string | null;
 };
 export type PublishedReport = ReportCopy & {slug: string; facts: ReportFacts; publishedAt: string; updatedAt: string};
 export type ReportEntry = {edition: string; slug: string; title: string; active: boolean; revoked: boolean};

@@ -42,6 +42,10 @@ export default async function ReviewAdminPage({ searchParams }: { searchParams: 
       <Link className="w-fit underline" href={{pathname:"/admin/environment-review",query:{environment,...(report ? {} : {view:"report"})}}}>
         {report ? "編集画面に戻る" : "確定版の確認・会員公開"}</Link>
       <Link className="w-fit underline" href={{pathname:"/admin/environment-review",query:{environment,view:"reports"}}}>環境レポートの管理</Link>
+      {archive && <div className="grid gap-2 rounded-md border bg-white p-4">
+        <Link className="w-fit font-bold underline" href="/admin/editorial">自由記事を作成・編集する</Link>
+        <p className="text-sm text-muted">画像・動画の掲載や集計なしの記事はこちら。下の週次レポートには確定版の集計表が付きます。</p>
+      </div>}
       {archive ? <ReportWorkspace initial={entries} key={environment} environment={environment} edition={member?.active ? member.edition : null}/> :
       report ? <section aria-label="管理者限定の公開版">{trial ? <ReviewReport publication={trial}/> : <h2 className="font-bold">評価準備中</h2>}
         <MemberReleaseControls environment={environment} name={name} trial={trial && {run_id:trial.run_id,as_of:trial.as_of,published_at:trial.published_at}} member={member}/></section> :
