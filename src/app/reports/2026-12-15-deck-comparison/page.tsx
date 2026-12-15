@@ -5,6 +5,7 @@ import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmen
 import { deckComparison } from "@/lib/deck-comparison";
 import { memberReportLinks } from "@/lib/member-reports";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
+import { ReportXLink } from "../ReportXLink";
 
 const src = (key: string) => key === "cover" ? deckComparison.cover : `/report-media/2026-12-15/${key}.webp`;
 const descriptions = {
@@ -112,6 +113,7 @@ export default async function DeckComparisonPage({ searchParams }: {
           <a className="inline-block font-semibold underline" href="https://note.com/yuki_svwb/n/n66bb43b5d733" target="_blank" rel="noopener noreferrer">ゆっきーのnoteで3デッキの比較を読む</a>
         </footer>
       </article>
+      <ReportXLink />
     </PublicEnvironmentPage>
   );
 }
