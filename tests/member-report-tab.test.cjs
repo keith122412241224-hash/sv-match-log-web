@@ -42,10 +42,10 @@ test('direct report tab selects the fourth tab and omits the dashboard controls'
   assert.doesNotMatch(summary, /環境レポートを読み込み中/);
 });
 
-test('shared archive list keeps public article links clean and handles zero rows', () => {
+test('shared archive list keeps public article links clean and includes the standalone feature even without weekly rows', () => {
   const r = {slug:'example', title:'第1号', summary:'概要文', environment:'合成環境', publishedAt:'2026-12-01T00:00:00Z'};
   const render = props => renderToStaticMarkup(React.createElement(ReportList, props));
-  assert.match(render({reports:[]}), /公開中の環境レポートはありません/);
+  assert.match(render({reports:[]}), /href="\/reports\/2026-12-15-deck-comparison"/);
   const html = render({reports:[r]});
   for (const text of [r.title,r.summary,r.environment,'2026/12/01 9:00','href="/reports/example"']) assert.ok(html.includes(text), text);
   assert.match(render({reports:[r],articleQuery:'?tab=reports'}), /href="\/reports\/example\?tab=reports"/);

@@ -28,5 +28,5 @@ test('report loader only requests published archive data, invalid and stopped sl
   assert.deepEqual(calls,[]);
   assert.deepEqual(await listReports(),[]);
   assert.equal(await getReport(slug),null);
-  assert.deepEqual(calls,[['get_environment_reports',{p_slug:null}],['get_environment_reports',{p_slug:slug}]]);
+  assert.deepEqual(calls,[['get_environment_reports',{p_slug:null}],['get_editorial_articles',{p_slug:null}],['get_environment_reports',{p_slug:slug}]]);
 });

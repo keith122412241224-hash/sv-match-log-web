@@ -65,11 +65,11 @@
   },
   "src/app/reports/[slug]/page.tsx": {
     "added": true,
-    "hash": "5af803aa77eb9bd9424c6cb7ad98fe27719ed19c52fed8fe14affcb3cfbe3e12"
+    "hash": "f14c871f1375cd58a1bad54efb6a41cfcf92aea116c1d0575bca6ae2d3db25b0"
   },
   "src/app/reports/page.tsx": {
     "added": true,
-    "hash": "3d18572a0c5973834cbdff55351feb013de868a315d20f1ad25316874d1e24a3"
+    "hash": "5d4ef3ff378b4149dbaebea146116f7686e840e69331f3cfd6a223e14eeee3ed"
   },
   "src/components/environment-review/ReportWorkspace.tsx": {
     "added": true,
@@ -81,15 +81,15 @@
   },
   "src/components/environment/ReportArticle.tsx": {
     "added": true,
-    "hash": "c2911dad04fc344b122948b925499965d111d406df6a2f484232e55f89d93690"
+    "hash": "5d884a161d519b894d52cf6af47e3e6d176158d23fa430cc03b106406de62d4b"
   },
   "src/lib/environment-report.ts": {
     "added": true,
-    "hash": "f2343ab6c7f153541291c7fd992aac40ad8344bd1c79e6406dc32bc5cde5e94a"
+    "hash": "5c5eb040ff494f387a73788e158af744ff3f0d7f848e85badd8cdd616c50fbce"
   },
   "src/lib/public-reports.ts": {
     "added": true,
-    "hash": "679a14b72e3b0062f0b8648605108f186a5b281a8bc0da3804249a4250107972"
+    "hash": "9d84f01c380862a44aa05615f0428763483283df7490159142b761453bcb7436"
   },
   "supabase/migrations/20261205111514_environment_reports.sql": {
     "added": true,
@@ -101,7 +101,7 @@
   },
   "src/app/admin/environment-review/page.tsx": {
     "added": false,
-    "hash": "5a29ba739dbf183406442c1a80e708b634bc8340f7d6a0a8625953a352e69ad5"
+    "hash": "fe25e4821f31fb27c1214a721b67f696f33c49456e0c7b870d032d9749a1f3a5"
   },
   "src/lib/environment-review/metrics.ts": {
     "added": false,
@@ -129,7 +129,7 @@
   },
   "src/components/environment/ReportList.tsx": {
     "added": true,
-    "hash": "73b8d77bb3fab7469fc16e2beab8bc12d48536a72c54e5c53b3350d93bd32d1b"
+    "hash": "34616885bd1c6d5362a5df9219280cffd6b43e5986fb89d3ee3ce3a7f804626a"
   },
   "src/components/environment/EnvironmentReports.tsx": {
     "added": true,
@@ -146,5 +146,37 @@
   "src/lib/deck-comparison.ts": {
     "added": true,
     "hash": "6259d6dd8902af1280d2519289fe766bc61055d8bd5914a059ea947d79c1660d"
+  },
+  "src/lib/editorial-article.ts": {
+    "added": true,
+    "hash": "75cc184f409e5b9a3f6cc1ef55917d1c2909499fd59ba286a97bde079226d432"
+  },
+  "src/lib/editorial-server.ts": {
+    "added": true,
+    "hash": "a720607f8d3a94951c12638f5cfcb9bf25d977df85aa935e2bc681a74614bb5b"
+  },
+  "src/app/admin/editorial/page.tsx": {
+    "added": true,
+    "hash": "c8db96491be6861b3251c07e330017f857cb97abcecf73bd80a0674123d671bb"
+  },
+  "src/app/admin/editorial/api/route.ts": {
+    "added": true,
+    "hash": "fd4a5c672c1ec300be6b03894ae375a5c767d2a9425f66a8f57b2ca5480d495b"
+  },
+  "src/app/api/report-images/[id]/route.ts": {
+    "added": true,
+    "hash": "d3c13770b90e6bc980ffd55cca47663a1f6f9ad7e09d5478d20069a01bc5fba0"
+  },
+  "src/components/environment/EditorialBody.tsx": {
+    "added": true,
+    "hash": "72b4f7c6344dea115e28051445f662a69dc22c74b02b53e42472e8ced9cbd8d0"
+  },
+  "src/components/environment-review/EditorialWorkspace.tsx": {
+    "added": true,
+    "hash": "add9e8a18ade37c5a3fa9d3eec00bbe8b544c5b3d4ef300e8d2325b09375bdb1"
+  },
+  "supabase/migrations/20261215062754_editorial_articles.sql": {
+    "added": true,
+    "hash": "bbe3e383139ac30b4e47c1980c578ddf5ab55164f5257cc8022727d05c47ce4a"
   }
 }
