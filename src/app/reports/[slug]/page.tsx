@@ -12,6 +12,7 @@ import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { getReport, articleSources } from "@/lib/public-reports";
 import Link from "next/link";
 import { renderDeckGuide } from "./DeckGuideMedia";
+import { ReportXLink } from "../ReportXLink";
 
 export const dynamic = "force-dynamic";
 type Props = {params: Promise<{slug: string}>};
@@ -47,5 +48,6 @@ export default async function ReportPage({params, searchParams}: Props & {search
         {renderDeckGuide(r.slug, r.overview)}
       </> : <ReportArticle copy={r} facts={r.facts} publishedAt={r.publishedAt} />}
     </>}
+    <ReportXLink />
   </PublicEnvironmentPage>;
 }

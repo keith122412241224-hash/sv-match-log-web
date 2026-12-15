@@ -65,7 +65,7 @@
   },
   "src/app/reports/[slug]/page.tsx": {
     "added": true,
-    "hash": "eb793be03ece95d9e92bd62d3421de1d819ad51e708417949466478719eceef6"
+    "hash": "a83378eff4529fb027f7a00a858b25f0603700b85a2907a5a0d596f45fa31d7d"
   },
   "src/app/reports/page.tsx": {
     "added": true,
@@ -141,7 +141,7 @@
   },
   "src/app/reports/2026-12-15-deck-comparison/page.tsx": {
     "added": true,
-    "hash": "2064ccb85d4b16de852f2856ef29a6fdeaee4ad42075746a0c62d372705b16e2"
+    "hash": "b67bd59538a29433cbd7cd34cabf2751292e2a670ae774a917abd96957e1059b"
   },
   "src/lib/deck-comparison.ts": {
     "added": true,
@@ -214,5 +214,9 @@
   "src/lib/member-reports.ts": {
     "added": true,
     "hash": "7b27f3880909f0487bed9cd7ad1997f38f8c2d3ab92aca4b1ff22fbd48232823"
+  },
+  "src/app/reports/ReportXLink.tsx": {
+    "added": true,
+    "hash": "429527f88d17acaa36a758127b946276bedbbcac7941fce8c482aa6708261a5d"
   }
 }
