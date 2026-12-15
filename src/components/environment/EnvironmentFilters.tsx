@@ -17,7 +17,7 @@ import { parseEnvironmentDashboardV4 as parseEnvironmentDashboard, type Environm
 const environmentTabs = [
   ["summary", "環境サマリー"],
   ["trends", "推移分析"],
-  ["review", "総合環境評価"],
+  ["review", "Tier表（総合環境評価）"],
   ["reports", "環境レポート"],
 ] as const;
 type EnvironmentTab = typeof environmentTabs[number][0];
@@ -95,7 +95,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
           switchTab(next);
           document.getElementById(`environment-tab-${next}`)?.focus();
         }}
-        className="min-h-11 border-b-2 border-transparent px-2 text-sm font-semibold aria-selected:border-sky-700 aria-selected:text-sky-800 sm:px-4">{label}</button>)}
+        className="min-h-11 border-b-2 border-transparent px-1 text-xs font-semibold min-[375px]:text-sm aria-selected:border-sky-700 aria-selected:text-sky-800 sm:px-4">{label}</button>)}
     </div>
     {tab !== "reports" && <form onSubmit={e => e.preventDefault()} className="rounded-md border border-slate-200 bg-white p-4">
       {/* Keep the native Tab sequence intact while a selection starts loading. */}

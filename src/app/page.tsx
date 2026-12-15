@@ -1,11 +1,13 @@
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { LatestReport } from "@/components/environment/LatestReport";
+import { PublicEnvironmentNav } from "@/components/environment/PublicEnvironmentNav";
 import { PublicTierCard } from "@/components/environment/PublicTierCard";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import { RankBadge } from "@/components/RankBadge";
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
 import Link from "next/link";
-import { BarChart3, BookOpen, Grid3X3, ListPlus, LogIn, Swords, TrendingUp } from "lucide-react";
+import { BarChart3, BookOpen, Grid3X3, ListPlus, LogIn, Swords, TrendingUp, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BrandMark } from "@/components/BrandMark";
 import { DeckWithClassIcon } from "@/components/ClassIcon";
@@ -56,14 +58,24 @@ export default async function HomePage({
   return (
     <AppShell>
       <div className="grid gap-6">
-        <section>
-          <h1 className="text-2xl font-bold text-ink">ホーム</h1>
-          <p className="mt-1 text-sm text-muted">
-            {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を表示しています。` : "環境を作成すると戦績を表示できます。"}
-          </p>
-        </section>
+        <div className="grid gap-3 lg:grid-cols-[2fr_3fr] lg:items-center lg:gap-6">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start lg:gap-5">
+              <h1 className="text-2xl font-bold text-ink">ホーム</h1>
+              {user.is_anonymous === false && (
+                <Link prefetch={false} href="/environment?tab=review"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline">
+                  <Trophy size={16} aria-hidden="true" />最新Tier表を見る
+                </Link>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を表示しています。` : "環境を作成すると戦績を表示できます。"}
+            </p>
+          </div>
+          <LatestReport placement={user.is_anonymous === false ? "member" : "guest"} />
+        </div>
 
-        {user.is_anonymous !== false && <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>}
         <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />
 
         <GuestImportPrompt />
@@ -192,47 +204,43 @@ async function LandingPage() {
   return (
     <main className="min-h-screen bg-surface text-ink">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link className="flex items-center gap-2 font-bold" href="/">
-            <BrandMark className="size-10" />
-            <span className="hidden sm:inline">SV Match Log Web</span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-3 py-2 sm:gap-2 sm:px-4 sm:py-3">
+          <Link className="flex items-center gap-2 font-bold" aria-label="SV Match Log Web" href="/">
+            <BrandMark className="size-8 sm:size-10" />
+            <span className="hidden md:inline">SV Match Log Web</span>
           </Link>
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
             <ThemeSelect />
-            <Link className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guest">
-              ゲストで試す
+            <Link className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3 sm:text-sm" aria-label="ゲストで試す" href="/guest">
+              ゲスト<span className="hidden min-[390px]:inline">で試す</span>
             </Link>
-            <Link className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guide">
+            <Link className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3 sm:text-sm" href="/guide">
               使い方
             </Link>
-            <Link className="inline-flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-bold text-white sm:px-4" href="/login">
-              <LogIn size={16} aria-hidden="true" />
+            <Link className="inline-flex min-h-11 items-center gap-1 rounded-md bg-ink px-2 py-2 text-xs font-bold text-white sm:gap-2 sm:px-4 sm:text-sm" href="/login">
+              <LogIn className="hidden min-[360px]:block" size={16} aria-hidden="true" />
               ログイン
             </Link>
           </div>
         </div>
+        <PublicEnvironmentNav landing />
       </header>
 
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-16">
+      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-7 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-8 lg:py-10">
         <div>
           <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond 向け</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">
-            シャドバWBの最新環境を読み、自分の戦績を振り返る
+          <h1 className="mt-3 max-w-3xl text-[min(8.4vw,2.25rem)] font-black leading-tight tracking-tight sm:text-[2.5rem] lg:text-[min(3.65vw,2.625rem)]">
+            <span className="inline-block">シャドバWBの</span><span className="inline-block">最新環境を読み、</span><span className="inline-block">自分の戦績を振り返る</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-muted">
-            最新Tier表とデッキ別の遭遇率・勝率を公開しています。無料の戦績管理ツールで対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
+            最新Tier表、遭遇率・勝率、相性表、環境レポートはログイン不要で閲覧できます。対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
           </p>
-          <nav aria-label="最新の環境分析" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-emerald-700">
-            <Link className="underline" prefetch={false} href="/matchups">最新環境相性表を見る</Link>
-            <Link className="underline" prefetch={false} href="/meta">最新環境データを見る</Link>
-            <Link className="underline" prefetch={false} href="/reports">環境レポートを見る</Link>
-          </nav>
           <div className="mt-5"><FirstUseTerms /></div>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white" href="/login?mode=signup">
+          <div className="mt-3 flex flex-wrap gap-2 sm:gap-3">
+            <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-3 text-sm font-bold text-white sm:px-5" href="/login?mode=signup">
               無料で新規登録
             </Link>
-            <Link className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink" href="/guest">
+            <Link className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-ink sm:px-5" href="/guest">
               ログインせず試す
             </Link>
           </div>
@@ -241,6 +249,7 @@ async function LandingPage() {
         <PublicEncounterCard />
       </section>
 
+      <LatestReport placement="landing" />
       <PublicTierCard />
 
       <section className="border-y border-slate-200 bg-white">

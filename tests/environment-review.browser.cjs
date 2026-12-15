@@ -76,6 +76,10 @@ async function fixture(testDb) {
             rejectNextPublish = false;
             json(res,400,{code:'40001',message:'review_conflict'}); return;
           }
+          if (name === 'get_environment_reports' || name === 'get_editorial_articles') {
+            assert.deepEqual(JSON.parse(input), {p_slug:null});
+            json(res,200,[]); return;
+          }
           assert.ok(rpc.includes(name), 'Unexpected RPC ' + name);
           const args = JSON.parse(input || '{}');
           const fields = Object.keys(args);
@@ -229,21 +233,24 @@ async function verify(browser) {
   const envQuery = '?environment='+ids.env;
   const adminUrl = origin+'/admin/environment-review'+envQuery;
   const environmentUrl = origin+'/environment'+envQuery;
+  const reviewLabel = 'Tier表（総合環境評価）';
+  const tabLabels = ['環境サマリー','推移分析',reviewLabel,'環境レポート'];
   const summaryTab = reportPage.getByRole('tab',{name:'環境サマリー'});
-  const reviewPanel = reportPage.getByRole('tabpanel',{name:'総合環境評価'});
+  const reviewPanel = reportPage.getByRole('tabpanel',{name:reviewLabel});
   let reviewReads = 0;
   reportPage.on('request', request => {
     if (new URL(request.url()).pathname === '/api/environment/review') reviewReads++;
   });
   await reportPage.goto(environmentUrl);
   await summaryTab.waitFor();
-  assert.deepEqual(await reportPage.getByRole('tab').allTextContents(),['環境サマリー','推移分析','総合環境評価']);
+  assert.deepEqual(await reportPage.getByRole('tab').allTextContents(),tabLabels);
   assert.equal(reviewReads,0);
   await summaryTab.press('End');
+  await reportPage.getByRole('tab',{name:'環境レポート',selected:true}).press('ArrowLeft');
   await reviewPanel.getByRole('heading',{name:'評価準備中'}).waitFor();
   assert.equal(await reportPage.getByRole('radio').count(),0);
   await reportPage.screenshot({path:path.join(output,'environment-admin-empty-desktop.png')});
-  await reportPage.getByRole('tab',{name:'総合環境評価'}).press('ArrowLeft');
+  await reportPage.getByRole('tab',{name:reviewLabel}).press('ArrowLeft');
   await reportPage.getByRole('tabpanel',{name:'推移分析'}).getByRole('heading',{name:'推移分析'}).waitFor();
   await reportPage.getByRole('tab',{name:'推移分析'}).press('Home');
   await reportPage.getByRole('tabpanel',{name:'環境サマリー'}).getByRole('heading').first().waitFor();
@@ -297,7 +304,7 @@ async function verify(browser) {
   assert.equal(await memberRead(),null);
   await memberPage.goto(environmentUrl+'&tab=review');
   await memberPage.getByRole('heading',{name:'評価準備中'}).waitFor();
-  assert.deepEqual(await memberPage.getByRole('tab').allTextContents(),['環境サマリー','推移分析','総合環境評価']);
+  assert.deepEqual(await memberPage.getByRole('tab').allTextContents(),tabLabels);
   const approval = await admin.newPage();
   approval.on('dialog',dialog=>dialog.accept());
   await openReport(approval);
@@ -314,7 +321,7 @@ async function verify(browser) {
   assert.equal(initialMember.payload.snapshot.matchCount,62);
   assert.doesNotMatch(JSON.stringify(initialMember),/example\.invalid|独自要約|sourceIds|internal|confidence|divergence|hypothesis|byRank|byDay/);
   await memberPage.reload();
-  const memberPanel = memberPage.getByRole('tabpanel',{name:'総合環境評価'});
+  const memberPanel = memberPage.getByRole('tabpanel',{name:reviewLabel});
   await memberPanel.getByRole('heading',{name:'Tier表'}).waitFor();
   await memberPanel.getByRole('button',{name:'コンボエルフ',exact:true}).click();
   await memberPanel.getByText('有利寄り',{exact:true}).waitFor();
@@ -490,7 +497,7 @@ async function verify(browser) {
   await page.getByRole('link',{name:'総合環境評価を見る'}).scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(output,'publish-complete-desktop.jpg')});
   await page.getByRole('link',{name:'総合環境評価を見る'}).click();
-  await page.getByRole('tabpanel',{name:'総合環境評価'}).getByRole('heading',{name:'Tier表'}).waitFor();
+  await page.getByRole('tabpanel',{name:reviewLabel}).getByRole('heading',{name:'Tier表'}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('environment'),ids.env);
   const privateLink = await member.newPage();
   await privateLink.goto(page.url());
@@ -510,8 +517,8 @@ async function verify(browser) {
   assert.doesNotMatch(JSON.stringify(v2), /previousEvaluation|omissionReason|reasonCodes|candidateTier|topContributorShare|"internal"|"sources"/);
   async function openDeck(tab) {
     await tab.goto(environmentUrl);
-    await tab.getByRole('tab',{name:'総合環境評価'}).click();
-    const panel = tab.getByRole('tabpanel',{name:'総合環境評価'});
+    await tab.getByRole('tab',{name:reviewLabel}).click();
+    const panel = tab.getByRole('tabpanel',{name:reviewLabel});
     const tier = panel.getByRole('heading',{name:'Tier表'}).locator('..');
     await tier.getByRole('button',{name:/コンボエルフ/}).click();
     const detail = tier.getByRole('article');
@@ -526,11 +533,11 @@ async function verify(browser) {
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await mobile.screenshot({path:path.join(output,'v2-member-mobile-dark.png')});
   await mobile.getByRole('combobox',{name:'環境',exact:true}).selectOption(ids.env2);
-  await mobile.getByRole('tabpanel',{name:'総合環境評価'}).getByRole('heading',{name:'評価準備中'}).waitFor();
+  await mobile.getByRole('tabpanel',{name:reviewLabel}).getByRole('heading',{name:'評価準備中'}).waitFor();
   for (const width of [390,320]) {
     await mobile.setViewportSize({width,height:844});
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-    const bounds = await mobile.getByRole('tab',{name:'総合環境評価'}).boundingBox();
+    const bounds = await mobile.getByRole('tab',{name:reviewLabel}).boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
   }
   await mobile.setViewportSize({width:390,height:844});

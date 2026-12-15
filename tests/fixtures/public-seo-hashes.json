@@ -5,7 +5,7 @@
   },
   "src/app/page.tsx": {
     "added": false,
-    "hash": "2115605a84dc19c27df1023c7df7e04b05e15530ea1ca64a6dc8fcdb6b475a75"
+    "hash": "cc36fcf9a980f7842e7bb68e9003abbac499cd3566ff06c962826546a120c252"
   },
   "src/app/sitemap.ts": {
     "added": false,
@@ -17,7 +17,7 @@
   },
   "src/components/environment/PublicTierCard.tsx": {
     "added": false,
-    "hash": "f0539d799c0ddc523b73baa972496a9dbb63802214568f4970785e3b54dcf2d7"
+    "hash": "e6b93b71e5f68c642a64037efa3fac5608097624625cefbe745fa74c52129531"
   },
   "src/app/meta/page.tsx": {
     "added": true,
@@ -29,7 +29,7 @@
   },
   "src/components/environment/PublicEnvironmentPage.tsx": {
     "added": true,
-    "hash": "706aa434d034d73e9e6dbe54abf85ef69c28112f2ef69a06c8a45bcb782be057"
+    "hash": "f85d4b3c5e4a7cd913855010e38083f4248fa38a6e44e7b9cbf18a57e0a44ae1"
   },
   "src/lib/public-meta.ts": {
     "added": true,
@@ -125,7 +125,7 @@
   },
   "src/components/environment/EnvironmentFilters.tsx": {
     "added": false,
-    "hash": "3ba6a2be2d37d6e4d8be858ef2b826ce241fdd4296ba70bdb5ffd8ab70d07668"
+    "hash": "62bb485d1a9256f632f4bcaaa1188151b5e36b3619a7da4549e051df0e3aa458"
   },
   "src/components/environment/ReportList.tsx": {
     "added": true,
@@ -186,5 +186,17 @@
   "src/app/reports/[slug]/DeckGuideMedia.tsx": {
     "added": true,
     "hash": "9e70ab57ded7d46de3434a582301f084823b561ff770a66a7e526dd7c6637923"
+  },
+  "src/components/environment/LatestReport.tsx": {
+    "added": true,
+    "hash": "571fd1f2edc7a8e6f602da3f7a95664c834f0655bd4d5a850c24c7c7a741fe9d"
+  },
+  "src/components/environment/ReportThumbnail.tsx": {
+    "added": true,
+    "hash": "408407835ada4a8962ed6ac19d6a47d230fe9133687e81ac5c890d40f9d38d58"
+  },
+  "src/components/environment/PublicEnvironmentNav.tsx": {
+    "added": true,
+    "hash": "e409b501730533375818cf603b1ec811b8f6e65556e833a159a2cf491be64d3e"
   }
 }
