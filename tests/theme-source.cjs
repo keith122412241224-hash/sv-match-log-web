@@ -256,7 +256,9 @@ function historicalFiles(files, ref) {
     }
     if (file === recentDeckAdded || tierAdded.includes(file) || file === navigationAdded || effectiveAdded.includes(file)) return false;
     if (added.has(file) || publicEncounterAdded.has(file)) return false;
-    if (ref && (Object.hasOwn(summary.hashes, file) || Object.hasOwn(recentDeckHashes, file) || Object.hasOwn(savedMatchHashes, file) || Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
+    // Public navigation also touches pre-theme files. Compare their verified earlier
+    // source with each historical ref so older, unrelated changes remain detectable.
+    if (ref && (Object.hasOwn(seo.files, file) || Object.hasOwn(summary.hashes, file) || Object.hasOwn(recentDeckHashes, file) || Object.hasOwn(savedMatchHashes, file) || Object.hasOwn(navigationHashes, file) || Object.hasOwn(effectiveHashes, file) || authScreenChanges.has(file) || googleLoginChanges.has(file) || Object.hasOwn(legalBlobs, file)) && !changes.has(file) && existsAt(ref, file)) {
       return readBeforeTheme(file) !== gitSource(ref, file);
     }
     if (!ref || !changes.has(file)) return true;

@@ -12,7 +12,7 @@ export function AnalysisDateQueryError({ query }: { query: string }) {
   const [from, setFrom] = useState(params.get("playedFrom") ?? "");
   const [to, setTo] = useState(params.get("playedTo") ?? "");
   return <section className="grid min-w-0 gap-4">
-    <h1 className="text-2xl font-bold text-ink">分析</h1>
+    <h1 className="text-2xl font-bold text-ink">戦績分析</h1>
     <p role="alert" className="text-sm text-red-700">{!validation.ok ? validation.error.message : "期間の条件を確認してください。"}</p>
     <form action="/analysis" className="grid min-w-0 gap-4 rounded-md border border-slate-200 bg-white p-4">
       {[...params].filter(([key]) => key !== "playedFrom" && key !== "playedTo").map(([key, value], i) => <input key={i} type="hidden" name={key} value={value} />)}

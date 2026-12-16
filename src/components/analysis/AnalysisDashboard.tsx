@@ -138,7 +138,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
   return (
       <div ref={container} className="grid gap-6">
         <section>
-          <h1 className="text-2xl font-bold text-ink">分析</h1>
+          <h1 className="text-2xl font-bold text-ink">戦績分析</h1>
           <p className="mt-1 break-words text-sm text-muted [overflow-wrap:anywhere]">
             {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を分析しています。` : "環境を作成すると戦績を分析できます。"}
           </p>

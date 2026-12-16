@@ -47,16 +47,16 @@ export async function TierTable() {
   </div>;
 }
 
-export function PublicTierCard() {
+export function PublicTierCard({ member = false }: { member?: boolean } = {}) {
   return <section aria-labelledby="public-tier-heading" className="mx-auto max-w-6xl px-4 pb-10">
     <div className="grid min-w-0 gap-4 rounded-md border border-slate-200 bg-white p-5 sm:p-6">
       <div>
-        <h2 id="public-tier-heading" className="scroll-mt-8 text-lg font-bold sm:text-xl">最新Tier表（総合環境評価）</h2>
+        <h2 id="public-tier-heading" className="scroll-mt-8 text-lg font-bold sm:text-xl">最新Tier表（一般公開）</h2>
         <p className="mt-2 text-sm leading-6 text-muted">SV Match Logに登録された実戦データなどをもとに、各デッキの環境での立ち位置を評価しています。</p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted">読み込み中…</p>}><TierTable /></Suspense>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link className="inline-flex min-h-11 items-center rounded-md bg-ink px-4 text-sm font-bold text-white" href="/login?mode=signup">無料登録して詳しい環境評価を見る</Link>
+        <Link className="inline-flex min-h-11 items-center rounded-md bg-ink px-4 text-sm font-bold text-white" prefetch={false} href={member ? "/environment?tab=review" : "/login?mode=signup"}>{member ? "会員向け総合環境評価を見る" : "無料登録して詳しい環境評価を見る"}</Link>
         <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline" href="/guide#environment-review">総合環境評価の使い方</Link>
       </div>
     </div>

@@ -74,7 +74,7 @@ export default async function LoginPage({
           <BrandMark className="size-12" />
           <div>
             <p className="text-xl font-bold text-ink">SV Match Log Web</p>
-            <p className="text-sm text-muted">戦績から勝率と相性表を自動生成</p>
+            <p className="text-sm text-muted">戦績から勝率と対面勝率表を自動生成</p>
           </div>
         </div>
 

@@ -1,0 +1,38 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { PublicHeader } = require("../src/components/environment/PublicHeader");
+const { AppHeader } = require("../src/components/AppHeader");
+
+const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
+const links = html => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+
+test("public header exposes free sections and exactly one active section", () => {
+  for (const current of ["/meta", "/matchups", "/reports"]) {
+    const html = render(PublicHeader, { member: false, current });
+    for (const href of ["/guest", "/login", "/login?mode=signup", "/meta", "/matchups", "/reports", "/?view=tier#public-tier-heading"]) {
+      assert.ok(links(html).includes(href), href);
+    }
+    assert.deepEqual(links(html.match(/<a [^>]*aria-current="page"[^>]*>/g).join("")), [current]);
+    assert.match(html, /環境相性表/);
+  }
+});
+
+test("member can return from the free Tier table without sign-up messages", () => {
+  const html = render(PublicHeader, { landing: true, member: true });
+  assert.match(html, /会員ホームに戻る/);
+  assert.ok(links(html).includes("#public-tier-heading"));
+  assert.doesNotMatch(html, /登録|ログイン|\/login|\/guest/);
+});
+
+test("member and admin navigation label measured rates separately from public ratings", () => {
+  for (const showAdmin of [false, true]) {
+    const html = render(AppHeader, { showAdmin, showEnvironment: true, activeHref: "/matrix" });
+    assert.deepEqual(links(html).includes("/admin"), showAdmin);
+    assert.deepEqual(links(html.match(/<a [^>]*aria-current="page"[^>]*>/g).join("")), ["/matrix"]);
+    for (const name of ["戦績分析", "環境分析", "対面勝率表"]) assert.ok(html.includes(name));
+    assert.doesNotMatch(html, /環境相性表/);
+  }
+});

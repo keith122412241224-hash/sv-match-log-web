@@ -18,9 +18,9 @@ export default async function MatrixPage({
   const canUseAllUsers = user?.is_anonymous === false;
   let selectedRanks;
   try { selectedRanks = parseRankSelection(params); }
-  catch { return <AppShell><p role="alert">ランクの絞り込み条件が不正です。最低1区分を選択してください。</p></AppShell>; }
+  catch { return <AppShell activeHref="/matrix"><p role="alert">ランクの絞り込み条件が不正です。最低1区分を選択してください。</p></AppShell>; }
   if (params.environment !== undefined && (typeof params.environment !== "string" || !environments.some(e => e.id === params.environment))) {
-    return <AppShell><p role="alert">環境の指定が不正です。</p></AppShell>;
+    return <AppShell activeHref="/matrix"><p role="alert">環境の指定が不正です。</p></AppShell>;
   }
   const selectedScope = canUseAllUsers && (params.scope === undefined || params.scope === "all") ? "all" : "mine";
   const selectedEnvironmentId = selectInitialEnvironmentId(environments, typeof params.environment === "string" ? params.environment : undefined);
@@ -40,11 +40,11 @@ export default async function MatrixPage({
     : buildWinRateMatrixFromAggregates(aggregates, matrixDecks, matrixDecks);
 
   return (
-    <AppShell wideContent>
+    <AppShell activeHref="/matrix" wideContent>
       <div className="grid gap-6">
         <section>
-          <h1 className="text-2xl font-bold text-ink">相性表</h1>
-          <p className="mt-1 text-sm text-muted">環境全体のデッキ相性を確認できます。自分の戦績にも切り替えられます。</p>
+          <h1 className="text-2xl font-bold text-ink">対面勝率表</h1>
+          <p className="mt-1 text-sm text-muted">全利用者または自分の戦績から、デッキ同士の実測勝率を表示します。公開の環境相性表では有利・不利を5段階で示します。</p>
         </section>
 
         <section className="rounded-md border border-slate-200 bg-white p-4">
@@ -57,7 +57,7 @@ export default async function MatrixPage({
               ? "SV Match Logに登録された全ユーザーの戦績を集計して表示しています。"
               : "自分が登録した戦績だけを集計しています。"}
           </p>
-          {!canUseAllUsers && params.scope === "all" ? <p className="mt-1 text-sm text-muted">全ユーザーの相性表には会員ログインが必要です。</p> : null}
+          {!canUseAllUsers && params.scope === "all" ? <p className="mt-1 text-sm text-muted">全ユーザーの対面勝率表には会員ログインが必要です。</p> : null}
         </section>
 
         <MatrixFilters
@@ -71,7 +71,7 @@ export default async function MatrixPage({
 
         {matrixDecks.length === 0 ? (
           <EmptyState
-            title="相性表を作るデッキがありません"
+            title="対面勝率表を作るデッキがありません"
             description="標準デッキが登録されると、自動で対面勝率表を表示できます。"
             href="/decks"
             action="デッキ管理へ"
