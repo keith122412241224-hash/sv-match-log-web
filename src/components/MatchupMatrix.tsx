@@ -268,7 +268,7 @@ export function MatchupMatrix({
 
       {saving ? <p role="status" className="text-sm text-muted">画像を作成しています…</p> : null}
       {saveError ? <p role="alert" className="text-sm text-red-700">{saveError}</p> : null}
-      {preview ? <PngSharePreview title={title} first={preview} onClose={() => setPreview(null)} dialogTitle="相性表画像の保存" returnFocus={saveTrigger.current} /> : null}
+      {preview ? <PngSharePreview title={title} first={preview} onClose={() => setPreview(null)} dialogTitle="対面勝率表画像の保存" returnFocus={saveTrigger.current} /> : null}
 
       {visibleRows.length === 0 ? (
         <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-muted">

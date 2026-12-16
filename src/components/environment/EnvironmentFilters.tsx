@@ -134,7 +134,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
       {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment} />}
     </div>}
     <section className="rounded-md border border-slate-200 bg-white p-4"><h2 className="font-semibold">自分の登録データを見る</h2><p className="mt-2 text-sm text-muted">環境とランクを引き継ぎます。期間の指定は引き継ぎません。</p>
-      <div className="mt-3 flex flex-wrap gap-3">{([ ["analysis", "分析"], ["matrix", "相性表"] ] as const).map(([target, label]) => <div key={target}>
+      <div className="mt-3 flex flex-wrap gap-3">{([ ["analysis", "戦績分析"], ["matrix", "対面勝率表"] ] as const).map(([target, label]) => <div key={target}>
         <Link prefetch={false} href={`/${target}?${ownQuery}`} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold">自分の{label}を見る</Link>
       </div>)}</div>
     </section>

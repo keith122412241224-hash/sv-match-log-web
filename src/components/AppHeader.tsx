@@ -1,3 +1,6 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import Link from "next/link";
@@ -11,9 +14,9 @@ const navItems = [
   { href: "/", label: "ホーム", icon: Home },
   { href: "/matches", label: "戦績入力", icon: ListPlus },
   { href: "/decks", label: "デッキ管理", short: "デッキ", icon: Swords },
-  { href: "/analysis", label: "分析", icon: BarChart3 },
-  { href: "/environment", label: "環境", icon: BarChart3 },
-  { href: "/matrix", label: "相性表", icon: Grid3X3 },
+  { href: "/analysis", label: "戦績分析", icon: BarChart3 },
+  { href: "/environment", label: "環境分析", icon: BarChart3 },
+  { href: "/matrix", label: "対面勝率表", icon: Grid3X3 },
   { href: memberReportsPath, label: "レポート", icon: Newspaper },
   { href: "/admin", label: "管理", icon: LockKeyhole }
 ];
@@ -38,6 +41,8 @@ export function AdminPageLayout({ children, className, canLeave }: {
 }
 
 export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = true, activeHref, canLeave }: HeaderProps) {
+  const pathname = usePathname();
+  const current = activeHref ?? pathname;
   const visibleNavItems = navItems.filter((item) => (item.href !== "/admin" || showAdmin)
     && (showEnvironment || (item.href !== "/environment" && item.href !== memberReportsPath)));
   const guardNavigation = canLeave && ((event: { preventDefault(): void }) => {
@@ -67,8 +72,7 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
       </div>
       <nav
         aria-label="グローバルナビゲーション"
-        className="mx-auto grid max-w-7xl gap-0 px-1 pb-2 min-[420px]:gap-1 sm:px-4 sm:pb-3 lg:flex"
-        style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(max-content, 1fr))` }}
+        className="mx-auto grid max-w-7xl grid-cols-4 gap-1 px-1 pb-2 sm:flex sm:justify-between sm:px-4 sm:pb-3 lg:justify-start"
       >
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
@@ -76,15 +80,15 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
           const prefetch = navigationPrefetch && !["/", "/analysis", "/matrix", "/environment", memberReportsPath, "/admin"].includes(item.href);
           return (
             <Link
-              className="inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-[11px] font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline sm:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"
+              className="inline-flex min-h-11 min-w-0 sm:flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-xs font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline min-[800px]:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"
               aria-label={item.label}
-              aria-current={item.href === activeHref ? "page" : undefined}
+              aria-current={item.href === current ? "page" : undefined}
               href={item.href}
               onNavigate={guardNavigation}
               key={item.href}
               prefetch={prefetch}
             >
-              <Icon className="shrink-0" size={17} aria-hidden="true" />
+              <Icon className="hidden shrink-0 sm:block" size={17} aria-hidden="true" />
               {item.short ? <>
                 <span className="min-[480px]:hidden">{item.short}</span>
                 <span className="hidden min-[480px]:inline">{item.label}</span>

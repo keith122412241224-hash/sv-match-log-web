@@ -14,7 +14,7 @@ export function OnboardingPanel() {
       <div className="grid gap-5 md:grid-cols-[1.5fr_auto] md:items-start">
         <div>
           <p className="text-sm font-semibold text-muted">はじめての方へ</p>
-          <h2 className="mt-1 text-xl font-bold leading-8 text-ink">戦績を入れると、分析画面と相性表に自動で反映されます</h2>
+          <h2 className="mt-1 text-xl font-bold leading-8 text-ink">戦績を入れると、戦績分析画面と対面勝率表に自動で反映されます</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             まずは<strong className="font-bold text-ink">戦績入力画面</strong>から対戦結果を入力してください。
           </p>
@@ -32,7 +32,7 @@ export function OnboardingPanel() {
           </div>
 
           <p className="mt-3 text-sm leading-6 text-muted">
-            入力が完了したら<strong className="font-bold text-ink">保存ボタン</strong>を押してください。分析画面や相性表で戦績を確認できます。
+            入力が完了したら<strong className="font-bold text-ink">保存ボタン</strong>を押してください。戦績分析画面や対面勝率表で戦績を確認できます。
           </p>
         </div>
 
@@ -43,7 +43,7 @@ export function OnboardingPanel() {
           </Link>
           <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink" href="/analysis" prefetch={false}>
             <BarChart3 size={18} aria-hidden="true" />
-            分析画面を開く
+            戦績分析画面を開く
           </Link>
         </div>
       </div>

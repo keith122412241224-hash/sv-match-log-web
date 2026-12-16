@@ -9,6 +9,7 @@ import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
 import { useEffect, useMemo, useState } from "react";
 import { DeckAnalysisCards } from "@/components/analysis/DeckAnalysisCards";
 import { EmptyState } from "@/components/EmptyState";
+import { PublicEnvironmentNav } from "@/components/environment/PublicEnvironmentNav";
 import { MatchupMatrix } from "@/components/MatchupMatrix";
 import { QuickMatchForm } from "@/components/matches/QuickMatchForm";
 import type { GuestMatchDraft } from "@/components/matches/QuickMatchForm";
@@ -106,21 +107,22 @@ export function GuestApp({
             <p className="line-clamp-2 text-xs text-muted">実際の標準デッキと環境で、入力から分析まで試せます。ログインすると正式データへ取り込めます。</p>
           </div>
           <ThemeSelect />
-          <Link className="shrink-0 rounded-md bg-ink px-3 py-2 text-sm font-semibold text-white sm:px-4" href="/login">ログイン</Link>
+          <Link className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-ink px-3 py-2 text-sm font-semibold text-white sm:px-4" href="/login">ログイン</Link>
         </div>
         <div className="mx-auto max-w-7xl px-3 pb-2 sm:px-4"><FirstUseTerms /></div>
         <nav className="mx-auto grid max-w-7xl grid-cols-4 gap-1 px-2 pb-2 sm:flex sm:overflow-x-auto sm:px-4 sm:pb-3">
           {([
             ["home", "ホーム"],
             ["input", "戦績入力"],
-            ["analysis", "分析"],
-            ["matrix", "相性表"]
+            ["analysis", "戦績分析"],
+            ["matrix", "対面勝率表"]
           ] as const).map(([value, label]) => (
-            <button className={tab === value ? "min-h-11 min-w-0 truncate rounded-md bg-ink px-1 text-[11px] font-bold text-white sm:min-h-10 sm:shrink-0 sm:px-3 sm:text-sm" : "min-h-11 min-w-0 truncate rounded-md px-1 text-[11px] font-bold text-muted sm:min-h-10 sm:shrink-0 sm:px-3 sm:text-sm"} key={value} onClick={() => setTab(value)} type="button">
+            <button className={tab === value ? "min-h-11 min-w-0 truncate rounded-md bg-ink px-1 text-[11px] font-bold text-white sm:shrink-0 sm:px-3 sm:text-sm" : "min-h-11 min-w-0 truncate rounded-md px-1 text-[11px] font-bold text-muted sm:shrink-0 sm:px-3 sm:text-sm"} aria-current={tab === value ? "page" : undefined} key={value} onClick={() => setTab(value)} type="button">
               {label}
             </button>
           ))}
         </nav>
+        <PublicEnvironmentNav />
       </header>
       <main className="mx-auto grid max-w-7xl gap-6 px-3 py-4 sm:px-4 sm:py-6">
         <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-950">
@@ -131,7 +133,6 @@ export function GuestApp({
 
         {tab === "home" ? (
           <MatchActionsProvider onGuestMutation={changeGuestMatch}>
-            <Link className="w-fit text-sm font-semibold underline" prefetch={false} href="/reports">環境レポートを見る</Link>
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <StatCard label="総試合数" value={`${summary.total}`} />
               <StatCard label="勝利数" value={`${summary.wins}`} />
@@ -169,7 +170,7 @@ export function GuestApp({
           <div>
             {savedCount > 0 ? (
               <p className="mb-3 rounded-md bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                ゲスト戦績を追加しました。ホーム・分析・相性表に反映されています。
+                ゲスト戦績を追加しました。ホーム・戦績分析・対面勝率表に反映されています。
               </p>
             ) : null}
             {canInput ? (

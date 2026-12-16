@@ -1,15 +1,13 @@
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
 import { LatestReport } from "@/components/environment/LatestReport";
-import { PublicEnvironmentNav } from "@/components/environment/PublicEnvironmentNav";
+import { PublicHeader } from "@/components/environment/PublicHeader";
 import { PublicTierCard } from "@/components/environment/PublicTierCard";
-import { ThemeSelect } from "@/components/ThemeProvider";
 import { RankBadge } from "@/components/RankBadge";
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
 import Link from "next/link";
-import { BarChart3, BookOpen, Grid3X3, ListPlus, LogIn, Swords, TrendingUp, Trophy } from "lucide-react";
+import { BarChart3, BookOpen, Grid3X3, ListPlus, TrendingUp, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { BrandMark } from "@/components/BrandMark";
 import { DeckWithClassIcon } from "@/components/ClassIcon";
 import { EnvironmentFilter } from "@/components/EnvironmentFilter";
 import { GuestImportPrompt } from "@/components/guest/GuestImportPrompt";
@@ -30,8 +28,8 @@ export default async function HomePage({
   searchParams: Promise<{ environment?: string; view?: string }>;
 }) {
   const params = await searchParams;
-  if (params.view === "tier") return <LandingPage />;
   const user = await getCurrentUser();
+  if (params.view === "tier") return <LandingPage member={user?.is_anonymous === false} />;
   if (!user) {
     return <LandingPage />;
   }
@@ -43,7 +41,7 @@ export default async function HomePage({
     dashboard = await getHomeDashboard(selectedEnvironmentId);
   } catch {
     return (
-      <AppShell>
+      <AppShell activeHref="/">
         <div className="grid gap-4">
           <h1 className="text-2xl font-bold text-ink">ホーム</h1>
           <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">戦績データを取得できませんでした。再度お試しください。</p>
@@ -56,16 +54,21 @@ export default async function HomePage({
   const selectedEnvironmentName = environments.find((environment) => environment.id === selectedEnvironmentId)?.name;
 
   return (
-    <AppShell>
+    <AppShell activeHref="/">
       <div className="grid gap-6">
         <div className="grid gap-3 lg:grid-cols-[2fr_3fr] lg:items-center lg:gap-6">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start lg:gap-5">
               <h1 className="text-2xl font-bold text-ink">ホーム</h1>
+              <Link href="/matches" prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-4 text-sm font-bold text-white">
+                <ListPlus size={18} aria-hidden="true" />戦績を入力する
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-x-4">
               {user.is_anonymous === false && (
                 <Link prefetch={false} href="/environment?tab=review"
                   className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline">
-                  <Trophy size={16} aria-hidden="true" />最新Tier表を見る
+                  <Trophy size={16} aria-hidden="true" />最新Tier表（会員向け総合環境評価）
                 </Link>
               )}
             </div>
@@ -93,8 +96,8 @@ export default async function HomePage({
         <MatchActionsProvider><section className="rounded-md border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
             <h2 className="font-bold text-ink">最近10戦</h2>
-            <Link className="text-sm font-semibold text-muted hover:text-ink" href="/matches">
-              入力する
+            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 hover:underline" prefetch={false} href="/analysis">
+              戦績分析を見る
             </Link>
           </div>
           {recent.length === 0 ? (
@@ -176,7 +179,7 @@ export default async function HomePage({
   );
 }
 
-async function LandingPage() {
+async function LandingPage({ member = false }: { member?: boolean } = {}) {
   const { PublicEncounterCard } = await import("@/components/environment/PublicEncounterCard");
   const features = [
     {
@@ -186,12 +189,12 @@ async function LandingPage() {
     },
     {
       icon: BarChart3,
-      title: "勝率分析",
+      title: "戦績分析",
       description: "自分の勝率や先攻・後攻別の成績を自動集計できます。"
     },
     {
       icon: Grid3X3,
-      title: "相性表",
+      title: "対面勝率表",
       description: "デッキ別の対面勝率を集計し、得意・苦手な相手を可視化できます。"
     },
     {
@@ -203,28 +206,7 @@ async function LandingPage() {
 
   return (
     <main className="min-h-screen bg-surface text-ink">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-3 py-2 sm:gap-2 sm:px-4 sm:py-3">
-          <Link className="flex items-center gap-2 font-bold" aria-label="SV Match Log Web" href="/">
-            <BrandMark className="size-8 sm:size-10" />
-            <span className="hidden md:inline">SV Match Log Web</span>
-          </Link>
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <ThemeSelect />
-            <Link className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3 sm:text-sm" aria-label="ゲストで試す" href="/guest">
-              ゲスト<span className="hidden min-[390px]:inline">で試す</span>
-            </Link>
-            <Link className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3 sm:text-sm" href="/guide">
-              使い方
-            </Link>
-            <Link className="inline-flex min-h-11 items-center gap-1 rounded-md bg-ink px-2 py-2 text-xs font-bold text-white sm:gap-2 sm:px-4 sm:text-sm" href="/login">
-              <LogIn className="hidden min-[360px]:block" size={16} aria-hidden="true" />
-              ログイン
-            </Link>
-          </div>
-        </div>
-        <PublicEnvironmentNav landing />
-      </header>
+      <PublicHeader landing member={member} />
 
       <section className="mx-auto grid max-w-6xl gap-6 px-4 py-7 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-8 lg:py-10">
         <div>
@@ -233,24 +215,27 @@ async function LandingPage() {
             <span className="inline-block">シャドバWBの</span><span className="inline-block">最新環境を読み、</span><span className="inline-block">自分の戦績を振り返る</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-muted">
-            最新Tier表、遭遇率・勝率、相性表、環境レポートはログイン不要で閲覧できます。対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
+            最新Tier表、遭遇率・勝率、環境相性表、環境レポートはログイン不要で閲覧できます。対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
           </p>
-          <div className="mt-5"><FirstUseTerms /></div>
-          <div className="mt-3 flex flex-wrap gap-2 sm:gap-3">
-            <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-3 text-sm font-bold text-white sm:px-5" href="/login?mode=signup">
-              無料で新規登録
+          <div className="mt-5 grid gap-2 sm:flex sm:flex-wrap">
+            <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-4 text-sm font-bold text-white" href="#public-tier-heading">
+              <Trophy size={17} aria-hidden="true" />最新Tier表を見る
             </Link>
-            <Link className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-ink sm:px-5" href="/guest">
-              ログインせず試す
+            <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center rounded-md border border-emerald-300 bg-white px-4 text-sm font-bold text-ink hover:bg-emerald-50" href={member ? "/" : "/login?mode=signup"}>
+              {member ? "会員ホームに戻る" : "無料で戦績管理を始める"}
             </Link>
           </div>
+          {!member && <div className="mt-2">
+            <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline" href="/guest">ログインせず試す</Link>
+            <FirstUseTerms />
+          </div>}
         </div>
 
         <PublicEncounterCard />
       </section>
 
       <LatestReport placement="landing" />
-      <PublicTierCard />
+      <PublicTierCard member={member} />
 
       <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto grid max-w-6xl gap-3 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -271,25 +256,6 @@ async function LandingPage() {
         <GuideLinkCard />
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-10">
-        <div className="rounded-md border border-slate-200 bg-white p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-bold text-muted">
-                <Swords size={16} aria-hidden="true" />
-                SV Match Log Web
-              </div>
-              <h2 className="mt-2 text-2xl font-black">自分の戦績と環境の動きを確認しよう</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                無料のアカウント登録で、戦績の記録・分析と環境分析を利用できます。ゲストモードでは、戦績入力や自分の戦績分析を試せます。
-              </p>
-            </div>
-            <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-ink px-5 text-sm font-bold text-white" href="/login">
-              ログイン / 新規登録
-            </Link>
-          </div>
-        </div>
-      </section>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl justify-end px-4 py-4">
           <LegalLinks />
@@ -310,7 +276,7 @@ function GuideLinkCard() {
           </div>
           <h2 className="mt-2 text-xl font-bold text-ink">使い方を画像付きで確認できます</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-            戦績入力から勝率分析、相性表の保存まで、画像付きで基本的な使い方を紹介しています。
+            戦績入力から戦績分析、対面勝率表の保存まで、画像付きで基本的な使い方を紹介しています。
           </p>
         </div>
         <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guide">
