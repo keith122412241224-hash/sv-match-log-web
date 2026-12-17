@@ -27,6 +27,7 @@ export function GuideScreenshot({
           className="h-auto w-full"
           height={height}
           loading="lazy"
+          unoptimized
           onError={() => setFailed(true)}
           src={src}
           width={width}
