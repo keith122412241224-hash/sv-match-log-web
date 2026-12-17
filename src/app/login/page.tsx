@@ -1,3 +1,4 @@
+import { SITE_NAME, SITE_TAGLINE } from "@/lib/site-brand";
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import Link from "next/link";
@@ -71,10 +72,10 @@ export default async function LoginPage({
       <section className="w-full max-w-md rounded-md border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex justify-end"><ThemeSelect /></div>
         <div className="flex items-center gap-3">
-          <BrandMark className="size-12" />
+          <BrandMark className="size-12 shrink-0" />
           <div>
-            <p className="text-xl font-bold text-ink">SV Match Log Web</p>
-            <p className="text-sm text-muted">戦績から勝率と対面勝率表を自動生成</p>
+            <p className="text-xl font-bold text-ink">{SITE_NAME}</p>
+            <p className="text-xs text-muted min-[360px]:text-sm">{SITE_TAGLINE}</p>
           </div>
         </div>
 

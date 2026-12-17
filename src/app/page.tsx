@@ -278,7 +278,7 @@ function GuideLinkCard() {
           </div>
           <h2 className="mt-2 text-xl font-bold text-ink">使い方を画像付きで確認できます</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-            戦績入力から戦績分析、対面勝率表の保存まで、画像付きで基本的な使い方を紹介しています。
+            戦績の入力や勝率の分析、対面勝率表の保存、最新Tier表の見方を紹介します。
           </p>
         </div>
         <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guide">

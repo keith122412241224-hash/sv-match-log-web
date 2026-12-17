@@ -1,3 +1,4 @@
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site-brand";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
@@ -15,14 +16,14 @@ export const metadata: Metadata = {
   referrer: "strict-origin",
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "SV Match Log Web | シャドバWB向け戦績管理ツール",
-    template: "%s | SV Match Log Web"
+    default: `${SITE_NAME} | シャドバWBの${SITE_TAGLINE}`,
+    template: `%s | ${SITE_NAME}`
   },
-  description: "Shadowverse: Worlds Beyondの戦績入力、勝率分析、対面勝率、相性表作成ができる無料Webツールです。",
+  description: SITE_DESCRIPTION,
   openGraph: {
-    title: "SV Match Log Web",
-    description: "Shadowverse: Worlds Beyond向けの無料戦績管理Webツール。戦績入力から勝率分析、対面勝率、相性表まで対応。",
-    siteName: "SV Match Log Web",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
     locale: "ja_JP",
     type: "website",
     images: [
@@ -30,14 +31,14 @@ export const metadata: Metadata = {
         url: "/icon/sv-match-log-icon.png",
         width: 512,
         height: 512,
-        alt: "SV Match Log Web"
+        alt: SITE_NAME
       }
     ]
   },
   twitter: {
     card: "summary",
-    title: "SV Match Log Web",
-    description: "Shadowverse: Worlds Beyond向けの無料戦績管理Webツール。",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
     images: ["/icon/sv-match-log-icon.png"]
   },
   verification: GOOGLE_SITE_VERIFICATION

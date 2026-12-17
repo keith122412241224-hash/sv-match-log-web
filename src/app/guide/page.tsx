@@ -1,3 +1,4 @@
+import { SITE_NAME, SITE_TAGLINE } from "@/lib/site-brand";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import type { Metadata } from "next";
 import { existsSync } from "node:fs";
@@ -13,16 +14,16 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://sv-match-log-web.vercel.app").replace(/\/$/, "");
-const title = "SV Match Log Webの使い方｜シャドバWBの戦績分析・環境分析ガイド";
+const title = `${SITE_NAME}の使い方｜シャドバWBの${SITE_TAGLINE}`;
 const description =
-  "シャドバWB向け無料戦績管理ツール「SV Match Log Web」の使い方を解説します。戦績入力、自分の勝率・対面分析、対面勝率表のPNG保存、利用者全体のデータによる環境分析まで画像付きで確認できます。";
+  `シャドバWBの戦績管理・環境分析サイト「${SITE_NAME}」の使い方を画像付きで解説します。戦績の記録や勝率の分析、対面勝率表のPNG保存、最新Tier表の見方を紹介します。`;
 
 function existingPublicPath(path: string) {
   return existsSync(join(process.cwd(), "public", path.replace(/^\//, ""))) ? path : undefined;
 }
 
 export const metadata: Metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: {
     canonical: "/guide"
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     title,
     description,
     url: `${SITE_URL}/guide`,
-    siteName: "SV Match Log Web",
+    siteName: SITE_NAME,
     locale: "ja_JP",
     type: "article",
     images: [
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
         url: "/icon/sv-match-log-icon.png",
         width: 512,
         height: 512,
-        alt: "SV Match Log Web"
+        alt: SITE_NAME
       }
     ]
   },
@@ -60,7 +61,7 @@ const steps = [
       src: "/guide/ゲストモード画面.png",
       width: 1100,
       height: 429,
-      alt: "SV Match Log Webのゲストモード画面",
+      alt: `${SITE_NAME}のゲストモード画面`,
       label: "ゲストモード画面のイメージ"
     },
     body: [
@@ -76,7 +77,7 @@ const steps = [
       src: "/guide/デッキ管理画面.png",
       width: 1100,
       height: 1023,
-      alt: "SV Match Log Webのデッキ管理画面",
+      alt: `${SITE_NAME}のデッキ管理画面`,
       label: "デッキ管理画面のイメージ"
     },
     body: [
@@ -92,7 +93,7 @@ const steps = [
       src: "/guide/戦績入力画面.png",
       width: 1100,
       height: 777,
-      alt: "SV Match Log Webの戦績入力画面",
+      alt: `${SITE_NAME}の戦績入力画面`,
       label: "戦績入力画面のイメージ"
     },
     body: [
@@ -108,7 +109,7 @@ const steps = [
       src: "/guide/分析画面.png",
       width: 1068,
       height: 555,
-      alt: "SV Match Log Webの分析画面",
+      alt: `${SITE_NAME}の分析画面`,
       label: "分析画面のイメージ"
     },
     body: [
@@ -124,7 +125,7 @@ const steps = [
       src: "/guide/対面勝率画面.png",
       width: 1068,
       height: 627,
-      alt: "SV Match Log Webの対面別勝率画面",
+      alt: `${SITE_NAME}の対面別勝率画面`,
       label: "対面勝率画面のイメージ"
     },
     body: [
@@ -140,7 +141,7 @@ const steps = [
       src: "/guide/相性表画面.png",
       width: 1100,
       height: 1048,
-      alt: "SV Match Log Webの対面勝率表画面",
+      alt: `${SITE_NAME}の対面勝率表画面`,
       label: "対面勝率表画面のイメージ"
     },
     body: [
@@ -203,26 +204,26 @@ export default async function GuidePage() {
       <section className="border-b border-slate-200 bg-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-14">
           <div>
-            <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond向け戦績管理ガイド</p>
-            <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">SV Match Log Webの使い方</h1>
+            <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond｜戦績管理・環境分析ガイド</p>
+            <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">{SITE_NAME}の使い方</h1>
             <p className="mt-5 max-w-2xl text-base leading-8 text-muted">
-              戦績の記録から自分の勝率・対面分析、利用者全体のデータによる環境分析まで、基本的な使い方を紹介します。まずはゲストモードで試すこともできます。
+              最新Tier表や環境データはログインせずに確認できます。自分の戦績を記録して、勝率や得意・苦手な対面を振り返る方法も紹介します。
             </p>
             {!signedIn && <div className="mt-4"><FirstUseTerms /></div>}
             {signedIn ? <SignedInHeroActions /> : <SignedOutHeroActions />}
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
-            <div className="rounded-md border border-slate-200 bg-white p-4">
-              <div className="flex items-center gap-3">
-                <BrandMark className="size-12" />
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 sm:p-4">
+            <div className="rounded-md border border-slate-200 bg-white p-3 sm:p-4">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <BrandMark className="size-9 shrink-0 sm:size-12" />
                 <div>
                   <h2 className="font-bold">できること</h2>
-                  <p className="text-sm text-muted">自分の戦績と環境の動きを確認できます。</p>
+                  <p className="text-xs text-muted min-[360px]:text-sm">{SITE_TAGLINE}</p>
                 </div>
               </div>
               <ol className="mt-4 grid gap-2 text-sm font-semibold">
-                {["戦績を入力する", "自分の勝率・対面を分析する", "対面勝率表を確認・PNG保存する", "環境の遭遇率・勝率・推移を確認する"].map((item, index) => (
+                {["戦績を入力する", "自分の勝率・対面を分析する", "対面勝率表を確認・PNG保存する", "環境の遭遇率・勝率・推移を確認する", "最新Tier表でデッキの評価を見る"].map((item, index) => (
                   <li className="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2" key={item}>
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">{index + 1}</span>
                     {item}
@@ -280,7 +281,7 @@ export default async function GuidePage() {
             <div>
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-800">
                 <FileText size={17} aria-hidden="true" />
-                SV Match Log Web
+                {SITE_NAME}
               </div>
               <h2 className="mt-2 text-2xl font-black text-ink">まずは戦績入力から始めてみましょう</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-950">
@@ -363,9 +364,9 @@ function GuideHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-4">
-        <Link className="flex min-w-0 items-center gap-2 font-bold text-ink" href="/">
+        <Link className="flex min-w-0 items-center gap-2 font-bold text-ink" href="/" aria-label={SITE_NAME}>
           <BrandMark className="size-9 shrink-0" />
-          <span className="hidden truncate sm:inline">SV Match Log Web</span>
+          <span className="hidden truncate sm:inline">{SITE_NAME}</span>
         </Link>
         <ThemeSelect />
         {signedIn ? (
