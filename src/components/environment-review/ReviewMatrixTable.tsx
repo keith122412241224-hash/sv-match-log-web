@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
-import { ClassIcon } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon, DeckLabel } from "@/components/ClassIcon";
 
 type MatrixDeck = { deckId: string | number; name: string; className: string };
 
-export function ReviewIcon({ deck }: { deck: Pick<MatrixDeck, "className"> }) {
+export function ReviewIcon({ deck }: { deck: Pick<MatrixDeck, "name" | "className"> }) {
   // The 160px class art includes wide margins around the centered emblem.
-  return <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900">
-    <ClassIcon className={deck.className} size={28} imageClassName="scale-[2.15] brightness-125" />
+  return <span aria-hidden="true" className="inline-flex shrink-0">
+    <DeckIcon name={deck.name} className={deck.className} size={32} fallback={
+      <span className="inline-flex size-8 overflow-hidden rounded-full bg-slate-900">
+        <ClassIcon className={deck.className} size={32} imageClassName="scale-[2.15] brightness-125" />
+      </span>
+    } />
   </span>;
 }
 
@@ -33,17 +37,17 @@ export function ReviewMatrixTable<D extends MatrixDeck>({ visible, label, cell }
   visible: D[]; label: (deck: D) => string; cell: (row: D, col: D) => ReactNode;
 }) {
   return <div className="matrix-scrollbar my-2 max-h-[65vh] overflow-auto">
-      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 96 + visible.length * 48 }}>
-        <colgroup><col className="w-24 sm:w-32" />{visible.map(deck => <col key={deck.deckId} />)}</colgroup>
+      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 128 + visible.length * 84 }}>
+        <colgroup><col className="w-32 sm:w-36" />{visible.map(deck => <col key={deck.deckId} />)}</colgroup>
         <thead className="sticky top-0 z-10 bg-white"><tr>
-          <th className="sticky left-0 bg-white p-1 text-left text-xs">使用 ＼ 対面</th>
-          {visible.map(deck => <th key={deck.deckId} scope="col" aria-label={deck.name} title={deck.name} className="p-1 align-bottom">
-            <span className="flex flex-col items-center gap-1"><ReviewIcon deck={deck} /><span className="break-all text-xs">{label(deck)}</span></span>
+          <th className="sticky left-0 z-10 bg-white p-1 text-left text-xs">使用 ＼ 対面</th>
+          {visible.map(deck => <th key={deck.deckId} scope="col" aria-label={deck.name} title={deck.name} className="p-1 align-top">
+            <span className="flex flex-col items-center gap-1 text-xs"><ReviewIcon deck={deck} /><DeckLabel name={label(deck)} className={deck.className} /></span>
           </th>)}
         </tr></thead>
         <tbody>{visible.map(row => <tr key={row.deckId}>
           <th scope="row" aria-label={row.name} title={row.name} className="sticky left-0 border border-slate-200 bg-white p-1 text-left">
-            <span className="flex items-center gap-1"><ReviewIcon deck={row} /><span className="break-all text-xs">{label(row)}</span></span>
+            <span className="flex items-center gap-1.5 text-xs"><ReviewIcon deck={row} /><DeckLabel name={label(row)} className={row.className} /></span>
           </th>
           {visible.map(col => {
             if (row.deckId === col.deckId) return <td key={col.deckId} className="border border-slate-200 text-center text-muted" aria-label="ミラー・評価対象外" title="ミラー・評価対象外">－</td>;

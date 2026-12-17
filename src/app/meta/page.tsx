@@ -1,3 +1,4 @@
+import { DeckIcon } from "@/components/ClassIcon";
 import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmentPage";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
 import { formatDashboardRange } from "@/lib/environment-dashboard-period";
@@ -13,8 +14,9 @@ function Ranking({ title, rows }: { title: string; rows: PublicRank[] }) {
   return <section className="min-w-0 rounded-md border border-slate-200 bg-white p-5">
     <h2 className="mb-3 text-xl font-bold">{title}</h2>
     {rows.length ? <ol className="list-decimal divide-y divide-slate-200 pl-6 marker:font-bold marker:text-muted">
-      {rows.map(({ name, rate }, i) => <li className="py-3 pl-1" key={i}><div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 break-words font-semibold">{name}</span><strong className="tabular-nums">{formatEnvironmentPercent(rate)}</strong>
+      {rows.map(({ name, rate }, i) => <li className="py-3 pl-1" key={i}><div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 font-semibold"><DeckIcon name={name} /><span className="break-words">{name}</span></span>
+        <strong className="shrink-0 tabular-nums">{formatEnvironmentPercent(rate)}</strong>
       </div></li>)}
     </ol> : <p className="text-sm text-muted">掲載条件を満たす順位がありません。</p>}
   </section>;

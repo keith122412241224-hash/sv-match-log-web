@@ -1,3 +1,4 @@
+import { DeckIcon } from "@/components/ClassIcon";
 import { Suspense } from "react";
 import { getInputEnabledEnvironments } from "@/lib/data";
 import Link from "next/link";
@@ -35,7 +36,7 @@ function EncounterCard({ environment, snapshot }: { environment?: { name: string
             {snapshot.decks.map((deck, i) => (
               <li className={styles.row} key={i}>
                 <span className={styles.rank}><span className="sr-only">順位 </span>{i + 1}</span>
-                <span className="break-words font-bold">{deck.name}</span>
+                <span className="flex items-center gap-2 font-bold"><DeckIcon name={deck.name} /><span className="break-words">{deck.name}</span></span>
                 <span className="text-lg font-bold tabular-nums">{formatEnvironmentPercent(deck.encounterRate)}</span>
               </li>
             ))}

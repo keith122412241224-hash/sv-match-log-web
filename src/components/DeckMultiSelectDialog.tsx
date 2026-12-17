@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
-import { ClassIcon } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
 import { deckDialogClassName, groupDecks, useDeckDialog, type SelectableDeck } from "@/components/DeckSelectDialog";
 import { MAX_ANALYSIS_DECKS, normalizeDeckSelection, type DeckSelection } from "@/lib/analysis-deck-selection";
 
@@ -41,7 +41,7 @@ export function DeckMultiSelectDialog({ decks, value, label, name, disabled = fa
       aria-controls={open ? `${id}-dialog` : undefined} aria-labelledby={`${id}-label ${id}-value`}
       onClick={() => { setDraft(confirmed); setError(""); setExpanded(selected ? [selected.class_name] : []); setOpen(true); }}
       className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-left font-normal focus-visible:ring-2 disabled:opacity-60">
-      {selected && <span aria-hidden="true"><ClassIcon className={selected.class_name} size={24} /></span>}
+      {selected && <span aria-hidden="true"><DeckIcon name={selected.name} className={selected.class_name} size={24} /></span>}
       <span id={`${id}-value`} className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{title}</span>
       <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
     </button>
@@ -76,6 +76,7 @@ export function DeckMultiSelectDialog({ decks, value, label, name, disabled = fa
               <div className="grid gap-2 pb-3 sm:grid-cols-2">
                 {group.decks.map(deck => <label key={deck.id} className="flex min-h-12 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-slate-300 px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
                   <input type="checkbox" checked={selectedIds.has(deck.id)} onChange={() => { const next = new Set(selectedIds); if (next.has(deck.id)) next.delete(deck.id); else next.add(deck.id); change(next); }} className="size-4 shrink-0 accent-sky-700" />
+                  <span aria-hidden="true" className="shrink-0"><DeckIcon name={deck.name} className={deck.class_name} /></span>
                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{deck.name}</span>
                 </label>)}
               </div>

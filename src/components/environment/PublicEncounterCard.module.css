@@ -47,7 +47,7 @@
 .row {
   display: grid;
   grid-template-columns: 1.7rem minmax(0, 1fr) auto;
-  align-items: baseline;
+  align-items: center;
   column-gap: .6rem;
   padding: .75rem 0;
 }

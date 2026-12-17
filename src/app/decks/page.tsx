@@ -1,6 +1,6 @@
 import { ChevronDown, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ClassIcon } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
 import { DeckSuggestionForm } from "@/components/decks/DeckSuggestionForm";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { getActiveArchetypes } from "@/lib/data";
@@ -56,7 +56,8 @@ export default async function DecksPage() {
                     </summary>
                     <div className="grid gap-2 border-t border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3">
                       {classDecks.map((deck) => (
-                        <div className="min-w-0 rounded-md border border-slate-200 px-3 py-2" key={deck.id}>
+                        <div className="flex min-w-0 items-center gap-2 rounded-md border border-slate-200 px-3 py-2" key={deck.id}>
+                          <DeckIcon name={deck.name} className={deck.class_name} />
                           <div className="break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{deck.name}</div>
                         </div>
                       ))}
