@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/site-brand";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/data";
 import Link from "next/link";
@@ -15,9 +16,9 @@ export function PublicHeader({ landing = false, member, current }: {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-2 py-2 sm:px-4 sm:py-3">
-        <Link prefetch={false} href="/" aria-label="SV Match Log Web" className="flex min-h-11 min-w-11 items-center justify-center gap-2 font-bold">
+        <Link prefetch={false} href="/" aria-label={SITE_NAME} className="flex min-h-11 min-w-11 items-center justify-center gap-2 font-bold">
           <BrandMark className="size-8 sm:size-9" />
-          <span className="hidden md:inline">SV Match Log Web</span>
+          <span className="hidden md:inline">{SITE_NAME}</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
           <ThemeSelect />

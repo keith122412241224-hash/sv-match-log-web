@@ -1,5 +1,6 @@
 "use client";
 
+import { SITE_NAME } from "@/lib/site-brand";
 import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@/components/Button";
@@ -288,7 +289,7 @@ export function MatchupMatrix({
                   </p>
                 </> : null}
               </div>
-              <div className="text-right text-xs font-bold text-muted">SV Match Log Web</div>
+              <div className="text-right text-xs font-bold text-muted">{SITE_NAME}</div>
             </header>
             <table className="w-full table-fixed border-collapse text-center text-sm">
               <colgroup>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SITE_NAME } from "@/lib/site-brand";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeSelect } from "@/components/ThemeProvider";
@@ -52,9 +53,9 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
-        <Link onNavigate={guardNavigation} href="/" className="flex min-w-0 items-center gap-2 font-bold text-ink">
+        <Link onNavigate={guardNavigation} href="/" aria-label={SITE_NAME} className="flex min-w-0 items-center gap-2 font-bold text-ink">
           <BrandMark className="size-8 sm:size-9" />
-          <span className="hidden sm:inline">SV Match Log Web</span>
+          <span className="hidden sm:inline">{SITE_NAME}</span>
           <span className="sm:hidden">SVML</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">

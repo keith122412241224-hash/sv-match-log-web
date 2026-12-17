@@ -36,3 +36,16 @@ test("member and admin navigation label measured rates separately from public ra
     assert.doesNotMatch(html, /環境相性表/);
   }
 });
+
+test("the logo and sign-in screens use the same site name and current features", async () => {
+  const login = require("../src/app/login/page").default;
+  for (const mode of ["login", "signup", "reset"]) {
+    const html = renderToStaticMarkup(await login({ searchParams: Promise.resolve({ mode }) }));
+    assert.match(html, />SV Match Log<\/p>/);
+    assert.match(html, /戦績管理・環境分析・最新Tier表/);
+  }
+  for (const html of [render(PublicHeader, { member: false }), render(AppHeader, { showAdmin: false, showEnvironment: true })]) {
+    assert.match(html, /aria-label="SV Match Log"/);
+    assert.match(html, />SV Match Log<\/span>/);
+  }
+});

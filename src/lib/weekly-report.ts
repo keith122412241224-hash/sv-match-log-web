@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/site-brand";
 import {
   WEEKLY_REPORT_CONFIG,
   getComparisonConfidence,
@@ -843,7 +844,7 @@ export function buildWeeklyReportPrompt(aiJson: WeeklyReportAiJson, operatorMemo
 Shadowverse: Worlds Beyond の
 データ分析レポート編集者です。
 
-以下はSV Match Log Webに集まった
+以下は${SITE_NAME}に集まった
 集計済みランクマ戦績です。
 
 数値を変更・推測せず、
