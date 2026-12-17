@@ -11,7 +11,7 @@ export function GameRightsNotice() {
           著作権・免責事項について
         </summary>
         <div className="space-y-2 pt-1 text-left">
-          <p>チームロゴは各チームに帰属します。『Shadowverse: Worlds Beyond』およびそのロゴはCygamesの商標です。</p>
+          <p>『Shadowverse: Worlds Beyond』およびそのロゴはCygamesの商標です。</p>
           <p>
             本ウェブサイト/アプリケーションは、Cygamesと提携関係にあるものでも、Cygamesが推薦するものでも、スポンサーとなっているものでも、個別に承認したものでもありません。Cygamesは本サイト/アプリケーションの運営または内容について責任を負うものではありません。Cygamesの商標およびその他の知的財産の利用は、
             <a className="underline underline-offset-2 hover:text-ink" href="https://shadowverse-wb.com/ja/guideline/">Cygamesのファンキット利用規約</a>に従う必要があります。Cygamesについて詳しくは、同社ウェブサイト（
