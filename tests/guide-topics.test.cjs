@@ -1,0 +1,41 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const fs = require("node:fs");
+const path = require("node:path");
+const { renderToStaticMarkup } = require("react-dom/server");
+const data = require("../src/lib/data");
+const GuidePage = require("../src/app/guide/page").default;
+const { groups } = require("../src/app/guide/topics");
+
+test("each guide topic has a unique anchor, an image and a matching full-size link", async t => {
+  t.mock.method(data, "getCurrentUser", async () => null);
+  const html = renderToStaticMarkup(await GuidePage());
+  const topics = groups.flatMap(group => group.topics);
+  assert.equal(new Set(topics.map(topic => topic.id)).size, topics.length);
+  for (const anchor of ["start", "input", "decks", "analysis", "matchups", "matrix", "environment", "environment-review", "reports"]) {
+    assert.ok(topics.some(topic => topic.id === anchor), anchor);
+  }
+  for (const { id, image: [file, width, height, alt] } of topics) {
+    assert.ok(html.includes(`href="#${id}"`) && html.includes(`id="${id}"`), id);
+    const src = "/guide/" + file + ".webp";
+    assert.ok(html.includes(`src="${src}"`) && html.includes(`href="${src}"`), src);
+    assert.ok(alt && width > 0 && height > 0);
+    assert.ok(fs.statSync(path.join(__dirname, "../public", src)).size > 0);
+  }
+});
+
+test("guide links point to public destinations or the matching member screens", async t => {
+  for (const user of [null, { is_anonymous: true }, { is_anonymous: false }]) {
+    const mock = t.mock.method(data, "getCurrentUser", async () => user);
+    const html = renderToStaticMarkup(await GuidePage());
+    mock.mock.restore();
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+    for (const href of ["/?view=tier#public-tier-heading", "/matchups", "/meta"]) assert.ok(links.includes(href), href);
+    const member = user?.is_anonymous === false;
+    assert.ok(links.includes(member ? "/environment/reports" : "/reports"));
+    for (const href of ["/analysis", "/matches", "/matrix", "/environment?tab=review", "/environment", "/decks", "/environment/reports"]) {
+      assert.equal(links.includes(href), member, href);
+    }
+  }
+});
