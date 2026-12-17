@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import Link from "next/link";
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { ArrowRight, BarChart3, FileText, Grid3X3, ListPlus, LogIn, PlayCircle, Swords, TrendingUp, Trophy } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { BrandMark } from "@/components/BrandMark";
@@ -292,7 +293,10 @@ export default async function GuidePage() {
           </div>
         </section>
       </div>
-      <footer className="px-4 py-4"><LegalLinks /></footer>
+      <footer className="px-4 py-4">
+        <LegalLinks />
+        <GameRightsNotice />
+      </footer>
     </main>
   );
 }
