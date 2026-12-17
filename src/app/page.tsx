@@ -1,4 +1,5 @@
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { LatestReport } from "@/components/environment/LatestReport";
 import { PublicHeader } from "@/components/environment/PublicHeader";
 import { PublicTierCard } from "@/components/environment/PublicTierCard";
@@ -257,8 +258,9 @@ async function LandingPage({ member = false }: { member?: boolean } = {}) {
       </section>
 
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl justify-end px-4 py-4">
-          <LegalLinks />
+        <div className="mx-auto max-w-6xl px-4 py-4">
+          <div className="flex justify-end"><LegalLinks /></div>
+          <GameRightsNotice />
         </div>
       </footer>
     </main>

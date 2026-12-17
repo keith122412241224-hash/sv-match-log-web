@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LegalLinks } from "@/components/LegalLinks";
+import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { PublicHeader } from "./PublicHeader";
 
 export function PublicEnvironmentPage({ title, description, related, current = "/reports", reportsIndex, children }: {
@@ -21,6 +22,9 @@ export function PublicEnvironmentPage({ title, description, related, current = "
         <Link className="underline" prefetch={false} href="/">トップページ</Link>
       </nav>
     </main>
-    <footer className="mx-auto max-w-4xl px-4 pb-6"><LegalLinks /></footer>
+    <footer className="mx-auto max-w-4xl px-4 pb-6">
+      <LegalLinks />
+      <GameRightsNotice />
+    </footer>
   </div>;
 }
