@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
-import { ClassIcon } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +80,7 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
       aria-controls={open ? `${id}-dialog` : undefined} aria-labelledby={`${id}-label ${id}-value`}
       onClick={() => { setExpanded([]); setRecentIds(getRecentIds?.() ?? []); setOpen(true); }}
       className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-left font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-60">
-      {selected && <span aria-hidden="true" className="shrink-0"><ClassIcon className={selected.class_name} size={24} /></span>}
+      {selected && <span aria-hidden="true" className="shrink-0"><DeckIcon name={selected.name} className={selected.class_name} size={24} /></span>}
       <span id={`${id}-value`} className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{selectedName}</span>
       <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
     </button>
@@ -97,7 +97,7 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
           <div className="flex flex-wrap gap-1.5">
             {recentDecks.map(deck => <button key={deck.id} type="button" onClick={() => choose(deck.id)}
               className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-slate-300 px-3 text-left hover:bg-slate-50 focus-visible:ring-2">
-              <span aria-hidden="true" className="shrink-0"><ClassIcon className={deck.class_name} size={24} /></span>
+              <span aria-hidden="true" className="shrink-0"><DeckIcon name={deck.name} className={deck.class_name} size={24} /></span>
               <span className="min-w-0 [overflow-wrap:anywhere]">{deck.name}</span>
             </button>)}
           </div>
@@ -120,6 +120,7 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
                 {group.decks.map(deck => <button key={deck.id} type="button" aria-pressed={value === deck.id} onClick={() => choose(deck.id)}
                   className="flex min-h-12 min-w-0 items-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-left font-semibold hover:bg-slate-50 focus-visible:ring-2 aria-pressed:border-sky-700 aria-pressed:bg-sky-50 aria-pressed:text-sky-950">
                   <Check aria-hidden="true" className={cn("size-4 shrink-0", value !== deck.id && "invisible")} />
+                  <span aria-hidden="true" className="shrink-0"><DeckIcon name={deck.name} className={deck.class_name} /></span>
                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{deck.name}</span>
                 </button>)}
               </div>

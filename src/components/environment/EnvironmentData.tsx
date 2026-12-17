@@ -3,7 +3,7 @@
 import { dashboardPeriodLabel, formatDashboardRange } from "@/lib/environment-dashboard-period";
 import { useState, type ReactNode } from "react";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
-import { ClassIcon, isShadowverseClass } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon, isShadowverseClass } from "@/components/ClassIcon";
 import { buildEnvironmentViewV4, type EnvironmentDashboardV4 } from "@/lib/environment-dashboard-v4";
 import { getRankSelectionLabel } from "@/lib/rank-selection";
 import { formatEnvironmentPercent as percent, sampleLabel, type Trend } from "@/lib/environment-dashboard";
@@ -56,16 +56,21 @@ function EnvironmentClassIcon({ className }: { className: string }) {
       : <ClassIcon className={className} size={24} />}
   </span>;
 }
+function RowIcon({ row }: { row: Row }) {
+  return <DeckIcon name={row.name} className={row.className}
+    fallback={<EnvironmentClassIcon className={deckClass(row)} />} />;
+}
+
 function DeckRows({ rows, total, comparison, grouped }: { rows: Row[]; total: number | null; comparison: boolean; grouped: boolean }) {
   const Heading = grouped ? "h4" : "h3";
-  const name = (row: Row) => <><Heading className="break-words font-semibold">{row.name}</Heading><div className="mt-1"><EnvironmentClassIcon className={deckClass(row)} /></div></>;
+  const name = (row: Row) => <Heading className="flex items-center gap-2 font-semibold"><RowIcon row={row} /><span className="break-words">{row.name}</span></Heading>;
   const trend = (row: Row) => row.trend && <TrendText trend={row.trend} />;
   return <>
     <table className="hidden w-full table-fixed text-left text-sm lg:table">
       <caption className="sr-only">{grouped ? deckClass(rows[0]) + "の" : ""}デッキ別データ</caption>
       <thead className="bg-slate-50"><tr>{["デッキ", "遭遇率", "勝率", "対象戦績数", ...(comparison ? ["前期間比較"] : [])].map(h => <th scope="col" key={h} className="p-3">{h}</th>)}</tr></thead>
       <tbody>{rows.map(row => <tr key={row.key} data-deck-id={row.key} className="border-t border-slate-100">
-        <th scope="row" className="break-words p-3"><span>{row.name}</span><div className="mt-1"><EnvironmentClassIcon className={deckClass(row)} /></div></th>
+        <th scope="row" className="break-words p-3"><span className="flex items-center gap-2"><RowIcon row={row} /><span>{row.name}</span></span></th>
         <td className="p-3"><EncounterText row={row} total={total} /></td><td className="p-3"><WinText row={row} detailed /></td>
         <td className="p-3">{row.current.winrate.status === "available" ? `${integer(row.current.winrate.evaluationCount!)}件` : "—"}</td>
         {comparison && <td className="p-3">{trend(row)}</td>}
@@ -112,18 +117,18 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel title="遭遇率TOP5">
         {view.encounters.length ? <ol className="space-y-4">{view.encounters.map((d, i) => <li key={d.key}>
-          <div className="mb-1 flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 break-words text-sm font-semibold">{i + 1}. {d.name}</span><EncounterText row={d} total={total.totalMatches} /></div>
+          <div className="mb-1 flex flex-wrap items-start justify-between gap-2"><span className="flex min-w-0 items-center gap-2 text-sm font-semibold">{i + 1}. <RowIcon row={d} /><span className="break-words">{d.name}</span></span><EncounterText row={d} total={total.totalMatches} /></div>
           <div aria-hidden="true" className="h-2 rounded bg-slate-100"><div className="h-2 rounded bg-sky-600" style={{ width: `${d.encounterRate}%` }} /></div>
         </li>)}</ol> : <p className="text-sm text-muted">{noRanking}</p>}
       </Panel>
       <Panel title="勝率TOP5">
         {view.wins.length ? <ol className="space-y-4">{view.wins.map((d, i) => <li key={d.key} className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
-          <span className="min-w-0 break-words text-sm font-semibold">{i + 1}. {d.name}</span><div><WinText row={d} /><p className="mt-1 text-sm text-muted">対象戦績数{integer(d.current.winrate.evaluationCount!)}件</p></div>
+          <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">{i + 1}. <RowIcon row={d} /><span className="break-words">{d.name}</span></span><div><WinText row={d} /><p className="mt-1 text-sm text-muted">対象戦績数{integer(d.current.winrate.evaluationCount!)}件</p></div>
         </li>)}</ol> : <p className="text-sm text-muted">{noRanking}</p>}
       </Panel>
       {comparable && ([ ["増加TOP3", view.increases], ["減少TOP3", view.decreases] ] as const).map(([title, rows]) => <Panel key={title} title={title}>
         <p className="mb-4 text-xs text-muted">前の期間より遭遇率が{title === "増加TOP3" ? "増えた" : "減った"}デッキを表示します。</p>
-        {rows.length ? <ol className="space-y-4">{rows.map(d => <li key={d.key}><p className="mb-1 break-words text-sm font-semibold">{d.name}</p>{d.trend && <TrendText trend={d.trend} />}</li>)}</ol>
+        {rows.length ? <ol className="space-y-4">{rows.map(d => <li key={d.key}><p className="mb-1 flex items-center gap-2 text-sm font-semibold"><RowIcon row={d} /><span className="break-words">{d.name}</span></p>{d.trend && <TrendText trend={d.trend} />}</li>)}</ol>
           : <p className="text-sm text-muted">{data.previous?.total.status === "no_data" ? "前の期間のデータがありません。" : total.status === "no_data" ? "今の期間のデータがありません。" : `比較できる${title === "増加TOP3" ? "増加" : "減少"}データがありません。`}</p>}
       </Panel>)}
     </div>
