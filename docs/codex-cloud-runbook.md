@@ -277,3 +277,91 @@ node --require ./tests/register.cjs --test tests/period-report-rpc.integration.c
 | Cloud の会員ブラウザと画面集計 | Cloud で対応ブラウザをサンドボックス有効で起動できる環境が整ったら、§4 の Windows 会員試験と同じ合成条件で比較 |
 | 統合環境のタスク間再現性 | E-03のスクリプトを、独立した新規クラウドタスクとキャッシュなしの環境で別途検証 |
 | Windows 固有の残項目 | PowerShell 5.1 のランチャー起動、過去専用の agent-browser・PostgREST・initdb を使う固定環境試験は未検証 |
+
+## 9. スマートフォンからの本番マイグレーション（手動専用）
+
+この節は実装済みworkflowの導入・運用手順。GitHub設定、Secrets登録、workflowのmainへの反映、本番接続・適用は、それぞれ管理者の別途承認後に行う。今回の実装で本番接続は行っていない。Codex Cloudからの直接接続、VPN、新規サービス、IPv4アドオンは使わない。
+
+### 今回だけの承認対象と2種類のSHA
+
+- 本番アプリの基準SHAは `a7b89886fc31065057212031b0245b6cf768c07c`。
+- 本番project refは `xbwxapwaadsrtckxewvx`。
+- SQLは `20261201070537_effective_environment_periods.sql` の1件のみ。
+- SQL SHA-256は `dc42610097ee9c1ada41edd7b00d28e416c2d6e10117086c9fcdfe9a07d71e97`。
+- **automation SHA** は、このworkflow追加をレビューしてmainへ反映した後の完全40文字SHA。旧アプリSHAを入力するのではない。2つのEnvironment変数 `APPROVED_AUTOMATION_SHA` と実行フォームに同じ値を指定する。
+
+実行はautomation SHAをcheckoutする。アプリ基準SHAを祖先に持ち、今回追加するworkflow・スクリプト・試験・本節の7ファイル以外が基準と一致すること、SQLバイト列のハッシュを検証する。過去のSQLはCLIの履歴比較に必要なので全件コピーするが、適用候補は指定1件以外を拒否する。新機能・別SQLへの汎用実行器ではない。mainが進んだら停止し、新しい差分レビュー・SHA登録・dry-runを行う。workflow追加のmainマージも既存Vercel自動デプロイを誘発し得るため、§6の本番反映承認と調整する。本番アプリが基準SHA相当の内容であることは管理者がVercelで照合する。
+
+### 導入前に必要な管理設定（未実施）
+
+公開リポジトリの Settings → Environments で `svml-production-plan` と `svml-production-apply` を作る。両方に以下を設定する。
+
+1. Deployment branches and tagsは **Selected branches and tags**、Branchの `main` だけを許可する。任意タグ・保護ブランチ全部の許可は使用しない。
+2. Required reviewersに管理者本人を登録する。**Prevent self-reviewはOFF** にして、1人で手動起動後の承認ができるようにする。管理者のprotection bypassは無効にする。承認は自動化しない。
+3. mainの削除・force pushを禁止し、workflow、`scripts/production_migrations/`、運用手順の変更をレビュー対象にする。1人運用で自己承認不能となるPR承認ルールを必須にする代わりに、Environment承認前に必ず差分・SHAを本人が確認する。
+4. 環境SecretsをRepository/Organization secretsに複製しない。Actionsのwrite権限を信頼できる本人だけに制限する。公開forkやPRへSecretsを渡さない。
+5. 公開リポジトリで標準 `ubuntu-24.04` runnerだけを使用する。larger runner、課金する追加サービスを登録しない。workflowはartifact/cacheを保存しない。リポジトリをprivateに変更する場合は実行を止め、料金・保護機能を再確認する。予算アラートだけを課金停止とみなさない。
+
+Environment保護はYAMLだけでは設定できない。登録後、設定画面で上記を確認してから最初の実行を承認する。GitHub公式: [環境保護](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)、[手動実行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)、[標準runner料金](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。
+
+### 接続情報・最小権限（値をチャットに貼らない）
+
+Supabase Dashboardで本番project refを照合し、**Connect → Session pooler** の正確なホストを確認する。地域からクラスタ番号を推測しない。ポートは5432、databaseはpostgres。Transaction poolerの6543を使わない。既存のDBネットワーク制限を維持する。標準runnerの送信元を既存制限が許可しない場合は停止し、広いIP許可・制限解除・有料固定IP runnerへ切り替えない。
+
+両Environmentに以下を登録する（登録は承認後）。
+
+| 種別 | 名前 | 内容 |
+|---|---|---|
+| Variable | `APPROVED_AUTOMATION_SHA` | レビュー済みworkflowを含むmainの完全SHA |
+| Variable | `APPROVED_APP_SHA` | 上記の本番アプリ基準SHA |
+| Variable | `PRODUCTION_PROJECT_REF` | `xbwxapwaadsrtckxewvx` |
+| Variable | `APPROVED_POOLER_HOST` | Dashboardで確認したSession poolerホストそのもの |
+| Variable | `APPROVED_CA_SHA256` | `DB_CA_PEM`の正確なバイト列のSHA-256（末尾改行も一致させる） |
+| Variable | `DB_ROLE` | DBログインロール名のみ。接続時に `.xbwxapwaadsrtckxewvx` を自動付加 |
+| Secret | `DB_HOST` | 確認済みホスト。上記Variableと完全一致しなければ停止 |
+| Secret | `DB_PASSWORD` | そのEnvironmentのDBロール専用パスワード |
+| Secret | `DB_CA_PEM` | 接続先のサーバー証明書を検証する信頼済みCAのPEM。公式に確認したもののみ |
+
+dry-runは履歴schemaのUSAGEと `schema_migrations` のSELECTだけを持つ専用ログインロールを必須とする。planとapplyでDBロール・パスワードを共用せず、それぞれのEnvironmentに別の `DB_ROLE` と `DB_PASSWORD` を登録する。planロールには適用ロールへのmembership、対象関数の所有者権限、schema CREATE、履歴への書き込みを与えない。設定後の権限実測は別途承認した導入確認で行う。適用は対象2関数の所有者権限（または適切に承継する権限）、private schemaの必要権限、既存マイグレーション履歴の読み書き・CLIが行う履歴テーブル整備に必要な権限が必要。`CREATE OR REPLACE FUNCTION` は単なるEXECUTE権限では足りない。既存所有者とCLI履歴処理を確認して最小ロールを決める。必要なロールがなければ停止し、別途権限設計を承認する。postgresやservice_roleを安易に代用しない。今回、ロール作成・権限付与・パスワード変更は行わない。
+
+Supabase PAT、`SUPABASE_ACCESS_TOKEN`、anon/publishable key、service_role keyは不要。CLIは明示DB URLと `PGPASSWORD` を使うため管理APIへのログインや一時DBロール発行を行わない。パスワードはURL・引数に埋め込まず、子プロセス環境に限定する。CAはrunnerの一時ファイルへ0600で保存し、両クライアントに `sslmode=verify-full` とCAを指定する。TLSエラー時に `require`/`disable`へ緩和しない。
+
+CLIは公式npm配布 `@supabase/cli-linux-x64@2.118.0` を使用。配布tgzのSHA-256 `43992b1cd10872fa8078695fb71db93fbf6ace4f21c34a96a27544076b0d42a3` をコードに固定し、展開前に照合する。導入調査時にはnpmのSHA-512 integrityとも一致した。npm lifecycle scriptを実行せず、必要な2実行ファイルだけを展開する。実行時にも `--version` を検証する。外部Actionはcheckout v4.2.2の完全SHA固定。runnerにpsqlがなければ安全に失敗し、自動で別サービスへ切り替えない。
+
+### スマートフォンでdry-run → 適用
+
+1. GitHubのスマートフォンWeb画面でリポジトリ → Actions → **Production migration dry-run** → Run workflow。Branchはmain、`automation_sha`はレビュー済みmain SHA、`confirmation`は `DRY-RUN`。
+2. Pending reviewで、実行イベントが手動、対象main SHA、workflow差分、接続設定、基準アプリの互換性を確認して、自分で `svml-production-plan` を承認する。
+3. 成功SummaryのアプリSHA・SQL名・SQLハッシュ・receiptを照合し、URLの `/actions/runs/<数字>` の実行IDを控える。dry-runは履歴と候補を確認するもので、SQLの実行成功を保証するものではない。
+4. 実行から24時間以内に、復旧点・既存の検証結果・本番反映の承認を確認する。**Production migration apply**を別途手動起動し、同じ `automation_sha`、上の `dry_run_id`、`confirmation=APPLY-20261201070537` を指定する。
+5. `svml-production-apply` のPending reviewで対象を再照合して自分で承認する。入力の確認文だけでは承認に代わらない。
+6. 成功時のSummaryと終了状態を確認する。処理は適用直後の履歴と既存履歴の不変性まで照合する。機能確認は§6の公開範囲の読み取りで行い、実利用者の戦績を取得したり、本番に試験データを書かない。
+
+実行情報の真正性はGitHub APIから検証する。dry-runのリポジトリ、workflowパス、event、main、完全SHA、成功状態、attempt=1、期限、成功したreceiptステップを検証する。receiptはSQL、CLI版、接続ホスト/CA、適用前履歴のダイジェストを結び付ける。公開するのはSHA・ファイル名・ダイジェストだけで、SQL本文や履歴本文・利用者データは出さない。DB/CLIの標準出力と標準エラーはメモリ内で検査し、失敗時は固定の停止理由だけを出す。秘密情報を含む可能性のあるdebugログを公開しない。
+
+2 workflowは同じconcurrency groupを使い直列化し、`cancel-in-progress: false`。実行中のDB更新を後続起動でキャンセルしない。GitHubの待機中runは後続によって置換され得るため、同時に複数を起動しない。Actions外のSQL Editor/CLI操作はこの排他に参加しない。適用中は他の運用者・経路でDB変更を行わない。実行済みSQLはpending検査で拒否する。GitHubのRe-runは拒否し、失敗後は状態調査と再承認を経た新規dry-runが必要。
+
+### 停止条件・復旧
+
+以下は自動修復せず停止する：main/SHA/project/SQLハッシュ不一致、SecretsやCAの不足、ホスト不一致、TLS/通信失敗、権限不足、履歴欠落・想定外候補、適用済み、dry-run未実施/失敗/期限切れ/別SHA/receipt不一致、実行中の履歴変化、CLI配布物・版の不一致。
+
+本番適用直前にも `db push --dry-run --skip-vault` と履歴を再照合する。`include-all`、seed、roles、Vault同期、migration repair、resetは使わない。CLIの機械可読出力モードでは確認プロンプトは既定で進むため、Environment承認と独自ゲートが安全境界となる。
+
+適用失敗・timeout・手動キャンセルでは、**即時再実行・自動rollbackをしない**。対象SQLには明示BEGIN/COMMITがあり、COMMIT前のSQLエラーはロールバックされる一方、関数更新のCOMMIT後にCLIの履歴記録が失敗した場合は、関数だけ更新済みになり得る。まず別途承認した読み取りで履歴と対象2関数の定義/所有者/ACLを確認する。接続断は成功/失敗不明として扱う。
+
+- 未適用が確認できた場合：原因修正、復旧点と対象再確認、新規dry-run、再承認して適用。
+- SQL適用済み・履歴あり：再適用しない。失敗した後続確認を別途実施する。
+- SQL適用済み・履歴なし／状態不一致：停止を継続し、履歴修復か前定義への復旧を別変更としてレビュー・承認する。履歴だけを安易にrepairしない。
+- 機能回帰：事前に保存・照合した直前の関数定義/ACLを元に、前方の復旧マイグレーションを別途作成・試験・承認する。既存SQLの編集や履歴削除は切り戻しにならない。VercelのRollbackもDBを戻さない。全DB復元はデータ損失範囲を確認した最後の手段。
+
+### 公開リポジトリの安全境界と検証範囲
+
+フォーム値は環境変数経由で受け、SHA/ID/確認文を検査する。shellへGitHub expressionを直接埋め込まない。任意SQL・URL・コマンド・ブランチの入力は受け付けない。GitHub Tokenはcontents:read、適用workflowだけactions:readを追加し、checkoutに保存しない。DB処理の子プロセスへGitHub Tokenや継承したSupabase資格情報は渡さない。
+
+**mainやworkflowを改変できる管理者に対して、workflow自身の検査だけで改変耐性は保証できない。** 攻撃者がSHA検査コード自体を消すことは可能だが、Environment-bound Secretsの取得には環境側のmain制限と承認が必要。承認者は申請されたSHAのworkflow・実行スクリプト・Action pinをレビューしてから承認する。新規Environmentへの変更では元のSecretsを取得できない。Environment管理権限/本人アカウントの侵害や、悪意あるmainを本人が承認する場合は保護できない。1人自己承認は二者分離ではない。
+
+ローカル検証は `python3 -B tests/test_production_migrations.py`。実CLI・使い捨てPG17の検証は `SVML_TEST_CLI=<固定CLIの絶対パス> python3 -B tests/production-migrations-local.py`。後者は既存キャッシュの `supabase/postgres:17.6.1.171` とローカルDockerを使い、合成TLS証明書・合成履歴だけを生成し、所有確認した専用コンテナだけを終了する。既存DB/volumeの削除や本番接続は行わない。GitHub Environment承認画面、実runner、実Session pooler、実権限の検証は設定承認後に行う。ローカル合格をこれらの実機合格とはみなさない。
+
+**今回のローカル検証（2026-12-01、基準 `a7b8988` と未コミットの自動化差分）**：安全性ユニットテスト14件が合格。実CLIはチェックサム検証済み公式配布物の2バイナリと一致した。使い捨てPG17・合成TLSで、読み取り専用ロールのdry-run、dry-runなし拒否、読み取り専用ロールの適用拒否、COMMIT前の失敗時ロールバック、COMMIT後失敗時の「定義更新済み・履歴未記録」、非superuserの合成所有者での正規SQL適用、二重適用拒否、誤CA拒否を検証。アプリの環境集計・公開相性集計の既存回帰2ファイルも合格。YAML構文・手動trigger・Action SHA・Secrets境界・shell入力を確認した。専用セキュリティスキャンツールは未提供のため正式スキャンは未実施。GitHub上の承認・排他、正確な本番poolerホスト/CA/DBロールとネットワーク制限の適合は未実機検証。設定前の現状態では本番接続前に停止する。
+
+**Draft PR前の最終レビュー（2026-12-01）**：全7ファイルを対象に、手動trigger、main/fork/PR拒否、任意入力とcheckout SHA、成功したplanの真正性、Environment別Secrets、子プロセス環境、公開ログ、CLI供給元とチェックサムを再確認した。Environment保護の実設定とDBロール分離は未登録であり、コード検査だけで設定済みとは判定していない。Vercel連携の読み取りでHobbyプランと、本番 `dpl_6gstD2pCkzFMMbFw9u7wmAYMk4cf` が基準SHAでREADYであることを確認した。既存手順はIgnored Build StepをOnly build productionとしているが、取得APIは当該設定を返さないため最新設定値は未照合。機能ブランチpush/Draft PRでは本番mainを変更しない。mainへの将来のマージはDB workflowを起動しない一方、VercelのGit連携による本番再デプロイを誘発し得るので、マージ前に本番反映承認とビルド省略設定を確認する。
