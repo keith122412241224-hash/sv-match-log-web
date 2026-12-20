@@ -170,7 +170,8 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
   const hasPrevious = Object.keys(prior).length > 0;
   const names = new Map(s.decks.map(d => [d.deckId,d]));
   const assessments = new Map(ev.decks.map(d => [d.deckId,d]));
-  const state = preview ? "公開前プレビュー" : Date.now() - Date.parse(s.asOf) > 36 * 3600000 ? "更新遅延" : !ev.decks.some(d => d.tier !== null) ? "評価保留" : "更新済み";
+  const showStatus = Date.now() - Date.parse(s.asOf) <= 36 * 3600000;
+  const status = ev.decks.some(d => d.tier !== null) ? "更新済み" : "評価保留";
   const fact = (label: string, value: ReactNode) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>;
   const ranked = [...ev.decks].filter(d => names.has(d.deckId)).sort((a, b) =>
     (a.tier ?? 6) - (b.tier ?? 6) ||
@@ -193,7 +194,9 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
     <header className={panel + " grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}>
       <div>
         <h2 className="text-xl font-bold">{s.environmentName}</h2>
-        <p className="mt-1 text-xs text-muted">{state}{!preview && "　" + jst(publication.published_at) + " JST"}</p>
+        <p className="mt-1 text-xs text-muted">
+          {preview ? "公開前プレビュー" : <>{showStatus && status + "　"}{jst(publication.published_at)} JST</>}
+        </p>
         <p className="mt-2 text-sm text-muted">集計 {jst(s.periodStart)} ～ {jst(s.asOf)} JST　<strong className="text-ink">{s.matchCount.toLocaleString("ja-JP")}戦</strong></p>
       </div>
       <div className="border-t border-slate-200 pt-3 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0"><h3 className="mb-1 font-bold">環境総評</h3>
