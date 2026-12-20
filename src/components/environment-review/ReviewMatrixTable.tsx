@@ -36,22 +36,22 @@ export function JudgmentLegend() {
 export function ReviewMatrixTable<D extends MatrixDeck>({ visible, label, cell }: {
   visible: D[]; label: (deck: D) => string; cell: (row: D, col: D) => ReactNode;
 }) {
-  return <div className="matrix-scrollbar my-2 max-h-[65vh] overflow-auto">
-      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 128 + visible.length * 84 }}>
+  return <div className="matrix-scrollbar isolate my-2 max-h-[65vh] overflow-auto">
+      <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: 128 + visible.length * 84 }}>
         <colgroup><col className="w-32 sm:w-36" />{visible.map(deck => <col key={deck.deckId} />)}</colgroup>
-        <thead className="sticky top-0 z-10 bg-white"><tr>
-          <th className="sticky left-0 z-10 bg-white p-1 text-left text-xs">使用 ＼ 対面</th>
-          {visible.map(deck => <th key={deck.deckId} scope="col" aria-label={deck.name} title={deck.name} className="p-1 align-top">
+        <thead><tr>
+          <th className="sticky left-0 top-0 z-30 border-b border-slate-200 bg-white p-1 text-left text-xs">使用 ＼ 対面</th>
+          {visible.map(deck => <th key={deck.deckId} scope="col" aria-label={deck.name} title={deck.name} className="sticky top-0 z-20 border-b border-slate-200 bg-white p-1 align-top">
             <span className="flex flex-col items-center gap-1 text-xs"><ReviewIcon deck={deck} /><DeckLabel name={label(deck)} className={deck.className} /></span>
           </th>)}
         </tr></thead>
         <tbody>{visible.map(row => <tr key={row.deckId}>
-          <th scope="row" aria-label={row.name} title={row.name} className="sticky left-0 border border-slate-200 bg-white p-1 text-left">
+          <th scope="row" aria-label={row.name} title={row.name} className="sticky left-0 z-10 border-x border-b border-slate-200 bg-white p-1 text-left">
             <span className="flex items-center gap-1.5 text-xs"><ReviewIcon deck={row} /><DeckLabel name={label(row)} className={row.className} /></span>
           </th>
           {visible.map(col => {
-            if (row.deckId === col.deckId) return <td key={col.deckId} className="border border-slate-200 text-center text-muted" aria-label="ミラー・評価対象外" title="ミラー・評価対象外">－</td>;
-            return <td key={col.deckId} className="border border-slate-200 p-0.5 text-center">{cell(row, col)}</td>;
+            if (row.deckId === col.deckId) return <td key={col.deckId} className="border-b border-r border-slate-200 text-center text-muted" aria-label="ミラー・評価対象外" title="ミラー・評価対象外">－</td>;
+            return <td key={col.deckId} className="border-b border-r border-slate-200 p-0.5 text-center">{cell(row, col)}</td>;
           })}
         </tr>)}</tbody>
       </table></div>;
