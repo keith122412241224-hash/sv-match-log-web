@@ -35,11 +35,9 @@ export async function currentTiers(): Promise<PublicTiers | null> {
 export async function TierTable() {
   const summary = await currentTiers();
   if (!summary) return <p className="text-sm text-muted">総合環境評価を準備中</p>;
-  const delayed = Date.now() - Date.parse(summary.periodEnd) > 36 * 3600000;
   return <div>
     <h3 className="break-words font-bold">{summary.environmentName}</h3>
     <p className="mt-1 text-xs leading-5 text-muted">
-      {delayed && <strong className="mr-2 text-amber-900">更新遅延</strong>}
       会員公開 {jst(summary.publishedAt)} JST
       <span className="block sm:ml-4 sm:inline">集計 {jst(summary.periodStart)} ～ {jst(summary.periodEnd)} JST</span>
     </p>
