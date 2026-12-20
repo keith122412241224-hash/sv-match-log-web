@@ -253,7 +253,7 @@ async function LandingPage({ member = false }: { member?: boolean } = {}) {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-10">
+      <section className="mx-auto max-w-6xl px-4 py-10">
         <GuideLinkCard />
       </section>
 
