@@ -1,4 +1,4 @@
--- Run only for a rollback of 20261221071500. Restore the body from
+-- Run only for a rollback of 20261221073320. Restore the body from
 -- 20261205051143 without changing the public RPC, owner or privileges.
 begin;
 set local lock_timeout = '3s';
