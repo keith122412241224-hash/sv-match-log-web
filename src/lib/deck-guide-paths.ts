@@ -1,0 +1,37 @@
+import { deckPortrait } from "./deck-portraits";
+
+// Slugs remain stable if the representative card or Tier changes.
+export const guideSlugs = {
+  コンボエルフ: "combo-elf",
+  テンポエルフ: "tempo-elf",
+  証拠ロイヤル: "evidence-royal",
+  海賊ロイヤル: "pirate-royal",
+  連携ロイヤル: "rally-royal",
+  エンハンスロイヤル: "enhance-royal",
+  実験体ウィッチ: "experiment-witch",
+  秘術ウィッチ: "earth-rite-witch",
+  スペルウィッチ: "spell-witch",
+  魔手ウィッチ: "magic-hand-witch",
+  ランプドラゴン: "ramp-dragon",
+  フェイスドラゴン: "face-dragon",
+  ミッドレンジナイトメア: "midrange-nightmare",
+  アグロナイトメア: "aggro-nightmare",
+  シャクドウナイトメア: "shakudo-nightmare",
+  ミルティオナイトメア: "miltio-nightmare",
+  兎ビショップ: "rabbit-bishop",
+  クキシロビショップ: "kukishiro-bishop",
+  アミュレットビショップ: "amulet-bishop",
+  消滅ビショップ: "banish-bishop",
+  融合ネメシス: "fusion-nemesis",
+  融合AFネメシス: "fusion-artifact-nemesis",
+  アーティファクトネメシス: "artifact-nemesis",
+  ハイランダーネメシス: "highlander-nemesis",
+} as const;
+
+export type GuideName = keyof typeof guideSlugs;
+export const guideNames = Object.keys(guideSlugs) as GuideName[];
+
+export function guideHref(deck: { name: string; className?: string | null }) {
+  if (!Object.hasOwn(guideSlugs, deck.name) || !deckPortrait(deck.name, deck.className)) return null;
+  return "/deck-guides/" + guideSlugs[deck.name as GuideName];
+}

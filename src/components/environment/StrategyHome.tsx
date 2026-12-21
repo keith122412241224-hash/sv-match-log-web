@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ArrowRight, ChevronRight, Crown, Newspaper, NotebookPen } from "lucide-react";
 import { DeckIcon, DeckLabel } from "@/components/ClassIcon";
 import { FirstUseTerms } from "@/components/LegalLinks";
+import { guideHref } from "@/lib/deck-guide-paths";
 import { matchingMatrix } from "@/lib/public-counterpicks";
 import { getPublicMatchups } from "@/lib/public-matchups";
 import { listReports } from "@/lib/public-reports";
@@ -27,15 +28,23 @@ async function TopTier({ release }: { release: Promise<Tiers> }) {
       <Link className={more} prefetch={false} href="/?view=tier#public-tier-heading">Tier表をすべて見る<ChevronRight size={15} aria-hidden="true" /></Link>
     </div>
     {decks.length > 0 ? <ul className="grid grid-cols-4 gap-x-0.5 gap-y-4 pt-1">
-      {decks.map(deck => <li key={deck.className + ":" + deck.name} className="flex flex-col items-center gap-2 text-center text-[11px] font-bold leading-snug min-[390px]:text-xs sm:text-sm">
-        <span aria-hidden="true" className="flex max-w-full justify-center max-[340px]:scale-90"><DeckIcon name={deck.name} className={deck.className} size={64} /></span>
-        <span className="max-w-full">
-          {deck.className && deck.name !== deck.className && deck.name.endsWith(deck.className)
-            ? <span className="[overflow-wrap:anywhere]">{deck.name.slice(0, -deck.className.length)}<br />{deck.className}</span>
-            : <DeckLabel name={deck.name} />}
-        </span>
-      </li>)}
+      {decks.map(deck => {
+        const href = guideHref(deck);
+        const style = "flex flex-col items-center gap-2 text-center text-[11px] font-bold leading-snug min-[390px]:text-xs sm:text-sm";
+        const label = <>
+          <span aria-hidden="true" className="flex max-w-full justify-center max-[340px]:scale-90"><DeckIcon name={deck.name} className={deck.className} size={64} /></span>
+          <span className="max-w-full">
+            {deck.className && deck.name !== deck.className && deck.name.endsWith(deck.className)
+              ? <span className="[overflow-wrap:anywhere]">{deck.name.slice(0, -deck.className.length)}<br />{deck.className}</span>
+              : <DeckLabel name={deck.name} />}
+          </span>
+        </>;
+        return <li key={deck.className + ":" + deck.name}>{href
+          ? <Link className={style + " rounded-md hover:underline"} href={href} prefetch={false} aria-label={deck.name + "の攻略"}>{label}</Link>
+          : <span className={style}>{label}</span>}</li>;
+      })}
     </ul> : <p className="text-sm text-muted">{tier ? "現在Tier 1に該当するデッキはありません。" : "この環境のTier表を準備中です。"}</p>}
+    <Link className={more + " mt-2"} href="/deck-guides" prefetch={false}>デッキ別攻略・レシピ一覧<ChevronRight size={15} aria-hidden="true" /></Link>
   </section>;
 }
 
