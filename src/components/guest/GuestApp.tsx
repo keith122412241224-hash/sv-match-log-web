@@ -24,13 +24,15 @@ type Tab = "home" | "input" | "analysis" | "matrix";
 export function GuestApp({
   archetypes,
   environments,
-  allEnvironments = environments
+  allEnvironments = environments,
+  initialTab = "home"
 }: {
   archetypes: DeckArchetype[];
   environments: Environment[];
   allEnvironments?: Environment[];
+  initialTab?: "home" | "input";
 }) {
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [matches, setMatches] = useState<Match[]>([]);
   const [savedCount, setSavedCount] = useState(0);
   const [storageError, setStorageError] = useState("");

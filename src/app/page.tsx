@@ -1,13 +1,14 @@
-import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { LegalLinks } from "@/components/LegalLinks";
 import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { LatestReport } from "@/components/environment/LatestReport";
 import { PublicHeader } from "@/components/environment/PublicHeader";
+import { StrategyHome } from "@/components/environment/StrategyHome";
 import { PublicTierCard } from "@/components/environment/PublicTierCard";
 import { RankBadge } from "@/components/RankBadge";
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
 import Link from "next/link";
-import { BarChart3, BookOpen, Grid3X3, ListPlus, TrendingUp, Trophy } from "lucide-react";
+import { BookOpen, ListPlus, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DeckWithClassIcon } from "@/components/ClassIcon";
 import { EnvironmentFilter } from "@/components/EnvironmentFilter";
@@ -30,9 +31,8 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const user = await getCurrentUser();
-  if (params.view === "tier") return <LandingPage member={user?.is_anonymous === false} />;
-  if (!user) {
-    return <LandingPage />;
+  if (!user || params.view === "tier") {
+    return <LandingPage fullTier={params.view === "tier"} member={user?.is_anonymous === false} />;
   }
 
   const environments = await getEnvironments();
@@ -180,82 +180,20 @@ export default async function HomePage({
   );
 }
 
-async function LandingPage({ member = false }: { member?: boolean } = {}) {
-  const { PublicEncounterCard } = await import("@/components/environment/PublicEncounterCard");
-  const features = [
-    {
-      icon: ListPlus,
-      title: "戦績入力",
-      description: "使用デッキや対戦結果を簡単に記録できます。"
-    },
-    {
-      icon: BarChart3,
-      title: "戦績分析",
-      description: "自分の勝率や先攻・後攻別の成績を自動集計できます。"
-    },
-    {
-      icon: Grid3X3,
-      title: "対面勝率表",
-      description: "デッキ別の対面勝率を集計し、得意・苦手な相手を可視化できます。"
-    },
-    {
-      icon: TrendingUp,
-      title: "環境分析",
-      description: "利用者全体の対戦データから、デッキの遭遇率・勝率・環境の変化を把握できます。"
-    }
-  ];
-
+function LandingPage({ fullTier, member }: { fullTier: boolean; member: boolean }) {
   return (
     <main className="min-h-screen bg-surface text-ink">
-      <PublicHeader landing member={member} />
-
-      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-7 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-8 lg:py-10">
-        <div>
-          <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond 向け</p>
-          <h1 className="mt-3 max-w-3xl text-[min(8.4vw,2.25rem)] font-black leading-tight tracking-tight sm:text-[2.5rem] lg:text-[min(3.65vw,2.625rem)]">
-            <span className="inline-block">シャドバWBの</span><span className="inline-block">最新環境を読み、</span><span className="inline-block">自分の戦績を振り返る</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-8 text-muted">
-            最新Tier表、遭遇率・勝率、環境相性表、環境レポートはログイン不要で閲覧できます。対戦を記録すると、自分の勝率や得意・苦手な対面も振り返れます。
-          </p>
-          <div className="mt-5 grid gap-2 sm:flex sm:flex-wrap">
-            <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-4 text-sm font-bold text-white" href="#public-tier-heading">
-              <Trophy size={17} aria-hidden="true" />最新Tier表を見る
-            </Link>
-            <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center rounded-md border border-emerald-300 bg-white px-4 text-sm font-bold text-ink hover:bg-emerald-50" href={member ? "/" : "/login?mode=signup"}>
-              {member ? "会員ホームに戻る" : "無料で戦績管理を始める"}
-            </Link>
-          </div>
-          {!member && <div className="mt-2">
-            <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline" href="/guest">ログインせず試す</Link>
-            <FirstUseTerms />
-          </div>}
-        </div>
-
-        <PublicEncounterCard />
-      </section>
-
-      <LatestReport placement="landing" />
-      <PublicTierCard member={member} />
-
-      <section className="border-y border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-6xl gap-3 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature) => {
-            const Icon = feature.icon;
-            return (
-              <article className="rounded-md border border-slate-200 p-4" key={feature.title}>
-                <Icon className="text-emerald-700" size={24} aria-hidden="true" />
-                <h2 className="mt-3 font-bold">{feature.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-muted">{feature.description}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 py-10">
-        <GuideLinkCard />
-      </section>
+      <PublicHeader landing={fullTier} current={fullTier ? undefined : "/"} member={member} />
+      {fullTier ? (
+        <>
+          <h1 className="sr-only">シャドバWBの最新Tier表</h1>
+          <div className="pt-6"><PublicTierCard member={member} /></div>
+          <LatestReport placement="landing" />
+          <section className="mx-auto max-w-6xl px-4 pb-10">
+            <GuideLinkCard />
+          </section>
+        </>
+      ) : <StrategyHome />}
 
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-4">
