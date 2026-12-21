@@ -62,7 +62,9 @@ export default async function GuidePage() {
           <p className="text-sm font-bold text-emerald-700">Shadowverse: Worlds Beyond</p>
           <h1 className="mt-2 text-2xl font-black leading-tight sm:text-4xl">{SITE_NAME}の使い方</h1>
           <p className="mt-3 text-sm leading-6 text-muted sm:text-base">
-            最新Tier表・環境データ・環境相性表・環境レポートはログイン不要です。戦績の記録はゲストでも試せます。
+            最新Tier表・環境データ・環境相性表・環境レポート・
+            <Link href="/cards" prefetch={false} className="whitespace-nowrap font-semibold text-emerald-700 underline underline-offset-2">カード検索</Link>
+            はログイン不要です。戦績の記録はゲストでも試せます。
           </p>
           <nav id="contents" aria-label="目的別の目次" className="mt-5 grid scroll-mt-4 gap-3 lg:grid-cols-3">
             {groups.map((group, index) => {

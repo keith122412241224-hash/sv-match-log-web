@@ -16,11 +16,11 @@ async function renderReport(placement) {
 }
 const links = html => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(match => match[1]);
 
-test("every public page links to the four free destinations, including the landing Tier table", () => {
+test("every public page links to all five free destinations, including card search", () => {
   for (const landing of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(PublicEnvironmentNav, { landing }));
     assert.deepEqual(links(html), [
-      (landing ? "" : "/?view=tier") + "#public-tier-heading", "/meta", "/matchups", "/reports"
+      (landing ? "" : "/?view=tier") + "#public-tier-heading", "/meta", "/matchups", "/reports", "/cards"
     ]);
   }
 });
