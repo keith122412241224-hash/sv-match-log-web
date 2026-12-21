@@ -1,4 +1,4 @@
-import catalog from "@/data/card-index.json";
+import { catalog } from "./card-catalog";
 import { SHADOWVERSE_CLASSES } from "./constants";
 import type { SearchCard } from "./card-search";
 

@@ -1,0 +1,157 @@
+{
+  "asOf": "2026-12-21",
+  "packs": {
+    "10011": "トゥインクル・スノーフェスタ"
+  },
+  "cards": [
+    {
+      "id": 11134120,
+      "name": "極夜の軌跡・ドロシー",
+      "reading": "きょくやのきせき・ドロシー",
+      "leader": 3,
+      "cost": 12,
+      "kind": 1,
+      "rarity": 4,
+      "pack": 10011,
+      "atk": 6,
+      "life": 6,
+      "rotation": false,
+      "token": false,
+      "tribes": [],
+      "keywords": [
+        "スペルブースト時",
+        "ファンファーレ",
+        "引く"
+      ],
+      "ability": "【スペルブースト時】これのコストを-1する。\n\n【ファンファーレ】自分の手札すべてをデッキに戻す。自分のデッキから6枚を引く。自分の手札すべては6回スペルブーストする。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": null
+    },
+    {
+      "id": 11144110,
+      "name": "伝説の鳳凰・ほーちゃん",
+      "reading": "でんせつのほうおう・ほーちゃん",
+      "leader": 4,
+      "cost": 7,
+      "kind": 1,
+      "rarity": 4,
+      "pack": 10011,
+      "atk": 5,
+      "life": 5,
+      "rotation": false,
+      "token": false,
+      "tribes": [],
+      "keywords": [
+        "ファンファーレ",
+        "ダメージ"
+      ],
+      "ability": "【ファンファーレ】自分のデッキのコスト6以上のカードすべてのコストを5にする。これのコストが5以下なら、相手の場のフォロワーすべてに5ダメージ。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": null
+    },
+    {
+      "id": 11154110,
+      "name": "月夜の吸血姫・ヴァンピィ",
+      "reading": "つきよのきゅうけつき・ヴァンピィ",
+      "leader": 5,
+      "cost": 5,
+      "kind": 1,
+      "rarity": 4,
+      "pack": 10011,
+      "atk": 4,
+      "life": 4,
+      "rotation": false,
+      "token": false,
+      "tribes": [],
+      "keywords": [
+        "ファンファーレ",
+        "進化時",
+        "超進化時",
+        "クレスト",
+        "ダメージ",
+        "カウントダウン",
+        "突進"
+      ],
+      "ability": "【ファンファーレ】自分は『クレスト：月夜の吸血姫・ヴァンピィ』を持つ。リーダーすべてに1ダメージ。\n\n【進化時】「リーダーすべてに1ダメージ。」を1回行う。\n【超進化時】1回ではなく2回。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": "【カウントダウン_3】\n自分のリーダーがダメージを受けたとき、自分のターンなら、『バット』1枚を自分の場に出す。それは【突進】を持つ。"
+    },
+    {
+      "id": 11164110,
+      "name": "聖冬の祈り・エイラ",
+      "reading": "せいとうのいのり・エイラ",
+      "leader": 6,
+      "cost": 5,
+      "kind": 1,
+      "rarity": 4,
+      "pack": 10011,
+      "atk": 5,
+      "life": 5,
+      "rotation": false,
+      "token": false,
+      "tribes": [],
+      "keywords": [
+        "守護",
+        "進化時",
+        "超進化時",
+        "回復"
+      ],
+      "ability": "【守護】\n\n【進化時】『エイラの祈祷』1枚を自分の場に出す。\n【超進化時】自分のリーダーを3回復。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": null
+    },
+    {
+      "id": 11174110,
+      "name": "ウィンターハート・オーキス＆ツヴァイ",
+      "reading": "ウィンターハート・オーキス＆ツヴァイ",
+      "leader": 7,
+      "cost": 9,
+      "kind": 1,
+      "rarity": 4,
+      "pack": 10011,
+      "atk": 5,
+      "life": 5,
+      "rotation": false,
+      "token": false,
+      "tribes": [],
+      "keywords": [
+        "ファンファーレ",
+        "超進化時",
+        "必殺",
+        "クレスト",
+        "守護",
+        "疾走"
+      ],
+      "ability": "【ファンファーレ】自分は『クレスト：ウィンターハート・オーキス＆ツヴァイ』を持つ。『ロイド』1枚と『ヴィクトリア』1枚を自分の場に出す。\n\n【超進化時】『改良型・操り人形』1枚と『操り人形』1枚を自分の手札に加える。それは【必殺】を持つ。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": "自分の人形・フォロワーが場に出たとき、それは【疾走】と【守護】を持つ。"
+    },
+    {
+      "id": 90064220,
+      "name": "エイラの祈祷",
+      "reading": "エイラのきとう",
+      "leader": 6,
+      "cost": 5,
+      "kind": 3,
+      "rarity": 4,
+      "pack": 90000,
+      "atk": 0,
+      "life": 0,
+      "rotation": false,
+      "token": true,
+      "tribes": [],
+      "keywords": [
+        "回復"
+      ],
+      "ability": "自分のリーダーが回復したとき、自分のターンなら、自分の場のフォロワーすべては+1/+1する。",
+      "evolvedAbility": null,
+      "starter": null,
+      "crest": null
+    }
+  ]
+}
