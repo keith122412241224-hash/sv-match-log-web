@@ -74,7 +74,7 @@ test("public meta trends use only eligible aggregate windows", async t => {
   await add("250 hours", { I:500 }, {}, "Other");
   const old = await read();
   assert.equal(old.totalMatches, 200);
-  await db.exec(migration("20261221071500_public_meta_trends"));
+  await db.exec(migration("20261221073320_public_meta_trends"));
 
   await t.test("upgrade preserves both TOP5s, excludes cutoff rows and limits each direction to three", async () => {
     const { trends, ...snapshot } = await read();
@@ -220,7 +220,7 @@ test("public meta trends use only eligible aggregate windows", async t => {
     await db.exec("set role anon");
     assert.deepEqual(await read(), currentOnly);
     await db.exec("reset role");
-    await db.exec(migration("20261221071500_public_meta_trends"));
+    await db.exec(migration("20261221073320_public_meta_trends"));
     assert.deepEqual(await read(), { ...currentOnly, trends });
   });
 });
