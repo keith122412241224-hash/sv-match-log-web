@@ -160,10 +160,13 @@ test("the full ability is present immediately in every card dialog, including to
   for (const c of cards) {
     const html = detailsOf(c);
     const section = html.split('<section aria-label="カード能力"')[1].split("</section>")[0];
-    assert.doesNotMatch(section, /<details|<a |<button|hidden|line-clamp/);
+    assert.doesNotMatch(section, /<details|<a |hidden|line-clamp/);
+    for (const [, attrs] of section.matchAll(/<button ([^>]+)>/g)) {
+      assert.match(attrs, /type="button" class="card-mention"/);
+    }
     assert.doesNotMatch(html, /能力全文を公式で見る|能力文のキーワード/);
     const text = [...section.matchAll(/<p [^>]*whitespace-pre-wrap[^>]*>([\s\S]*?)<\/p>/g)]
-      .map(m => m[1].replace(/<\/?strong[^>]*>/g, "")).join("\n\n");
+      .map(m => m[1].replace(/<\/?(?:strong|span|button)\b[^>]*>/g, "")).join("\n\n");
     const expected = [c.ability, c.evolvedAbility].filter(Boolean).join("\n\n");
     assert.equal(text, render(h("span", null, expected)).slice(6, -7), c.id.toString());
     if (c.ability === "") assert.match(html, /能力なし/);

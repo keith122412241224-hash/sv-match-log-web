@@ -1,5 +1,6 @@
 "use client";
 
+import { CardText } from "@/components/cards/CardText";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Heading2, ImagePlus, ChartColumn, Pilcrow, Trash2, Video } from "lucide-react";
@@ -284,8 +285,8 @@ export function EditorialWorkspace({ sources }: { sources: PublishedReport[] }) 
     {preview ? <div className="grid gap-4">
       <button className={button + " w-fit"} disabled={busy} onClick={() => setPreview(null)}>編集に戻る</button>
       <section aria-label="記事プレビュー" className={card + " mx-auto grid w-full max-w-4xl gap-5 break-words"}>
-        <h3 className="text-2xl font-black sm:text-3xl">{preview.title}</h3>
-        <p className="whitespace-pre-line text-sm leading-7 text-muted">{preview.summary}</p>
+        <h3 className="text-2xl font-black sm:text-3xl"><CardText>{preview.title}</CardText></h3>
+        <p className="whitespace-pre-line text-sm leading-7 text-muted"><CardText>{preview.summary}</CardText></p>
         <EditorialBody content={preview} sources={sources} preview />
       </section>
       <div className="grid gap-2">

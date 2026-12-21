@@ -1,3 +1,4 @@
+import { CardText } from "@/components/cards/CardText";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -98,7 +99,7 @@ export default async function DeckComparisonPage({ searchParams }: {
         </section>
         <section className="min-w-0 space-y-4 leading-7">
           <h2 className="text-xl font-bold">手持ち次第で変わる、実験体とミッドレンジの選び方</h2>
-          <p>実験体ウィッチは38,940エーテル。今回の構築では次のローテーションで「大遊戯世界」3枚が抜けます。すでにウィッチのカードが揃っているなら、僕は「知恵の輝き」を増やす形から試します。</p>
+          <p><CardText>実験体ウィッチは38,940エーテル。今回の構築では次のローテーションで「大遊戯世界」3枚が抜けます。すでにウィッチのカードが揃っているなら、僕は「知恵の輝き」を増やす形から試します。</CardText></p>
           <p>ミッドレンジナイトメアは72,610エーテル。ゼロから組むと最も高額ですが、今回の構築で次のローテ落ちに該当するカードは0枚です。主要カードを持っている方なら、追加で必要なエーテルは3つの中で一番少なく済むかもしれません。</p>
           <p>迷ったら、候補のデッキをゲーム内で仮組みして、足りないカードの生成費用を比べてみてください。新弾で対戦相手の顔ぶれも変わります。すぐに使う予定がなければ、新カードを見てから決めるのもありです。</p>
         </section>

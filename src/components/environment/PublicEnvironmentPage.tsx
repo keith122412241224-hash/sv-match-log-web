@@ -6,7 +6,7 @@ import { PublicHeader } from "./PublicHeader";
 
 export function PublicEnvironmentPage({ title, description, related, current = "/reports", reportsIndex, children }: {
   current?: "/matchups" | "/meta" | "/reports" | "/cards";
-  title: string; description: string; related: "/matchups" | "/meta"; reportsIndex?: boolean; children: ReactNode
+  title: ReactNode; description: ReactNode; related: "/matchups" | "/meta"; reportsIndex?: boolean; children: ReactNode
 }) {
   return <div className="min-h-screen bg-surface text-ink">
     <PublicHeader current={current} />

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ExternalLink, ImageOff, Shield, Sword, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ExternalLink, ImageOff, Shield, Sword, X, ZoomIn, ZoomOut } from "lucide-react";
 import catalog from "@/data/card-index.json";
 import { kinds, leaders, officialCard, rarities, type CardAbilities, type SearchCard } from "@/lib/card-search";
+import { namedCards } from "@/lib/card-mentions";
 import { representativeDeck } from "@/lib/deck-portraits";
 
 const packs: Record<string, string> = catalog.packs;
@@ -39,24 +40,33 @@ function CardImage({ card, size = "tile", defer = false }: { card: SearchCard; s
   </span>;
 }
 
-function AbilityText({ text }: { text: string }) {
+type Navigation = { source: string; open: (cards: readonly SearchCard[]) => void };
+
+function AbilityText({ text, nav }: { text: string; nav: Navigation }) {
   if (text === "") return <p className="text-sm text-muted">能力なし</p>;
   return <div className="space-y-2 text-[15px] leading-[1.8] [overflow-wrap:anywhere]">
     {text.split("\n\n").map((block, i) =>
       <p key={i} className="whitespace-pre-wrap border-t border-slate-200 pt-2 first:border-0 first:pt-0">
-        {block.split(/(【[^【】\n]+】)/u).map((part, j) => j % 2
-          ? <strong key={j} className="text-emerald-800">{part}</strong> : part)}
+        {block.split(/(【[^【】\n]+】|『[^『』\n]+』)/u).map((part, j) => {
+          if (j % 2 === 0) return part;
+          if (part.startsWith("【")) return <strong key={j} className="text-emerald-800">{part}</strong>;
+          const name = part.slice(1, -1);
+          const matches = namedCards(name);
+          if (name === nav.source || !matches.length) return part;
+          return <span key={j}>『<button type="button" className="card-mention"
+            aria-label={name + "のカード詳細を見る"} onClick={() => nav.open(matches)}>{name}</button>』</span>;
+        })}
       </p>)}
   </div>;
 }
 
-function Abilities({ value }: { value: CardAbilities }) {
+function Abilities({ value, nav }: { value: CardAbilities; nav: Navigation }) {
   return <>
     {value.evolvedAbility !== null && <p className="text-sm font-bold">進化前</p>}
-    <AbilityText text={value.ability} />
+    <AbilityText nav={nav} text={value.ability} />
     {value.evolvedAbility !== null && <>
       <p className="mt-2 text-sm font-bold">進化後</p>
-      <AbilityText text={value.evolvedAbility} />
+      <AbilityText nav={nav} text={value.evolvedAbility} />
     </>}
   </>;
 }
@@ -71,12 +81,37 @@ function CardStats({ card, values }: { card: SearchCard; values: Pick<SearchCard
   </div>;
 }
 
-export function CardDetails({ card, dismiss }: { card: SearchCard; dismiss: () => void }) {
+type DetailsProps = { dismiss: () => void } & ({ card: SearchCard } | { ids: number[] });
+type Screen = { cards: readonly SearchCard[]; top: number; focus: number; zoom: boolean };
+const screenFor = (cards: readonly SearchCard[]): Screen => ({ cards, top: 0, focus: -1, zoom: false });
+
+export function CardDetails(props: DetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const deck = representativeDeck(card.id);
-  const [zoom, setZoom] = useState(false);
-  const starter = card.starter;
-  useEffect(() => {
+  const body = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [trail, setTrail] = useState(() => [screenFor("card" in props
+    ? [props.card] : catalog.cards.filter(c => props.ids.includes(c.id)))]);
+  const current = trail[trail.length - 1];
+  const card = current.cards.length === 1 ? current.cards[0] : null;
+  const zoom = current.zoom;
+
+  function open(cards: readonly SearchCard[]) {
+    const panel = body.current;
+    if (!panel) return;
+    const focus = Array.from(panel.querySelectorAll("button")).findIndex(b => b === document.activeElement);
+    const previous = { ...current, top: panel.scrollTop, focus };
+    setTrail([...trail.slice(0, -1), previous, screenFor(cards)]);
+  }
+
+  // A single dialog owns the entire trip from the article to related cards.
+  // Returning restores the exact paragraph, image size and keyboard focus.
+  useLayoutEffect(() => {
+    if (!dialog.current?.open || !body.current) return;
+    body.current.scrollTop = current.top;
+    (body.current.querySelectorAll("button")[current.focus] ?? title.current)?.focus({ preventScroll: true });
+  }, [current.cards, current.focus, current.top, trail.length]);
+
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
     element.showModal();
@@ -85,62 +120,91 @@ export function CardDetails({ card, dismiss }: { card: SearchCard; dismiss: () =
     return () => { document.documentElement.style.overflowY = previous; };
   }, []);
 
-  return <dialog ref={dialog} aria-labelledby="card-title" onClose={dismiss}
+  return <dialog ref={dialog} aria-labelledby="card-title" onClose={props.dismiss}
     onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
     className="!m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-md overflow-hidden rounded-2xl border border-slate-300 bg-white p-0 text-ink shadow-xl backdrop:bg-black/65 open:flex open:flex-col">
     <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 py-1 pl-4 pr-1">
-      <h2 id="card-title" className="flex-1 text-base font-bold leading-snug [overflow-wrap:anywhere]">{card.name}</h2>
+      {trail.length > 1 && <button type="button" onClick={() => setTrail(trail.slice(0, -1))}
+        className="-ml-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-emerald-800 hover:bg-slate-100">
+        <ArrowLeft size={16} aria-hidden="true" />戻る
+      </button>}
+      <h2 ref={title} tabIndex={-1} id="card-title" className="flex-1 text-base font-bold leading-snug outline-none [overflow-wrap:anywhere]">
+        {card?.name ?? "カードを選択"}
+      </h2>
       <button type="button" onClick={() => dialog.current?.close()} aria-label="閉じる"
         className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-slate-100 focus-visible:outline-emerald-700">
         <X aria-hidden="true" size={21} />
       </button>
     </div>
-    <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-3 text-sm sm:p-4">
-      <div className={zoom ? "space-y-3" : "flex items-center gap-3"}>
-        <button type="button" onClick={() => setZoom(!zoom)} aria-label={zoom ? "画像を縮小" : "画像を拡大"}
-          className={"relative mx-auto block shrink-0 rounded-lg focus-visible:outline-emerald-700 " +
-            (zoom ? "w-fit" : "w-[33%] max-w-[120px]")}>
-          <CardImage card={card} size={zoom ? "large" : "compact"} />
-          <span className="absolute bottom-0 right-0 rounded-full border border-slate-200 bg-white p-1 text-ink shadow-sm">
-            {zoom ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+    <div ref={body} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-3 text-sm sm:p-4">
+      {!card ? <div className="space-y-2">
+        {!current.cards.length && <p role="status">カードが見つかりません。ページを再読み込みしてください。</p>}
+        {current.cards.map(c => <button key={c.id} type="button" onClick={() => open([c])}
+          className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-2 text-left hover:bg-emerald-50">
+          <span className="w-16 shrink-0"><CardImage card={c} size="compact" /></span>
+          <span className="space-y-1">
+            <span className="block font-bold">{c.name}</span>
+            <span className="block text-xs text-muted">{packs[c.pack]}</span>
+            <span className="block text-xs">{leaders[c.leader]}　コスト {c.cost}</span>
           </span>
-        </button>
-        <div className="flex-1 space-y-2 text-[13px]">
-          <p className="flex flex-wrap gap-x-2 gap-y-1 font-semibold">
-            <span>{leaders[card.leader]}</span><span>{kinds[card.kind]}</span>
-            <span className="text-emerald-700">{card.token ? "トークン" : rarities[card.rarity]}</span>
-          </p>
-          <CardStats card={card} values={card} />
-          {!!card.tribes.length && <p className="text-muted">{card.tribes.join("・")}</p>}
-        </div>
-      </div>
-      <section aria-label="カード能力" className="space-y-2">
-        <h3 className="text-sm font-bold">{starter ? "通常版の能力" : "能力"}</h3>
-        <Abilities value={card} />
-      </section>
-      {starter && <section aria-label="スターター版" className="space-y-2 rounded-lg bg-slate-50 p-3">
-        <h3 className="text-sm font-bold">スターター版</h3>
-        <CardStats card={card} values={starter} />
-        {starter.ability === card.ability && starter.evolvedAbility === card.evolvedAbility
-          ? <p className="text-sm text-muted">能力文は通常版と同じです。</p>
-          : <Abilities value={starter} />}
-      </section>}
-      {(!card.token || deck) && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-slate-200 pt-3 text-[13px] leading-5">
-        {!card.token && <>
-          <dt className="text-muted">収録</dt><dd>{packs[card.pack]}</dd>
-          <dt className="text-muted">ローテーション</dt><dd>{card.rotation ? "対象" : "対象外"}</dd>
-        </>}
-        {deck && <><dt className="text-muted">SVMLの代表カード</dt><dd>{deck}</dd></>}
-      </dl>}
-      <p className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
-        <span>カード画像・能力文 © Cygames, Inc.</span>
-        <a href={officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の出典（公式Deck Portal、新しいタブ）"}
-          className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
-          公式Deck Portal<ExternalLink size={12} aria-hidden="true" />
-        </a>
-      </p>
+        </button>)}
+      </div> : <CardContent key={card.id} card={card} zoom={zoom} open={open}
+        toggleZoom={() => setTrail([...trail.slice(0, -1), { ...current, zoom: !zoom }])} />}
     </div>
   </dialog>;
+}
+
+function CardContent({ card, zoom, open, toggleZoom }: {
+  card: SearchCard; zoom: boolean; open: Navigation["open"]; toggleZoom: () => void;
+}) {
+  const deck = representativeDeck(card.id);
+  const nav = { source: card.name, open };
+  const starter = card.starter;
+  return <>
+    <div className={zoom ? "space-y-3" : "flex items-center gap-3"}>
+      <button type="button" onClick={toggleZoom} aria-label={zoom ? "画像を縮小" : "画像を拡大"}
+        className={"relative mx-auto block shrink-0 rounded-lg focus-visible:outline-emerald-700 " +
+          (zoom ? "w-fit" : "w-[33%] max-w-[120px]")}>
+        <CardImage card={card} size={zoom ? "large" : "compact"} />
+        <span className="absolute bottom-0 right-0 rounded-full border border-slate-200 bg-white p-1 text-ink shadow-sm">
+          {zoom ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+        </span>
+      </button>
+      <div className="flex-1 space-y-2 text-[13px]">
+        <p className="flex flex-wrap gap-x-2 gap-y-1 font-semibold">
+          <span>{leaders[card.leader]}</span><span>{kinds[card.kind]}</span>
+          <span className="text-emerald-700">{card.token ? "トークン" : rarities[card.rarity]}</span>
+        </p>
+        <CardStats card={card} values={card} />
+        {!!card.tribes.length && <p className="text-muted">{card.tribes.join("・")}</p>}
+      </div>
+    </div>
+    <section aria-label="カード能力" className="space-y-2">
+      <h3 className="text-sm font-bold">{starter ? "通常版の能力" : "能力"}</h3>
+      <Abilities nav={nav} value={card} />
+    </section>
+    {starter && <section aria-label="スターター版" className="space-y-2 rounded-lg bg-slate-50 p-3">
+      <h3 className="text-sm font-bold">スターター版</h3>
+      <CardStats card={card} values={starter} />
+      {starter.ability === card.ability && starter.evolvedAbility === card.evolvedAbility
+        ? <p className="text-sm text-muted">能力文は通常版と同じです。</p>
+        : <Abilities nav={nav} value={starter} />}
+    </section>}
+    {(!card.token || deck) && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-slate-200 pt-3 text-[13px] leading-5">
+      {!card.token && <>
+        <dt className="text-muted">収録</dt><dd>{packs[card.pack]}</dd>
+        <dt className="text-muted">ローテーション</dt><dd>{card.rotation ? "対象" : "対象外"}</dd>
+      </>}
+      {deck && <><dt className="text-muted">SVMLの代表カード</dt><dd>{deck}</dd></>}
+    </dl>}
+    <p className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
+      <span>カード画像・能力文 © Cygames, Inc.</span>
+      <a href={officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の出典（公式Deck Portal、新しいタブ）"}
+        className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
+        公式Deck Portal<ExternalLink size={12} aria-hidden="true" />
+      </a>
+    </p>
+  </>;
 }
 
 export function CardGallery({ cards }: { cards: SearchCard[] }) {
