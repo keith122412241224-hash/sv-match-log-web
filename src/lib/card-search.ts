@@ -1,9 +1,12 @@
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 
-export type SearchCard = {
-  id: number; name: string; reading: string; leader: number; cost: number; kind: number;
-  rarity: number; pack: number; atk: number; life: number; rotation: boolean; token: boolean;
-  tribes: string[]; keywords: string[]; starter: boolean;
+export type CardAbilities = { ability: string; evolvedAbility: string | null };
+type CardStats = { cost: number; atk: number; life: number };
+
+export type SearchCard = CardAbilities & CardStats & {
+  id: number; name: string; reading: string; leader: number; kind: number;
+  rarity: number; pack: number; rotation: boolean; token: boolean;
+  tribes: string[]; keywords: string[]; starter: (CardAbilities & CardStats) | null;
 };
 
 export const leaders = ["ニュートラル", ...SHADOWVERSE_CLASSES];

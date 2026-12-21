@@ -17,6 +17,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "src/data/card-index.json"
 KIND = {1: 1, 4: 2, 2: 3, 3: 3}
 RUBY = re.compile(r"<ruby\b[^>]*>([^<>]+)<rt>([^<>]+)</rt></ruby>")
 TAG = re.compile(r"<color=Keyword>([^<>]+)</color>")
+FORMAT = re.compile(r"<(?:color=Keyword|/color|/?s?ev|ridx=\d+|/ridx)>")
 PAGE = 30
 
 
@@ -51,6 +52,35 @@ def page(path):
     return data
 
 
+def ability_text(stage):
+    raw = stage["skill_text"]
+    check(isinstance(raw, str), "Missing ability text")
+    # Retain the numbered choices and evolution conditions inside the tags.
+    # A rule starts a new paragraph, while ordinary line breaks stay in place.
+    text = FORMAT.sub("", raw.replace("\r\n", "\n"))
+    text = re.sub(r"\n?<hr>\n?", "\n\n", text).strip()
+    check(not re.search(r"[<>]", text) and all(ch in "\n\u3000" or ch.isprintable() for ch in text),
+          "Unrecognized formatting in ability text")
+    check(not raw or text, "Ability text lost during normalization")
+    return text
+
+
+def abilities(common, evo):
+    text = ability_text(common)
+    evolved = None if evo == [] else ability_text(evo)
+    return {"ability": text, "evolvedAbility": evolved if evolved != text else None}
+
+
+def starter_variant(c):
+    if not flag(c["is_starter_ability_changed"]):
+        return None
+    other = c["starter_card"]
+    check(other["name"] == c["name"] and other["type"] == c["type"] and other["class"] == c["class"],
+          "Mismatched starter card")
+    return {"cost": integer(other["cost"]), "atk": integer(other["atk"]), "life": integer(other["life"]),
+            **abilities(other, other["evo"])}
+
+
 def project(detail, card_id, packs, tribes, skills):
     c = detail["common"]
     check(integer(c["card_id"], 1, 2**53 - 1) == card_id, "Card ID mismatch")
@@ -62,8 +92,7 @@ def project(detail, card_id, packs, tribes, skills):
     check(str(pack) in packs and (pack == 90000) == token, f"Unknown pack for {card_id}")
     check(isinstance(c["tribes"], list), f"Missing tribes for {card_id}")
     traits = [label(tribes[str(t)]) for t in c["tribes"] if integer(t) != 0]
-    # Some skill names (e.g. 証拠) occur outside <color> tags. Preserve only
-    # allowlisted labels, never the ability text, markup or referenced card names.
+    # Keep keyword matching independent of the display text and starter variant.
     stages = [c] if detail["evo"] == [] else [c, detail["evo"]]
     words = (w for stage in stages for w in TAG.findall(stage["skill_text"]) if w in skills)
     keywords = list(dict.fromkeys(words))
@@ -77,7 +106,7 @@ def project(detail, card_id, packs, tribes, skills):
         "rarity": integer(c["rarity"], 1, 4), "pack": pack,
         "atk": integer(c["atk"]), "life": integer(c["life"]),
         "rotation": flag(c["is_include_rotation"]), "token": token, "tribes": traits,
-        "keywords": keywords, "starter": flag(c["is_starter_ability_changed"]),
+        "keywords": keywords, **abilities(c, detail["evo"]), "starter": starter_variant(c),
     }
 
 

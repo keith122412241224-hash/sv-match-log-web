@@ -119,8 +119,8 @@ export function CardSearch() {
       <button className="mx-auto block min-h-11 text-sm font-semibold underline" type="button" onClick={reset}>すべての条件を解除</button>
     </div>}
     <div className="text-xs leading-6 text-muted">
-      <p>カード画像 © Cygames, Inc.　出典 <a href={officialList} target="_blank" rel="noopener noreferrer" className="font-bold underline">公式Deck Portal</a></p>
-      <p>能力の検索対象は進化後を含むキーワードです。最新の能力や使用条件はカードを開いて公式情報をご確認ください。</p>
+      <p>カード画像・能力文 © Cygames, Inc.　出典 <a href={officialList} target="_blank" rel="noopener noreferrer" className="font-bold underline">公式Deck Portal</a></p>
+      <p>能力は「進化時」「超進化時」などのキーワードで検索できます。</p>
     </div>
   </div>;
 }
