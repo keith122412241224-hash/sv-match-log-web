@@ -10,3 +10,6 @@ out/
 .DS_Store
 *.tsbuildinfo
 dev-*.log
+
+# Expanded locally from assets/card-images at build time
+/public/card-images/

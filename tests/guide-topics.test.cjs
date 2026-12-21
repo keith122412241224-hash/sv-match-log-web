@@ -31,7 +31,7 @@ test("guide links point to public destinations or the matching member screens", 
     const html = renderToStaticMarkup(await GuidePage());
     mock.mock.restore();
     const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-    for (const href of ["/?view=tier#public-tier-heading", "/matchups", "/meta"]) assert.ok(links.includes(href), href);
+    for (const href of ["/?view=tier#public-tier-heading", "/matchups", "/meta", "/cards"]) assert.ok(links.includes(href), href);
     const member = user?.is_anonymous === false;
     assert.ok(links.includes(member ? "/environment/reports" : "/reports"));
     for (const href of ["/analysis", "/matches", "/matrix", "/environment?tab=review", "/environment", "/decks", "/environment/reports"]) {

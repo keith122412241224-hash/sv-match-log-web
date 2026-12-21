@@ -10,13 +10,14 @@ const render = (component, props) => renderToStaticMarkup(React.createElement(co
 const links = html => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
 
 test("public header exposes free sections and exactly one active section", () => {
-  for (const current of ["/meta", "/matchups", "/reports"]) {
+  for (const current of ["/meta", "/matchups", "/reports", "/cards"]) {
     const html = render(PublicHeader, { member: false, current });
-    for (const href of ["/guest", "/login", "/login?mode=signup", "/meta", "/matchups", "/reports", "/?view=tier#public-tier-heading"]) {
+    for (const href of ["/guest", "/login", "/login?mode=signup", "/meta", "/matchups", "/reports", "/cards", "/?view=tier#public-tier-heading"]) {
       assert.ok(links(html).includes(href), href);
     }
     assert.deepEqual(links(html.match(/<a [^>]*aria-current="page"[^>]*>/g).join("")), [current]);
     assert.match(html, /環境相性表/);
+    assert.match(html, /aria-label="カード検索"/);
   }
 });
 

@@ -8,7 +8,7 @@ import { RankBadge } from "@/components/RankBadge";
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
 import Link from "next/link";
-import { BookOpen, ListPlus, Trophy } from "lucide-react";
+import { BookOpen, ListPlus, Search, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DeckWithClassIcon } from "@/components/ClassIcon";
 import { EnvironmentFilter } from "@/components/EnvironmentFilter";
@@ -72,6 +72,10 @@ export default async function HomePage({
                   <Trophy size={16} aria-hidden="true" />最新Tier表（会員向け総合環境評価）
                 </Link>
               )}
+              <Link prefetch={false} href="/cards"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline">
+                <Search size={16} aria-hidden="true" />カード検索
+              </Link>
             </div>
             <p className="mt-1 text-sm text-muted">
               {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を表示しています。` : "環境を作成すると戦績を表示できます。"}

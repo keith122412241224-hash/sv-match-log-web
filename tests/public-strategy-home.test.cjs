@@ -10,6 +10,7 @@ const server = require("../src/lib/supabase/server");
 const archive = require("../src/lib/public-reports");
 const { counterpicks, matchingMatrix, relatedReport } = require("../src/lib/public-counterpicks");
 const { PublicEncounterCard } = require("../src/components/environment/PublicEncounterCard");
+const actions = require("../src/components/matches/MatchActions");
 
 const environment = { id: "current", name: "調整後", created_at: "2026-11-26T00:00:00Z" };
 const edition = {
@@ -60,7 +61,7 @@ test("logged-out home uses only public releases, Tier 1, TOP3 and two recent rep
   const tier = html.split('aria-labelledby="public-tier-heading"')[1].split("</section>")[0];
   assert.match(tier, /候補B/);
   assert.doesNotMatch(tier, /候補A/);
-  for (const path of ["/?view=tier#public-tier-heading", "/meta", "/matchups", "/reports", "/guest?tab=input",
+  for (const path of ["/?view=tier#public-tier-heading", "/meta", "/matchups", "/reports", "/cards", "/guest?tab=input",
     "/guest", "/login", "/login?mode=signup", "/guide", "/reports/second"]) assert.ok(html.includes('href="' + path + '"'), path);
   assert.doesNotMatch(html, /\/reports\/third|更新遅延/);
   assert.equal(list.mock.callCount(), 1);
@@ -145,6 +146,24 @@ test("members keep their personal dashboard and the complete Tier shortcut", asy
   assert.match(html, /最新Tier表（一般公開）/);
   assert.match(html, /会員ホームに戻る/);
   assert.doesNotMatch(html, /よく当たる相手と対策|無料登録|ゲストで試す/);
+});
+
+test("card search stays available from member and guest homes", async t => {
+  // Match editing needs a mounted Next router. Render only its children in this link test.
+  t.mock.method(actions, "MatchActionsProvider", ({ children }) => children);
+  const user = { is_anonymous: false };
+  mockPublic(t, user);
+  t.mock.method(data, "getEnvironments", async () => [environment]);
+  t.mock.method(data, "getHomeDashboard", async () => ({ summary: { total: 0 }, recent: [] }));
+  t.mock.method(data, "getActiveArchetypes", async () => []);
+  for (const anonymous of [false, true]) {
+    user.is_anonymous = anonymous;
+    const html = await render((await home()).props.children);
+    assert.match(html, /href="\/cards"/);
+    assert.equal(html.includes('href="/environment?tab=review"'), !anonymous);
+  }
+  const guest = await render(Guest({ searchParams: Promise.resolve({}) }));
+  assert.equal((guest.match(/href="\/cards"/g) || []).length, 1);
 });
 
 test("the guest input shortcut is opt-in", async t => {

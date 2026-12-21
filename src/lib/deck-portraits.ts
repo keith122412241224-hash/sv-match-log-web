@@ -48,3 +48,9 @@ export function deckPortrait(name: string, className?: string | null) {
   if (!portrait || (className && className !== portrait.leader)) return null;
   return portrait;
 }
+
+// Only cards with a reviewed, locally installed portrait get a deck association.
+export function representativeDeck(id: number) {
+  for (const [name, entry] of portraits) if (entry.card === id) return name;
+  return undefined;
+}
