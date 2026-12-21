@@ -9,7 +9,12 @@ const { PGlite } = require(process.env.PGLITE_MODULE ||
 const { deckTrend } = require("../src/lib/environment-dashboard");
 const { parseEnvironmentDashboardV4, buildEnvironmentViewV4 } = require("../src/lib/environment-dashboard-v4");
 const { RANK_ATOMS } = require("../src/lib/rank-selection");
-const migration = name => fs.readFileSync(path.join(__dirname, "../supabase/migrations", name + ".sql"), "utf8");
+const migrations = path.join(__dirname, "../supabase/migrations");
+const migration = name => fs.readFileSync(path.join(migrations, name + ".sql"), "utf8");
+const ratesFiles = fs.readdirSync(migrations).filter(file => /^\d{14}_public_meta_movement_rates\.sql$/.test(file));
+assert.equal(ratesFiles.length, 1);
+const ratesSql = fs.readFileSync(path.join(migrations, ratesFiles[0]), "utf8");
+const rollbackRates = fs.readFileSync(path.join(__dirname, "../docs/rollback-public-meta-movement-rates.sql"), "utf8");
 
 test("public meta trends use only eligible aggregate windows", async t => {
   const db = new PGlite();
@@ -92,6 +97,24 @@ test("public meta trends use only eligible aggregate windows", async t => {
     assert.deepEqual(Object.keys(trends).sort(), ["comparison", "history"]);
   });
 
+  const rates = (name, previousRate, currentRate) => ({ name, previousRate, currentRate });
+  await t.test("upgrade, rollback and reapply replace warm cache entries without changing ranks or history", async () => {
+    const legacy = await read();
+    await db.exec(ratesSql);
+    const updated = await read();
+    assert.deepEqual(updated, { ...legacy, trends: { ...legacy.trends, comparison: {
+      previousStart: legacy.trends.comparison.previousStart,
+      increases: [rates("A",10,15), rates("B",10,14), rates("C",10,14)],
+      decreases: [rates("E",10,5), rates("F",10,6), rates("G",10,6)]
+    } } });
+    assert.ok(updated.trends.comparison.decreases.every(row =>
+      !updated.encounters.some(deck => deck.name === row.name)));
+    await db.exec(rollbackRates);
+    assert.deepEqual(await read(), legacy);
+    await db.exec(ratesSql);
+    assert.deepEqual(await read(), updated);
+  });
+
   await t.test("member v4 and public data agree on all ranks, both windows and both directions", async () => {
     const environment = (await db.query("select id from public.environments where name='Current'")).rows[0].id;
     const aggregate = () => db.query(
@@ -111,9 +134,8 @@ test("public meta trends use only eligible aggregate windows", async t => {
     assert.deepEqual(pub.encounters, member.encounters.map(d => ({ name:d.name, rate:d.encounterRate })));
     assert.deepEqual(pub.wins, member.wins.map(d => ({ name:d.name, rate:d.winRate })));
     for (const direction of ["increases", "decreases"]) {
-      assert.deepEqual(comparison[direction], member[direction].map(d => ({
-        name:d.name, delta:Number(d.trend.delta.toFixed(1))
-      })));
+      assert.deepEqual(comparison[direction], member[direction].map(d =>
+        rates(d.name, Number(d.trend.previous.toFixed(1)), Number(d.trend.current.toFixed(1)))));
     }
   });
 
@@ -126,7 +148,7 @@ test("public meta trends use only eligible aggregate windows", async t => {
         assert.deepEqual(await read(), expected);
         await assert.rejects(db.query("select * from public.matches"), { code:"42501" });
         await assert.rejects(db.query("select * from private.public_meta_cache"), { code:"42501" });
-        assert.doesNotMatch(JSON.stringify(expected), /user_id|contributors|deckId|[a-f0-9]{8}-[a-f0-9]{4}-/);
+        assert.doesNotMatch(JSON.stringify(expected), /delta|user_id|contributors|deckId|[a-f0-9]{8}-[a-f0-9]{4}-/);
       } finally {
         await db.exec("reset role");
       }
@@ -141,7 +163,18 @@ test("public meta trends use only eligible aggregate windows", async t => {
     const fresh = await read();
     assert.equal(fresh.totalMatches, 250);
     assert.equal(fresh.trends.history[0][6], 32);
-    assert.equal(fresh.trends.comparison.increases[0].delta, 22);
+    assert.deepEqual(fresh.trends.comparison.increases[0], rates("A",10,32));
+  });
+
+  await t.test("each percentage uses its own denominator and ranking precedes display rounding", async () => {
+    await reset();
+    await add("200 hours", { A:7, B:4, C:21, "-":13 }); // 45 matches
+    await add("100 hours", { A:7, B:5, C:11, "-":7 }); // 30 matches
+    const { comparison } = (await read()).trends;
+    // Both gains equal 7/90 before rounding, so A wins the tie by ID.
+    // Reconstructing the previous rate from 23.3 minus 7.8 would produce 15.5.
+    assert.deepEqual(comparison.increases, [rates("A",15.6,23.3), rates("B",8.9,16.7)]);
+    assert.deepEqual(comparison.decreases, [rates("C",46.7,36.7)]);
   });
 
   await t.test("history keeps gaps for suppressed prefixes and ranks outside TOP5", async () => {
@@ -162,7 +195,7 @@ test("public meta trends use only eligible aggregate windows", async t => {
     await add("100 hours", current, { B:2 });
     const snap = await read();
     assert.deepEqual(snap.encounters.map(d => d.name), ["A"]);
-    assert.deepEqual(snap.trends.comparison.increases, [{ name:"A", delta:5 }]);
+    assert.deepEqual(snap.trends.comparison.increases, [rates("A",10,15)]);
     assert.deepEqual(snap.trends.comparison.decreases, []);
     await reset();
     await add("1 hour", { A:40 }, { A:2 });
@@ -180,9 +213,9 @@ test("public meta trends use only eligible aggregate windows", async t => {
       const { comparison } = (await read()).trends;
       if (member.state === "insufficient") assert.equal(comparison, null);
       else {
-        const delta = Number(member.delta.toFixed(1));
-        assert.deepEqual(comparison.increases, member.state === "increase" ? [{ name:"A", delta }] : []);
-        assert.deepEqual(comparison.decreases, member.state === "increase" ? [{ name:"B", delta:-delta }] : []);
+        const prior = Number(member.previous.toFixed(1)), now = Number(member.current.toFixed(1));
+        assert.deepEqual(comparison.increases, member.state === "increase" ? [rates("A",prior,now)] : []);
+        assert.deepEqual(comparison.decreases, member.state === "increase" ? [rates("B",now,prior)] : []);
       }
     }
   });
@@ -214,6 +247,7 @@ test("public meta trends use only eligible aggregate windows", async t => {
 
   await t.test("rollback removes cached extensions and restores the original RPC under anon", async () => {
     await db.exec("update public.environments set allow_match_input = false where name = 'Next'");
+    await db.exec(rollbackRates);
     const { trends, ...currentOnly } = await read();
     assert.ok(trends.history.length);
     await db.exec(fs.readFileSync(path.join(__dirname, "../docs/rollback-public-meta-trends.sql"), "utf8"));

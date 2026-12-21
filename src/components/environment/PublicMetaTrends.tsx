@@ -6,7 +6,6 @@ import type { PublicComparison, PublicMovement, PublicRank } from "@/lib/public-
 import { formatJstDateTime } from "@/lib/utils";
 
 type Points = (number | null)[];
-const pointLabel = (delta: number) => (delta > 0 ? "＋" : "−") + Math.abs(delta).toFixed(1) + "ポイント";
 const panel = "min-w-0 self-start overflow-hidden rounded-xl border border-slate-200 bg-white";
 
 function TrendLine({ values, dates }: { values: Points; dates?: string[] }) {
@@ -44,13 +43,16 @@ function TrendLine({ values, dates }: { values: Points; dates?: string[] }) {
 }
 
 function History({ dates, values }: { dates: string[]; values: Points }) {
-  const delta = values[0] === null || values[6] === null ? null : values[6] - values[0];
   return <div className="mx-2 border-t border-slate-200 pb-3 pt-3 min-[390px]:mx-3">
-    <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
       <b>遭遇率の推移</b>
-      {delta !== null && <span className="font-bold text-emerald-700">
-        {dates[0]}比　{delta === 0 ? "変化なし" : pointLabel(delta)}
-      </span>}
+      {values[0] !== null && values[6] !== null && <p className="flex items-baseline gap-1 tabular-nums">
+        <span className="text-muted">{dates[0]}</span>
+        <b>{formatEnvironmentPercent(values[0])}</b>
+        <span aria-hidden="true">→</span>
+        <span className="text-muted">{dates[6]}</span>
+        <b className="text-emerald-700">{formatEnvironmentPercent(values[6])}</b>
+      </p>}
     </div>
     <TrendLine values={values} dates={dates} />
     <p className="text-xs leading-relaxed text-slate-600">
@@ -93,15 +95,25 @@ function Changes({ rows, increase }: { rows: PublicMovement[]; increase: boolean
   const Icon = increase ? TrendingUp : TrendingDown;
   const color = increase ? "text-emerald-700" : "text-sky-800";
   return <section className={panel + " px-3"}>
-    <h3 className="flex items-center gap-2 py-3 font-bold">
-      <Icon size={20} aria-hidden="true" className={color} />{increase ? "増加 TOP3" : "減少 TOP3"}
-    </h3>
-    {rows.length ? <ol>{rows.map(({ name, delta }, i) => (
-      <li key={i} className="flex min-h-14 items-center gap-2 border-t border-slate-200 py-2 text-xs font-semibold min-[390px]:text-sm">
-        <span className="w-3 shrink-0 text-center text-muted">{i + 1}</span>
-        <span className="shrink-0" aria-hidden="true"><DeckIcon name={name} size={28} /></span>
+    <div className="flex flex-wrap items-center justify-between gap-1 py-3">
+      <h3 className="flex items-center gap-2 font-bold">
+        <Icon size={20} aria-hidden="true" className={color} />{increase ? "増加 TOP3" : "減少 TOP3"}
+      </h3>
+      {rows.some(row => row.previousRate !== undefined) && <span className="text-xs text-muted">前回 → 今回</span>}
+    </div>
+    {rows.length ? <ol>{rows.map(({ name, previousRate, currentRate }, i) => (
+      <li key={i} className="grid min-h-14 grid-cols-[0.75rem_1.75rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-t border-slate-200 py-2 text-sm font-semibold min-[375px]:grid-cols-[0.75rem_1.75rem_minmax(0,1fr)_auto]">
+        <span className="text-center text-muted">{i + 1}</span>
+        <span aria-hidden="true"><DeckIcon name={name} size={28} /></span>
         <DeckLabel name={name} className={deckPortrait(name)?.leader} />
-        <strong className={"ml-auto shrink-0 tabular-nums " + color}>{pointLabel(delta)}</strong>
+        {previousRate !== undefined && currentRate !== undefined &&
+          <span className="col-start-3 flex items-center gap-1 whitespace-nowrap tabular-nums min-[375px]:col-start-4">
+            <span className="sr-only">前回 </span>
+            <span className="text-muted">{formatEnvironmentPercent(previousRate)}</span>
+            <span aria-hidden="true" className="text-muted">→</span>
+            <span className="sr-only">今回 </span>
+            <strong className={color}>{formatEnvironmentPercent(currentRate)}</strong>
+          </span>}
       </li>
     ))}</ol> : <p className="pb-4 text-sm text-muted">掲載条件を満たすデッキはありません。</p>}
   </section>;
@@ -118,7 +130,7 @@ export function PublicMovements({ comparison, start, end }: {
         <p>今回　{short(start)} ～ {short(end)} JST</p>
         <p>前回　{short(comparison.previousStart)} ～ {short(start)} JST</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Changes rows={comparison.increases} increase />
         <Changes rows={comparison.decreases} increase={false} />
       </div>

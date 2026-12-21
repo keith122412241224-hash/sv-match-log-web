@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { DeckIcon, DeckLabel } from "@/components/ClassIcon";
 import { PublicEncounterTrends, PublicMovements } from "@/components/environment/PublicMetaTrends";
 import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmentPage";
@@ -46,16 +47,35 @@ export default async function MetaPage() {
       <Ranking title="勝率 TOP5" rows={snapshot.wins} />
     </div>}
     {snapshot && trends && <PublicMovements comparison={trends.comparison} start={snapshot.periodStart} end={snapshot.periodEnd} />}
-    <section className="space-y-2 text-sm leading-7 text-muted">
-      <h2 className="text-lg font-bold text-ink">集計方法と掲載条件</h2>
-      <p>対象は現在入力できる最新環境の全ランクです。30分単位の締め時刻を含めず直近7日間を集計し、環境開始・能力調整の境界で区切ります。集計終了時刻を迎えた環境では、その環境の全期間を使います。</p>
-      <p>遭遇率は、そのデッキと当たった回数を未分類の相手も含む総対戦数で割った割合です。勝率は使用側・相手側それぞれの視点で数えた勝利の割合です。同じデッキ同士の対戦は1勝1敗として数えます。</p>
-      {trends && <>
-        <p>推移は、今回の遭遇率上位デッキについて、直近7日分を各日の同時刻で再集計します。各時点で公開条件を満たすTOP5の値だけを表示し、値のない日は線をつなぎません。過去の戦績を訂正するとグラフも変わります。</p>
-        <p>増加・減少は、今回とその直前の7日間にそれぞれ30戦以上あるときに比較します。TOP5に限らず、両期間で相手として登場したデッキのうち、遭遇率が0.5ポイント以上変わったものを変化の大きい順に掲載します。比較には両期間とも、その相手との対戦を登録した人が3人以上必要です。</p>
-      </>}
-      <p>勝率の掲載対象は、そのデッキが登場した登録戦績が10戦以上のものです。同じデッキ同士でも条件判定は1戦です。同率は勝率表では登録戦績の多い順、さらに並ぶ場合と遭遇率表では共通デッキID順です。</p>
-      <p>各順位に3人以上の登録者の戦績が含まれる範囲を上位から掲載します。未分類デッキは順位に含めません。投稿された対戦の集計のため、ゲーム全体の分布とは差があります。</p>
-    </section>
+    <details className="group min-w-0 rounded-xl border border-slate-200 bg-white text-sm">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-bold focus-visible:outline-offset-[-3px] [&::-webkit-details-marker]:hidden">
+        集計方法と掲載条件
+        <ChevronDown aria-hidden="true" size={18} className="shrink-0 text-muted group-open:rotate-180" />
+      </summary>
+      <dl className="mx-4 space-y-3 border-t border-slate-200 py-4 leading-6 text-muted">
+        <div>
+          <dt className="font-bold text-ink">集計期間</dt>
+          <dd>最新環境の全ランクを対象に、30分ごとの締め時刻の直前まで、最長7日間を集計します。環境開始や能力調整の前の対戦は含めません。集計終了後はその環境の全期間が対象です。</dd>
+        </div>
+        <div>
+          <dt className="font-bold text-ink">遭遇率</dt>
+          <dd>そのデッキと当たった回数を、未分類の相手も含む総対戦数で割った割合です。</dd>
+          {trends && <dd>グラフは各日の同時刻にさかのぼり、公開できる上位5件の値を表示します。掲載のない日は線をつなぎません。戦績の訂正は過去の値にも反映されます。</dd>}
+        </div>
+        <div>
+          <dt className="font-bold text-ink">勝率</dt>
+          <dd>自分と相手の両方の視点で勝率を計算し、10戦以上に登場したデッキを掲載します。同じデッキ同士の対戦は1勝1敗、掲載条件では1戦と数えます。</dd>
+        </div>
+        {trends && <div>
+          <dt className="font-bold text-ink">増加・減少</dt>
+          <dd>前後の7日間に各30戦以上あり、両期間ともその相手との対戦を3人以上が登録したデッキが対象です。TOP5圏外も含め、小さな変化を除き、丸める前の遭遇率の変化が大きい順に掲載します。</dd>
+        </div>}
+        <div>
+          <dt className="font-bold text-ink">ランキングの掲載条件</dt>
+          <dd>上位から順に、登録者が3人未満の順位以降は掲載しません。未分類のデッキは対象外です。同率のときは勝率表では対戦数が多い順、さらに同じ場合と遭遇率表ではデッキID順です。</dd>
+          <dd className="mt-2">投稿された戦績の集計なので、ゲーム全体の分布とは差があります。</dd>
+        </div>
+      </dl>
+    </details>
   </PublicEnvironmentPage>;
 }
