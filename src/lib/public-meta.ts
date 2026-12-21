@@ -2,7 +2,7 @@ import { timestampMicros } from "@/lib/postgres-timestamp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type PublicRank = { name: string; rate: number };
-export type PublicMovement = { name: string; delta: number };
+export type PublicMovement = { name: string; previousRate?: number; currentRate?: number };
 export type PublicComparison = { previousStart: string; increases: PublicMovement[]; decreases: PublicMovement[] };
 export type PublicTrends = { history: (number | null)[][]; comparison: PublicComparison | null };
 type Snapshot = {
@@ -20,13 +20,29 @@ function ranking(value: unknown, minimum: number): PublicRank[] {
   });
 }
 
-function movements(value: unknown, sign: 1 | -1): PublicMovement[] {
+const displayedRate = (rate: unknown): rate is number =>
+  typeof rate === "number" && rate >= 0 && rate <= 100 && Number.isInteger(rate * 10);
+
+function movements(value: unknown, sign: 1 | -1, encounters: PublicRank[]): PublicMovement[] {
   if (!Array.isArray(value) || value.length > 3) throw new Error("Invalid changes");
   return value.map((row, i) => {
-    if (!row || typeof row.name !== "string" || !row.name.trim() || !Number.isFinite(row.delta) ||
+    if (!row || typeof row.name !== "string" || !row.name.trim()) throw new Error("Invalid deck");
+    const { name, previousRate, currentRate } = row;
+    if ("previousRate" in row || "currentRate" in row) {
+      if (!displayedRate(previousRate) || !displayedRate(currentRate) ||
+          (currentRate * 10 - previousRate * 10) * sign < 5) throw new Error("Invalid rates");
+      // Preserve the server's order based on unrounded changes. Match the headline
+      // display at half-tenth ties, where JS and PostgreSQL can round differently.
+      const rank = encounters.find(r => r.name === name);
+      if (rank && Math.abs(rank.rate - currentRate) > 0.05000001) throw new Error("Inconsistent rate");
+      return { name, previousRate, currentRate: rank ? Number(rank.rate.toFixed(1)) : currentRate };
+    }
+    // During the application-first rollout the old RPC only has a rounded
+    // difference. Never infer a prior observation from it.
+    if (!Number.isFinite(row.delta) ||
         row.delta * sign < 0.5 || row.delta * sign > 100 || !Number.isInteger(row.delta * 10) ||
         (i > 0 && row.delta * sign > value[i - 1].delta * sign)) throw new Error("Invalid change");
-    return { name: row.name, delta: row.delta };
+    return { name };
   });
 }
 
@@ -58,7 +74,8 @@ function parseTrends(raw: unknown, snapshot: Snapshot): PublicTrends | undefined
       "previousStart" in c && typeof c.previousStart === "string" && "increases" in c && "decreases" in c) {
     try {
       if (end - timestampMicros(c.previousStart) === week * BigInt(2)) {
-        comparison = { previousStart: c.previousStart, increases: movements(c.increases, 1), decreases: movements(c.decreases, -1) };
+        comparison = { previousStart: c.previousStart, increases: movements(c.increases, 1, snapshot.encounters),
+          decreases: movements(c.decreases, -1, snapshot.encounters) };
       }
     } catch { /* Ignore invalid comparisons without losing valid daily samples. */ }
   }
