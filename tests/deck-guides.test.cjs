@@ -1,0 +1,91 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { guides } = require("@/data/deck-guides");
+const { cards } = require("@/data/card-index.json");
+const { guideNames, guideSlugs, guideHref } = require("@/lib/deck-guide-paths");
+const { guideStats, guideReports, guideTier } = require("@/lib/deck-guide-data");
+const { deckPortrait } = require("@/lib/deck-portraits");
+const { leaders } = require("@/lib/card-search");
+const { splitCardNames } = require("@/lib/card-mentions");
+
+test("only exact named decks of the correct class lead to the 24 distinct guides", () => {
+  assert.deepEqual(Object.keys(guides).sort(), [...guideNames].sort());
+  assert.equal(new Set(Object.values(guideSlugs)).size, 24);
+  for (const name of guideNames) {
+    assert.match(guideHref({ name, className: deckPortrait(name).leader }), /^\/deck-guides\/[a-z-]+$/);
+  }
+  for (const name of ["constructor", "未分類", "実験体ウィッチ ", "融合AF", "兎ビショップ改"]) {
+    assert.equal(guideHref({ name }), null);
+  }
+  assert.equal(guideHref({ name: "兎ビショップ", className: "エルフ" }), null);
+});
+
+for (const [name, guide] of Object.entries(guides)) {
+  test(name + " has exactly the 40 cards listed on Deck Portal and a playable opening", () => {
+    const leader = deckPortrait(name).leader;
+    const portal = new URL(guide.portal);
+    assert.equal(portal.origin + portal.pathname, "https://shadowverse-wb.com/ja/deck/detail/");
+    const [version, cls, ...encoded] = portal.searchParams.get("hash").split(".");
+    assert.equal(version, "1");
+    assert.equal(leaders[Number(cls)], leader);
+    assert.equal(encoded.length, 40);
+    const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+    const expected = encoded.map(token => [...token].reduce((n, char) => n * 64 + alphabet.indexOf(char), 0));
+    const list = guide.recipe.flatMap(([id, copies]) => Array(copies).fill(id));
+    assert.deepEqual(list.sort(), expected.sort());
+    assert.equal(new Set(list).size, guide.recipe.length);
+    const names = new Set();
+    for (const [id, copies] of guide.recipe) {
+      const c = cards.find(c => c.id === id);
+      assert.ok(c && !c.token && (c.leader === 0 || leaders[c.leader] === leader));
+      assert.ok(copies >= 1 && copies <= 3 && !names.has(c.name));
+      names.add(c.name);
+      assert.ok(guide.historical || c.rotation, c.name);
+    }
+    if (guide.historical) assert.match(guide.note, /対象外/);
+    assert.ok(guide.mulligan.length >= 2 && guide.refs.length && guide.summary.length >= 30);
+    for (const [id, reason] of guide.mulligan) assert.ok(list.includes(id) && reason.length >= 16);
+    assert.equal(guide.turns.length, 3);
+    assert.ok(guide.counters.length >= 2);
+    for (const url of [guide.source, guide.image, ...guide.refs.map(r => r[1])]) assert.equal(new URL(url).protocol, "https:");
+    for (const text of [guide.summary, ...guide.turns, ...guide.counters]) {
+      assert.ok(text.length >= 25);
+      assert.equal(splitCardNames(text).map(v => typeof v === "string" ? v : v.label).join(""), text);
+    }
+  });
+}
+
+const name = "兎ビショップ";
+const decks = ["実験体ウィッチ", name, "コンボエルフ", "ランプドラゴン", "海賊ロイヤル"].map((n, deckId) =>
+  ({ deckId, name: n, className: deckPortrait(n).leader, tier: 1 }));
+const release = { environmentName: "テスト", publishedAt: "pub", periodStart: "start", periodEnd: "end", decks };
+const matrix = { ...release, ratings: [[null, 2, 0, 1, null], [-2, null, 0, 1, null]] };
+const meta = { environmentName: "テスト", snapshot: { periodStart: "short", periodEnd: "latest",
+  totalMatches: 100, wins: [{ name, rate: 0 }], encounters: [{ name: "別デッキ", rate: 25 }] } };
+
+test("rankings have their own period, true zero survives, mirror and unpublished pairs stay hidden", () => {
+  const { tier, rows, publication, ranking } = guideStats(name, release, meta, matrix);
+  assert.equal(tier, 1);
+  assert.equal(ranking.from, "short");
+  assert.equal(publication.from, "start");
+  assert.deepEqual(ranking.win, { rank: 1, rate: 0 });
+  assert.equal(ranking.encounter, null);
+  assert.deepEqual(rows.map(r => [r.deck.name, r.rating]), [["ランプドラゴン", 1], ["コンボエルフ", 0], ["実験体ウィッチ", -2]]);
+});
+
+test("no joins across publication changes, old environments or ambiguous deck names", () => {
+  for (const k of ["environmentName", "publishedAt", "periodStart", "periodEnd"]) {
+    assert.deepEqual(guideStats(name, release, meta, { ...matrix, [k]: "changed" }).rows, []);
+  }
+  const changed = guideStats(name, release, { ...meta, environmentName: "新環境" }, matrix);
+  assert.equal(changed.tier, null);
+  assert.deepEqual(changed.rows, []);
+  assert.equal(guideTier(name, { ...release, decks: [...decks, decks[1]] }), null);
+  assert.equal(guideTier(name, { ...release, decks: [{ name, className: "エルフ", tier: 1 }] }), null);
+  assert.deepEqual(guideStats(name, release, meta, { ...matrix, decks: [...decks, decks[1]] }).rows, []);
+  assert.equal(guideStats(name, null, null, null).ranking, null);
+  assert.deepEqual(guideStats(name, null, meta, matrix).rows, []);
+  const report = { title: name, summary: "", environment: "テスト" };
+  assert.deepEqual(guideReports(name, [report, { ...report, environment: "旧" }, { ...report, title: "他" }], "テスト"), [report]);
+});

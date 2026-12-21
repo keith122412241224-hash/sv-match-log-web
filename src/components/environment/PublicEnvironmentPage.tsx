@@ -5,7 +5,7 @@ import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { PublicHeader } from "./PublicHeader";
 
 export function PublicEnvironmentPage({ title, description, related, current = "/reports", reportsIndex, children }: {
-  current?: "/matchups" | "/meta" | "/reports" | "/cards";
+  current?: "/matchups" | "/meta" | "/reports" | "/cards" | "/deck-guides";
   title: ReactNode; description: ReactNode; related: "/matchups" | "/meta"; reportsIndex?: boolean; children: ReactNode
 }) {
   return <div className="min-h-screen bg-surface text-ink">
