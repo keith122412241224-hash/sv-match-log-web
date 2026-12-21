@@ -1,4 +1,5 @@
 "use client";
+import { CardText } from "@/components/cards/CardText";
 import { useRef, useState } from "react";
 import { ReportArticle } from "@/components/environment/ReportArticle";
 import { jst } from "@/lib/environment-review/publication";
@@ -74,7 +75,7 @@ export function ReportWorkspace({ environment, edition, initial }: { environment
         {report.active && <button className={button} disabled={busy||dirty} onClick={()=>act("stop",report.edition)}>レポートを公開停止</button>}
       </div>
       {preview && <section aria-label="記事プレビュー" className="grid gap-4 border-t pt-4">
-        <h3 className="break-words text-2xl font-bold">{copy.title}</h3><p className="break-words">{copy.summary}</p>
+        <h3 className="break-words text-2xl font-bold"><CardText>{copy.title}</CardText></h3><p className="break-words"><CardText>{copy.summary}</CardText></p>
         <ReportArticle copy={copy} facts={report.facts} publishedAt={report.publishedAt}/></section>}
       <details><summary className="cursor-pointer">変更履歴</summary><ol>{report.history.map(h=><li key={h.revision}>
         改訂 {h.revision} ／ {actions[h.action]} ／ {jst(h.at)} JST</li>)}</ol></details>

@@ -1,3 +1,4 @@
+import { CardText } from "@/components/cards/CardText";
 import { getArticle } from "@/lib/editorial-server";
 import Image from "next/image";
 import { guideSlug, reportCover } from "@/lib/report-media";
@@ -35,7 +36,7 @@ export default async function ReportPage({params, searchParams}: Props & {search
   if (!r) notFound();
   const cover = reportCover(r);
   const query = await searchParams;
-  return <PublicEnvironmentPage title={r.title} description={r.summary} related="/meta">
+  return <PublicEnvironmentPage title={<CardText>{r.title}</CardText>} description={<CardText>{r.summary}</CardText>} related="/meta">
     {query.tab === "reports" && <Link prefetch={false} className="w-fit text-sm font-semibold underline" href={memberReportLinks(query).archive}>環境レポート一覧に戻る</Link>}
     {"blocks" in r ? <>
       <p className="text-sm text-muted"><time dateTime={r.publishedAt}>{jst(r.publishedAt)} JST</time> ／ 自由記事</p>

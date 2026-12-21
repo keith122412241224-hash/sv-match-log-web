@@ -1,3 +1,4 @@
+import { CardText } from "@/components/cards/CardText";
 import { guideSlug } from "@/lib/report-media";
 import Image from "next/image";
 
@@ -66,18 +67,18 @@ export function renderDeckGuide(slug: string, overview: string) {
       <h2 className="text-xl font-bold">強さ・流行度がSでも、コンボエルフをBにした理由</h2>
       <p>強さと流行度だけで選ぶと、先ほどの3デッキにコンボエルフを加えた4つがSです。コンボエルフをすでに持っているなら、今の環境でぜひ使いたいデッキです。</p>
       <Chart name="strength" />
-      <p>ただ、一から組むと6万エーテルを超えます。しかも「ミロク」の進化でPPを回復してコンボを伸ばす動きが、次のローテ落ちでできなくなります。これからエーテルを使うなら、この差が気になります。</p>
+      <p>ただ、一から組むと6万エーテルを超えます。しかも「<CardText>ミロク</CardText>」の進化でPPを回復してコンボを伸ばす動きが、次のローテ落ちでできなくなります。これからエーテルを使うなら、この差が気になります。</p>
     </section>
     <section className="min-w-0 space-y-4">
       <h2 className="text-xl font-bold">ローテ落ちで、どの動きができなくなる？</h2>
       <p>主力がほとんど残るデッキは「ほぼ無傷」、一部の動きが変わるなら「軽傷」。主力の代わりを探す必要があれば「重傷」、勝ち筋そのものが抜ける場合は「崩壊」としました。</p>
       <Chart name="rotation" />
-      <p>たとえば兎ビショップとクキシロビショップ。どちらも安く組めますが、動画の兎ビショップで落ちるカードは0枚。クキシロビショップはデッキの中心になる「クキシロ」が抜けます。</p>
+      <p>たとえば兎ビショップとクキシロビショップ。どちらも安く組めますが、動画の兎ビショップで落ちるカードは0枚。クキシロビショップはデッキの中心になる「<CardText>クキシロ</CardText>」が抜けます。</p>
       <h3 className="text-lg font-bold">クラス別に見る主な変更点</h3>
       <div className="divide-y rounded-md border px-4">
         {chapters.map(([name, seconds, text]) => <details key={name} className="py-3">
           <summary className="cursor-pointer font-semibold">{name}</summary>
-          <p className="mt-2">{text}</p>
+          <p className="mt-2"><CardText>{text}</CardText></p>
           <Chapter name="動画で見る" seconds={seconds} />
         </details>)}
       </div>

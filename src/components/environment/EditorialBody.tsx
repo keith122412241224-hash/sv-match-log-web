@@ -1,3 +1,4 @@
+import { CardText } from "@/components/cards/CardText";
 import Image from "next/image";
 import Link from "next/link";
 import { articleImageUrl, imageId, youtubeId, type ArticleContent } from "@/lib/editorial-article";
@@ -25,13 +26,13 @@ export function EditorialBody({ content, sources, preview = false }: {
     {content.blocks.map((block, index) => {
       switch (block.type) {
         case "heading":
-          return <h2 key={index} className="mt-3 border-l-4 border-emerald-600 pl-3 text-xl font-bold leading-snug">{block.text}</h2>;
+          return <h2 key={index} className="mt-3 text-balance border-l-4 border-emerald-600 pl-3 text-xl font-bold leading-snug"><CardText>{block.text}</CardText></h2>;
         case "text":
-          return <p key={index} className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{block.text}</p>;
+          return <p key={index} className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><CardText>{block.text}</CardText></p>;
         case "image":
           return <figure key={index} className="min-w-0 space-y-1">
             {picture(block.id, block.alt)}
-            {block.alt && <figcaption className="text-center text-sm leading-6 text-muted">{block.alt}</figcaption>}
+            {block.alt && <figcaption className="text-center text-sm leading-6 text-muted"><CardText>{block.alt}</CardText></figcaption>}
           </figure>;
         case "youtube": {
           const id = youtubeId(block.id);

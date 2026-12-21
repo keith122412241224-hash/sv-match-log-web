@@ -83,3 +83,16 @@ textarea {
     transform: translateX(110%) scaleX(0.35);
   }
 }
+
+/* Preserve the reading order and line height of article and ability text. */
+.card-mention {
+  @apply max-w-full cursor-pointer rounded-sm align-baseline font-semibold text-emerald-800 underline underline-offset-4 hover:bg-emerald-50 focus-visible:outline-emerald-700;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: inherit;
+}
+
+.card-mention[aria-busy="true"] {
+  cursor: progress;
+  text-decoration-style: dotted;
+}
