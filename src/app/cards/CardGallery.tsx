@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ExternalLink, ImageOff, Shield, Sword, X } from "lucide-react";
+import { ExternalLink, ImageOff, Shield, Sword, X, ZoomIn, ZoomOut } from "lucide-react";
 import catalog from "@/data/card-index.json";
-import { kinds, leaders, officialCard, rarities, type SearchCard } from "@/lib/card-search";
+import { kinds, leaders, officialCard, rarities, type CardAbilities, type SearchCard } from "@/lib/card-search";
 import { representativeDeck } from "@/lib/deck-portraits";
 
 const packs: Record<string, string> = catalog.packs;
 const nameCounts = new Map<string, number>();
 for (const { name } of catalog.cards) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
 
-function CardImage({ card, enlarged = false, defer = false }: { card: SearchCard; enlarged?: boolean; defer?: boolean }) {
+function CardImage({ card, size = "tile", defer = false }: { card: SearchCard; size?: "tile" | "compact" | "large"; defer?: boolean }) {
   const [failed, setFailed] = useState(false);
   const [visible, setVisible] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
@@ -29,19 +29,53 @@ function CardImage({ card, enlarged = false, defer = false }: { card: SearchCard
     return () => observer.disconnect();
   }, [defer, visible]);
   return <span ref={frame} className={"mx-auto block aspect-[318/412] " +
-    (enlarged ? "w-[min(58vw,34dvh,252px)]" : "w-[92%] max-w-[194px]")}>
+    (size === "large" ? "w-[min(68vw,42dvh,268px)]" : size === "compact" ? "w-full" : "w-[92%] max-w-[194px]")}>
     {failed ? <span className="flex h-full flex-col items-center justify-center gap-2 rounded-lg bg-slate-100 px-1 text-xs text-muted">
       <ImageOff size={24} aria-hidden="true" />画像を表示できません
     </span> :
       (!defer || visible) && <Image unoptimized src={"/card-images/" + card.id + ".webp"} width={318} height={412}
-        alt="" loading={enlarged ? "eager" : "lazy"} decoding="async" className="h-auto w-full object-contain"
+        alt="" loading={size === "tile" ? "lazy" : "eager"} decoding="async" className="h-auto w-full object-contain"
         onError={() => setFailed(true)} />}
   </span>;
+}
+
+function AbilityText({ text }: { text: string }) {
+  if (text === "") return <p className="text-sm text-muted">能力なし</p>;
+  return <div className="space-y-2 text-[15px] leading-[1.8] [overflow-wrap:anywhere]">
+    {text.split("\n\n").map((block, i) =>
+      <p key={i} className="whitespace-pre-wrap border-t border-slate-200 pt-2 first:border-0 first:pt-0">
+        {block.split(/(【[^【】\n]+】)/u).map((part, j) => j % 2
+          ? <strong key={j} className="text-emerald-800">{part}</strong> : part)}
+      </p>)}
+  </div>;
+}
+
+function Abilities({ value }: { value: CardAbilities }) {
+  return <>
+    {value.evolvedAbility !== null && <p className="text-sm font-bold">進化前</p>}
+    <AbilityText text={value.ability} />
+    {value.evolvedAbility !== null && <>
+      <p className="mt-2 text-sm font-bold">進化後</p>
+      <AbilityText text={value.evolvedAbility} />
+    </>}
+  </>;
+}
+
+function CardStats({ card, values }: { card: SearchCard; values: Pick<SearchCard, "cost" | "atk" | "life"> }) {
+  return <div className="flex flex-wrap gap-x-3 gap-y-1 font-semibold tabular-nums">
+    <span>コスト {values.cost}</span>
+    {card.kind === 1 && <>
+      <span className="inline-flex items-center gap-1 text-sky-800"><Sword size={15} aria-hidden="true" />攻撃力 {values.atk}</span>
+      <span className="inline-flex items-center gap-1 text-rose-700"><Shield size={15} aria-hidden="true" />体力 {values.life}</span>
+    </>}
+  </div>;
 }
 
 export function CardDetails({ card, dismiss }: { card: SearchCard; dismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const deck = representativeDeck(card.id);
+  const [zoom, setZoom] = useState(false);
+  const starter = card.starter;
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -61,40 +95,50 @@ export function CardDetails({ card, dismiss }: { card: SearchCard; dismiss: () =
         <X aria-hidden="true" size={21} />
       </button>
     </div>
-    <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4 text-sm">
-      <CardImage card={card} enlarged />
-      <p className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm font-semibold">
-        <span>{leaders[card.leader]}</span><span>{kinds[card.kind]}</span>
-        <span className="text-emerald-700">{card.token ? "トークン" : rarities[card.rarity]}</span>
-      </p>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-2 py-2 font-bold tabular-nums">
-        <span>コスト {card.cost}</span>
-        {card.kind === 1 && <>
-          <span className="inline-flex items-center gap-1 text-sky-800"><Sword size={16} aria-hidden="true" />攻撃力 {card.atk}</span>
-          <span className="inline-flex items-center gap-1 text-rose-700"><Shield size={16} aria-hidden="true" />体力 {card.life}</span>
-        </>}
+    <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-3 text-sm sm:p-4">
+      <div className={zoom ? "space-y-3" : "flex items-center gap-3"}>
+        <button type="button" onClick={() => setZoom(!zoom)} aria-label={zoom ? "画像を縮小" : "画像を拡大"}
+          className={"relative mx-auto block shrink-0 rounded-lg focus-visible:outline-emerald-700 " +
+            (zoom ? "w-fit" : "w-[33%] max-w-[120px]")}>
+          <CardImage card={card} size={zoom ? "large" : "compact"} />
+          <span className="absolute bottom-0 right-0 rounded-full border border-slate-200 bg-white p-1 text-ink shadow-sm">
+            {zoom ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+          </span>
+        </button>
+        <div className="flex-1 space-y-2 text-[13px]">
+          <p className="flex flex-wrap gap-x-2 gap-y-1 font-semibold">
+            <span>{leaders[card.leader]}</span><span>{kinds[card.kind]}</span>
+            <span className="text-emerald-700">{card.token ? "トークン" : rarities[card.rarity]}</span>
+          </p>
+          <CardStats card={card} values={card} />
+          {!!card.tribes.length && <p className="text-muted">{card.tribes.join("・")}</p>}
+        </div>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-5">
+      <section aria-label="カード能力" className="space-y-2">
+        <h3 className="text-sm font-bold">{starter ? "通常版の能力" : "能力"}</h3>
+        <Abilities value={card} />
+      </section>
+      {starter && <section aria-label="スターター版" className="space-y-2 rounded-lg bg-slate-50 p-3">
+        <h3 className="text-sm font-bold">スターター版</h3>
+        <CardStats card={card} values={starter} />
+        {starter.ability === card.ability && starter.evolvedAbility === card.evolvedAbility
+          ? <p className="text-sm text-muted">能力文は通常版と同じです。</p>
+          : <Abilities value={starter} />}
+      </section>}
+      {(!card.token || deck) && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-slate-200 pt-3 text-[13px] leading-5">
         {!card.token && <>
           <dt className="text-muted">収録</dt><dd>{packs[card.pack]}</dd>
           <dt className="text-muted">ローテーション</dt><dd>{card.rotation ? "対象" : "対象外"}</dd>
         </>}
-        {!!card.tribes.length && <><dt className="text-muted">タイプ</dt><dd>{card.tribes.join("・")}</dd></>}
         {deck && <><dt className="text-muted">SVMLの代表カード</dt><dd>{deck}</dd></>}
-      </dl>
-      {!!card.keywords.length && <div>
-        <p className="mb-1.5 text-xs text-muted">能力文のキーワード（進化後を含む）</p>
-        <ul className="flex flex-wrap gap-1.5">{card.keywords.map(keyword =>
-          <li key={keyword} className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">{keyword}</li>)}</ul>
-      </div>}
-      {card.starter && <p className="text-xs leading-5 text-amber-800">スターターでは能力が異なります。</p>}
-      <p className="text-center text-xs text-muted">カード画像 © Cygames, Inc.</p>
-    </div>
-    <div className="shrink-0 border-t border-slate-200 p-3">
-      <a href={officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の能力全文を公式で見る（新しいタブ）"}
-        className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-50 px-2 text-sm font-bold text-emerald-800 hover:underline">
-        能力全文を公式で見る<ExternalLink size={15} aria-hidden="true" />
-      </a>
+      </dl>}
+      <p className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
+        <span>カード画像・能力文 © Cygames, Inc.</span>
+        <a href={officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の出典（公式Deck Portal、新しいタブ）"}
+          className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
+          公式Deck Portal<ExternalLink size={12} aria-hidden="true" />
+        </a>
+      </p>
     </div>
   </dialog>;
 }

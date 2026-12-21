@@ -19,11 +19,17 @@ test("card snapshot has unique IDs, known labels and only the intended search fi
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   for (const c of cards) {
     assert.deepEqual(Object.keys(c).sort(), [
-      "id","name","reading","leader","cost","kind","rarity","pack","atk","life","rotation","token","tribes","keywords","starter"
+      "id","name","reading","leader","cost","kind","rarity","pack","atk","life","rotation","token","tribes","keywords","starter","ability","evolvedAbility"
     ].sort());
     assert.ok(Number.isSafeInteger(c.id) && c.id > 0);
     assert.ok(c.name && c.reading && packs[c.pack] && kinds[c.kind] && leaders[c.leader] && rarities[c.rarity]);
     assert.equal(c.token, c.pack === 90000);
+    for (const version of c.starter ? [c, c.starter] : [c]) {
+      assert.equal(typeof version.ability, "string");
+      assert.ok(version.evolvedAbility === null || typeof version.evolvedAbility === "string");
+      assert.notEqual(version.evolvedAbility, version.ability);
+      assert.doesNotMatch(version.ability + (version.evolvedAbility ?? ""), /[<>]/);
+    }
     assert.equal(new Set(c.keywords).size, c.keywords.length);
     assert.doesNotMatch([c.name, c.reading, ...c.tribes, ...c.keywords].join(" "), /[<>]/);
   }
@@ -142,8 +148,48 @@ test("card details identify the card, show relevant stats and link to its offici
     assert.ok(html.includes('/card-images/' + id + '.webp'));
     assert.ok(html.includes('href="' + officialCard(id) + '"'));
     assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-    assert.equal(html.includes("攻撃力"), card.kind === 1);
-    assert.equal(html.includes("体力"), card.kind === 1);
+    assert.equal(html.includes("攻撃力 "), card.kind === 1);
+    assert.equal(html.includes("体力 "), card.kind === 1);
     assert.equal(html.includes("ローテーション"), !card.token);
   }
+});
+
+const detailsOf = card => render(h(CardDetails, { card, dismiss() {} }));
+
+test("the full ability is present immediately in every card dialog, including tokens", () => {
+  for (const c of cards) {
+    const html = detailsOf(c);
+    const section = html.split('<section aria-label="カード能力"')[1].split("</section>")[0];
+    assert.doesNotMatch(section, /<details|<a |<button|hidden|line-clamp/);
+    assert.doesNotMatch(html, /能力全文を公式で見る|能力文のキーワード/);
+    const text = [...section.matchAll(/<p [^>]*whitespace-pre-wrap[^>]*>([\s\S]*?)<\/p>/g)]
+      .map(m => m[1].replace(/<\/?strong[^>]*>/g, "")).join("\n\n");
+    const expected = [c.ability, c.evolvedAbility].filter(Boolean).join("\n\n");
+    assert.equal(text, render(h("span", null, expected)).slice(6, -7), c.id.toString());
+    if (c.ability === "") assert.match(html, /能力なし/);
+  }
+});
+
+test("all modes, evolution clauses, and starter differences survive the import", () => {
+  if (asOf !== "2026-12-21") return;
+  assert.equal(cards.filter(c => !c.ability).length, 9);
+  assert.equal(cards.filter(c => c.starter).length, 5);
+  assert.equal(cards.filter(c => c.starter && c.starter.ability !== c.ability).length, 2);
+  assert.equal(cards.filter(c => c.evolvedAbility !== null).length, 0);
+  const get = id => cards.find(c => c.id === id);
+  assert.match(get(11014110).ability, /【ファンファーレ】.+\n\n【超進化時】/u);
+  assert.match(get(10613310).ability, /\n（1）.+\n（2）/u);
+  for (const c of cards.filter(c => c.starter)) {
+    const html = detailsOf(c);
+    const alt = html.split('<section aria-label="スターター版"')[1].split("</section>")[0];
+    assert.ok(alt.includes("コスト " + c.starter.cost));
+    if (c.starter.ability === c.ability) assert.match(alt, /能力文は通常版と同じ/);
+    else assert.ok(alt.replace(/<[^>]+>/g, "").replace(/\s/g, "").includes(c.starter.ability.replace(/\s/g, "")));
+  }
+});
+
+test("future distinct evolution text is shown verbatim as safe text", () => {
+  const html = detailsOf({ ...cards[0], ability: "先頭\n選択肢", evolvedAbility: "変化後 <img onerror=bad>" });
+  assert.match(html, /進化前[\s\S]*先頭\n選択肢[\s\S]*進化後[\s\S]*変化後 &lt;img onerror=bad&gt;/);
+  assert.doesNotMatch(html, /<img onerror=/);
 });
