@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const { createElement: h } = require("react");
 const { renderToStaticMarkup: render } = require("react-dom/server");
 const { cards, packs, asOf } = require("@/data/card-index.json");
+const previews = require("@/data/card-previews.json").cards;
+const { catalog, mergePreviews, previewSource, announcedChange } = require("@/lib/card-catalog");
 const { defaults, indexCards, searchCards, pageSize, leaders, kinds, rarities, officialCard } = require("@/lib/card-search");
 const { CardSearch } = require("@/app/cards/CardSearch");
 const { CardDetails, CardGallery } = require("@/app/cards/CardGallery");
@@ -13,6 +15,8 @@ const { metadata } = require("@/app/cards/page");
 const { representativeDeck, deckPortrait } = require("@/lib/deck-portraits");
 const index = indexCards(cards, packs);
 const find = (filter = {}) => searchCards(index, { ...defaults, ...filter });
+const live = indexCards(catalog.cards, catalog.packs);
+const search = (filter = {}) => searchCards(live, { ...defaults, ...filter });
 
 test("card snapshot has unique IDs, known labels and only the intended search fields", () => {
   assert.match(asOf, /^\d{4}-\d{2}-\d{2}$/);
@@ -109,9 +113,10 @@ test("public search initially renders 24 cards with only the first four images w
   assert.doesNotMatch(html, /<dialog|<iframe|<script|<img[^>]*src="https?:/);
   const images = html.match(/<img[^>]*>/g);
   assert.equal(images.length, 4);
-  const firstPage = find().slice(0, pageSize);
+  const firstPage = search().slice(0, pageSize);
   for (const [i, image] of images.entries()) {
-    assert.ok(image.includes('src="/card-images/' + firstPage[i].id + '.webp"'));
+    const dir = firstPage[i].preview ? "/card-previews/" : "/card-images/";
+    assert.ok(image.includes('src="' + dir + firstPage[i].id + '.webp"'));
     assert.match(image, /loading="lazy"/);
     assert.match(image, /width="318" height="412"/);
   }
@@ -155,6 +160,75 @@ test("card details identify the card, show relevant stats and link to its offici
 });
 
 const detailsOf = card => render(h(CardDetails, { card, dismiss() {} }));
+
+test("preview search includes five announcements, optional tokens and no premature rotation changes", () => {
+  const pending = previews.filter(c => !cards.some(p => p.id === c.id));
+  const ids = rows => rows.map(c => c.id).sort((a, b) => a - b);
+  assert.deepEqual(ids(search({ previews: true, tokens: true })), ids(pending));
+  assert.deepEqual(ids(search({ previews: true })), ids(pending.filter(c => !c.token)));
+  assert.deepEqual(ids(search({ rotation: true })), ids(find({ rotation: true })));
+  assert.equal(search({ tokens: true }).length, cards.length + pending.length);
+  assert.equal(new Set(ids(catalog.cards)).size, catalog.cards.length);
+  const html = render(h(CardSearch));
+  assert.equal(html.includes("先行公開のみ"), pending.length > 0);
+  if (asOf !== "2026-12-21") return;
+  assert.deepEqual(ids(search({ pack: "10011" })), [11134120, 11144110, 11154110, 11164110, 11174110]);
+  assert.equal(search().length, 892);
+  assert.equal(search({ tokens: true }).length, 988);
+  assert.deepEqual(ids(search({ query: "きょくや ドロー", cost: "10", leader: "3" })), [11134120]);
+  assert.deepEqual(ids(search({ query: "クレスト 突進", previews: true })), [11154110]);
+  assert.deepEqual(ids(search({ query: "疾走 守護", previews: true })), [11174110]);
+  assert.deepEqual(ids(search({ query: "エイラの祈祷" })), []);
+  assert.deepEqual(ids(search({ query: "えいらのきとう", kind: "3", tokens: true })), [90064220]);
+  assert.match(html, /12月24日メンテナンス後に実装予定/);
+  assert.match(html, /聖騎士の団員を検索/);
+});
+
+test("preview details show local images, complete crest abilities and linked tokens", () => {
+  for (const card of search({ previews: true, tokens: true })) {
+    const src = "/card-previews/" + card.id + ".webp";
+    const file = fs.readFileSync(path.join(__dirname, "../public", src));
+    assert.equal(file.toString("ascii", 0, 4), "RIFF", src);
+    assert.equal(file.toString("ascii", 8, 12), "WEBP", src);
+    assert.equal(file.readUInt32LE(4) + 8, file.length);
+    const html = detailsOf(card);
+    assert.ok(html.includes(src) && html.includes(previewSource));
+    assert.ok(!html.includes(officialCard(card.id)));
+    assert.match(html, /先行公開/);
+    const plain = html.replace(/<[^>]+>/g, "").replace(/\s/g, "");
+    for (const text of [card.ability, card.crest].filter(Boolean)) {
+      assert.ok(plain.includes(text.replace(/\s/g, "")), card.name);
+    }
+    if (card.id === 11154110) assert.match(html, /カウントダウン_3[\s\S]*バットのカード詳細を見る/);
+    if (card.id === 11164110) assert.match(html, /エイラの祈祷のカード詳細を見る/);
+    if (card.id === 11174110) assert.match(html, /ヴィクトリアのカード詳細を見る[\s\S]*疾走/);
+  }
+});
+
+test("official data wins by ID, even if a release changes the name or ability", () => {
+  const item = previews[0];
+  const official = { ...item, name: "正式名称", ability: "正式な能力", rotation: true };
+  const result = mergePreviews([official], [item, previews[1], previews[1]]);
+  assert.equal(result.length, 2);
+  assert.equal(result[0], official);
+  assert.equal(result[0].preview, undefined);
+  assert.ok(detailsOf(result[0]).includes("/card-images/" + official.id + ".webp"));
+  assert.equal(result[1].preview, true);
+  assert.equal(result[1].rotation, false);
+});
+
+test("the announced Knight change stays separate from its published ability and expires on refresh", () => {
+  const knight = cards.find(c => c.id === 10361120);
+  const old = { ...knight, ability: "【守護】\nこれの攻撃力か体力が場で+されたとき、自分のリーダーを1回復。" };
+  const change = announcedChange(old);
+  if (asOf === "2026-12-21") assert.equal(knight.ability, change.before);
+  assert.equal(change.after, "【守護】\nこれの攻撃力か体力が場で+されたとき、自分のターンごとに1回、自分のリーダーを1回復。");
+  const html = detailsOf(old);
+  assert.match(html, /変更前の能力[\s\S]*変更後の能力（12月24日メンテナンス後）[\s\S]*自分のターンごとに1回/);
+  assert.ok(html.includes(change.source));
+  assert.equal(announcedChange({ ...old, id: 1 }), null);
+  assert.doesNotMatch(detailsOf({ ...old, ability: change.after }), /変更前の能力|変更後の能力/);
+});
 
 test("the full ability is present immediately in every card dialog, including tokens", () => {
   for (const c of cards) {

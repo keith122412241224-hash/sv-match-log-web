@@ -54,6 +54,73 @@ test("ambiguous characters and same-name reprints show the available cards witho
   }
 });
 
+test("new article names open the announced card, without redirecting older names", () => {
+  const { catalog } = require("@/lib/card-catalog");
+  for (const card of catalog.cards.filter(c => c.preview)) {
+    const parts = mentions("使い方は「" + card.name + "」を参照。");
+    assert.deepEqual(parts, [{ label: card.name, ids: [card.id] }]);
+    const html = show(parts[0].ids);
+    assert.ok(html.includes(card.name) && html.includes("/card-previews/" + card.id + ".webp"));
+  }
+  assert.deepEqual(mentions("伝説の鳳凰・ほーちゃんと絢爛なる鳳凰・ほーちゃん").map(p => p.ids),
+    [[11144110], [10244120]]);
+  assert.deepEqual(mentions("ウィンターハート・オーキス＆ツヴァイとオーキス＆ツヴァイ").map(p => p.ids),
+    [[11174110], [11174110]]);
+  assert.deepEqual(mentions("聖冬の祈り・エイラとエイラの祈祷").map(p => p.ids), [[11164110], [90064220]]);
+  for (const [name, oldId, newId] of [
+    ["ほーちゃん", 10244120, 11144110], ["オーキス", 10174120, 11174110], ["ツヴァイ", 10274110, 11174110]
+  ]) {
+    const [{ ids }] = mentions(name);
+    assert.ok(ids.includes(oldId) && ids.includes(newId));
+    assert.match(show(ids), /カードを選択/);
+  }
+  assert.deepEqual(mentions("聖騎士の団員").map(p => p.ids), [[10361120]]);
+});
+
+test("the December report shows the seven announcements in both preview and reader views", () => {
+  const { winterReport } = require("@/components/environment/WinterCardArt");
+  const profiles = [
+    [11174110, "ウィンターハート・オー\u2060キス＆ツ\u2060ヴァイ", "ネメシス／9コスト／5/5"],
+    [11144110, "伝説の鳳凰・ほー\u2060ちゃん", "ドラゴン／7コスト／5/5"],
+    [11134120, "極夜の軌跡・ドロシー", "ウィッチ／12コスト／6/6"],
+    [11164110, "聖冬の祈り・エイラ", "ビショップ／5コスト／5/5"],
+    [10361120, "聖騎士の団員", null],
+    [11154110, "月夜の吸血姫・ヴァンピィ", "ナイトメア／5コスト／4/4"],
+  ];
+  const blocks = profiles.flatMap(([, name, stats]) => [
+    {type:"heading", text:stats ? "新カード紹介" : name + "の能力変更｜回復の回数"},
+    {type:"text", text: stats ? name + "（" + stats + "）\n\n使い方" : "第3弾の「" + name + "」です。"},
+  ]);
+  const content = { slug:winterReport, title:"新カード", cover:"00000000-1234-5678-9012-345678901230", blocks };
+  const showArticle = (data, preview) => render(h(EditorialBody, { content:data, sources:[], preview }));
+  for (const preview of [true,false]) {
+    const html = showArticle(content, preview);
+    const images = html.match(/<img[^>]*>/g);
+    assert.equal(images.length, 8);
+    assert.ok(images[0].includes('/api/report-images/' + content.cover + (preview ? '?preview=1' : '') + '"'));
+    assert.equal((html.match(/使い方/g) ?? []).length, 5);
+    assert.ok(!html.includes("\u2060"));
+    assert.equal((html.match(/https:\/\/x\.com\/shadowverse_jp\/status\//g) ?? []).length, 7);
+    const order = [11174110,11144110,11134120,11164110,90064220,10361120,11154110];
+    const { catalog } = require("@/lib/card-catalog");
+    order.forEach((id, i) => {
+      const name = catalog.cards.find(c => c.id === id).name;
+      const image = images[i+1];
+      const src = "/report-media/2026-12-21/" + id + ".webp";
+      assert.ok(image.includes('src="' + src + '"'));
+      assert.ok(image.includes('alt="' + name) && image.includes('loading="lazy"'));
+      assert.ok(labels(html).includes(name));
+      const file = require("node:fs").readFileSync(require("node:path").join(__dirname,"../public",src));
+      assert.equal(file.toString("ascii", 8, 12), "WEBP");
+    });
+  }
+  assert.doesNotMatch(showArticle({...content, slug:"another-article"}, false), /report-media\/2026-12-21/);
+  const manual = { type:"image", id:content.cover, alt:"手動の添付画像" };
+  const one = showArticle({...content, blocks:[blocks[0],manual,blocks[1]]}, true);
+  assert.doesNotMatch(one,/report-media\/2026-12-21/);
+  assert.match(one,/手動の添付画像/);
+});
+
 test("weekly reports, article headings, captions and previews keep existing links and escapes intact", () => {
   const blocks = [{type:"heading",text:"相棒犬かシトラスか"}, {type:"text",text:"<em>伝心の相棒犬</em>"},
     {type:"image",id:"00000000-1234-5678-9012-345678901234",alt:"フェアリー2体"}];

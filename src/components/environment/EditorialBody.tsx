@@ -5,10 +5,11 @@ import { articleImageUrl, imageId, youtubeId, type ArticleContent } from "@/lib/
 import type { PublishedReport } from "@/lib/environment-report";
 import { jst } from "@/lib/environment-review/publication";
 import { PublishedTierList } from "./PublishedTierList";
+import { WinterCardArt, winterIntro, winterReport } from "./WinterCardArt";
 import { Ranking } from "./ReportArticle";
 
 export function EditorialBody({ content, sources, preview = false }: {
-  content: ArticleContent;
+  content: ArticleContent & { slug?: string };
   sources: PublishedReport[];
   preview?: boolean;
 }) {
@@ -27,8 +28,16 @@ export function EditorialBody({ content, sources, preview = false }: {
       switch (block.type) {
         case "heading":
           return <h2 key={index} className="mt-3 text-balance border-l-4 border-emerald-600 pl-3 text-xl font-bold leading-snug"><CardText>{block.text}</CardText></h2>;
-        case "text":
-          return <p key={index} className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><CardText>{block.text}</CardText></p>;
+        case "text": {
+          const prev = content.blocks[index - 1];
+          const intro = content.slug === winterReport && prev?.type === "heading"
+            ? winterIntro(prev.text, block.text) : null;
+          const body = <p key={index} className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><CardText>{intro?.text ?? block.text}</CardText></p>;
+          return intro ? <div key={index} className="min-w-0 space-y-4">
+            <WinterCardArt cards={intro.cards} />
+            {body}
+          </div> : body;
+        }
         case "image":
           return <figure key={index} className="min-w-0 space-y-1">
             {picture(block.id, block.alt)}
