@@ -1,3 +1,4 @@
+import catalog from "@/data/card-index.json";
 import type { GuideName } from "@/lib/deck-guide-paths";
 
 export type DeckGuide = {
@@ -14,6 +15,14 @@ export type DeckGuide = {
   counters: string[];
   refs: [title: string, url: string][];
 };
+
+export const catalogById = new Map(catalog.cards.map(card => [card.id, card]));
+
+// A recipe can rotate out after publication. Keep editorial notes and the
+// original review date separate from the current Deck Portal eligibility.
+export function isHistoricalGuide(guide: DeckGuide) {
+  return guide.historical || guide.recipe.some(([id]) => !catalogById.get(id)?.rotation);
+}
 
 // The recipe date belongs to the cited article, not to SVML's rolling statistics.
 // Keep the Portal link for the exact list even when the source publishes a new build.

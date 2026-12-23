@@ -18,6 +18,7 @@ KIND = {1: 1, 4: 2, 2: 3, 3: 3}
 RUBY = re.compile(r"<ruby\b[^>]*>([^<>]+)<rt>([^<>]+)</rt></ruby>")
 TAG = re.compile(r"<color=Keyword>([^<>]+)</color>")
 FORMAT = re.compile(r"<(?:color=Keyword|/color|/?s?ev|ridx=\d+|/ridx)>")
+EFFECT_NAMES = {1: "クレスト", 2: "結晶", 3: "アクセラレート", 4: "信仰"}
 PAGE = 30
 
 
@@ -81,7 +82,8 @@ def starter_variant(c):
             **abilities(other, other["evo"])}
 
 
-def project(detail, card_id, packs, tribes, skills):
+def project(data, card_id, packs, tribes, skills):
+    detail = data["card_details"][str(card_id)]
     c = detail["common"]
     check(integer(c["card_id"], 1, 2**53 - 1) == card_id, "Card ID mismatch")
     name, ruby = label(c["name"]), c["name_ruby"]
@@ -94,9 +96,29 @@ def project(detail, card_id, packs, tribes, skills):
     traits = [label(tribes[str(t)]) for t in c["tribes"] if integer(t) != 0]
     # Keep keyword matching independent of the display text and starter variant.
     stages = [c] if detail["evo"] == [] else [c, detail["evo"]]
+    # The Portal stores crest, crystallize, accelerate and faith separately.
+    # Only follow IDs that are explicitly associated with this printing.
+    effect_ids = data["cards"].get(str(card_id), {}).get("specific_effect_card_ids", [])
+    check(isinstance(effect_ids, list) and len(effect_ids) == len(set(effect_ids)),
+          f"Invalid effect IDs for {card_id}")
+    effects = []
+    for effect_id in effect_ids:
+        key = str(integer(effect_id, 1, 2**53 - 1))
+        effect = data["specific_effect_card_info"][key]
+        title = EFFECT_NAMES[integer(effect["specific_effect_type"], 1, 4)]
+        text = ability_text(effect)
+        check(text, f"Missing effect text for {card_id}")
+        effects.append({"name": title, "cost": integer(effect["cost"]), "ability": text})
+        stages.append(effect)
     words = (w for stage in stages for w in TAG.findall(stage["skill_text"]) if w in skills)
     keywords = list(dict.fromkeys(words))
+    for effect in effects:
+        if effect["name"] not in keywords:
+            keywords.append(effect["name"])
     plain = re.sub(r"<[^>]*>", "", "\n".join(s["skill_text"] for s in stages))
+    for title in ("クレスト", "結晶"):
+        check(f"『{title}：" not in plain or any(e["name"] == title for e in effects),
+              f"Missing {title} for {card_id}")
     for term in skills:
         if term in plain and not any(term in keyword for keyword in keywords):
             keywords.append(term)
@@ -107,6 +129,7 @@ def project(detail, card_id, packs, tribes, skills):
         "atk": integer(c["atk"]), "life": integer(c["life"]),
         "rotation": flag(c["is_include_rotation"]), "token": token, "tribes": traits,
         "keywords": keywords, **abilities(c, detail["evo"]), "starter": starter_variant(c),
+        **({"effects": effects} if effects else {}),
     }
 
 
@@ -131,8 +154,7 @@ def build(source, as_of):
             integer(card_id, 1, 2**53 - 1)
             check(card_id not in seen, f"Duplicate card ID {card_id}")
             seen.add(card_id)
-            cards.append(project(data["card_details"][str(card_id)], card_id, packs,
-                                 first["tribe_names"], skills))
+            cards.append(project(data, card_id, packs, first["tribe_names"], skills))
     standard = [card["id"] for card in cards if not card["token"]]
     check(len(standard) == first["count"] and standard[:PAGE] == first["sort_card_id_list"],
           "Non-token count or first-page IDs differ from the standard listing")

@@ -1,6 +1,6 @@
 # カード検索の更新手順
 
-`/cards` はログイン不要。公式の[日本語カード一覧](https://shadowverse-wb.com/ja/deck/cardslist/?page=1&class=0,1,2,3,4,5,6,7&cost=0,1,2,3,4,5,6,7,8,9,10)と照合した静的データを使う。2026-12-21 JST 時点の実装済みデータは通常887件、トークン95件。先行公開分を合わせると通常892件、トークン96件。再録はカードIDごとに1件と数え、同名の場合は一覧に収録名を出す。
+`/cards` はログイン不要。公式の[日本語カード一覧](https://shadowverse-wb.com/ja/deck/cardslist/?page=1&class=0,1,2,3,4,5,6,7&cost=0,1,2,3,4,5,6,7,8,9,10)と照合した静的データを使う。2026-12-24 JST 時点の通常カードは965件（うちローテーション対象518件）、トークンは99件。再録はカードIDごとに1件と数え、同名の場合は一覧に収録名を出す。
 
 - 検索はブラウザ内で完結する。入力した語や条件をURL、DB、外部APIに送らない。カードをタップすると自サイト内の詳細を開く。画像とステータスの下に能力全文を表示する。画像を再度タップすると拡大・縮小できる。末尾に出典として公式の該当ページへのリンクを置く。
 - 能力文の改行と選択肢を残し、効果ごとに段落を分ける。通常版に進化時・超進化時の効果が含まれる場合は重複させず、進化後の文面が異なる場合だけ分けて表示する。空文字は「能力なし」とし、欠損や未知の装飾は変換エラーとする。スターター版に差分がある場合は別枠で数値と能力を示し、同文であればその旨を示す。
@@ -10,11 +10,18 @@
 - 初期一覧は24件。最初の4枚と表示領域の上下180pxまでのカードに画像を設定する。IntersectionObserver非対応の場合はブラウザの遅延読み込みを使う。検索時に公式画像の直読みやサーバーでの再変換を行わない。
 - カード画像・能力文 © Cygames, Inc.　[公式サイトの規定](https://shadowverse-wb.com/ja/about/)と[ガイドライン](https://shadowverse-wb.com/ja/guideline/)を参照。画像と能力文の公開範囲を確認してから反映する。フレーバーの収録、定期取得、DB・権限の変更は含まない。
 
-## 12月21日発表分の先行公開と能力変更
+## 2026年12月24日　第11弾への切替
 
-- [第11弾特設ページ](https://shadowverse-wb.com/ja/cards/pack/winterfest-wonders/)で確認した5枚と、関連トークン「エイラの祈祷」を `src/data/card-previews.json` に収録した。画像は公式の日本語版カードと照合した提供WebP（530×687）をそのまま `public/card-previews/<カードID>.webp` に置く。先行公開だけに絞り込める。ローテーション対象のみの検索には含めない。
-- 「聖騎士の団員」は[公式の変更予告](https://shadowverse-wb.com/ja/news/detail/?id=01M9HVRAVJDPZFZDZJFF4HRNRV)と実装済みの能力を詳細で併記する。端末時刻での切り替えは行わない。
-- 12月24日のメンテナンス後は以下の手順で公式データと画像を更新する。`src/lib/card-catalog.ts` で実装済みの同一IDが優先され、団員の能力が更新されると予告表示も終了する。公式データでクレスト本文が省略される場合は公式の最新内容を再確認する。不要になった先行公開情報・画像と対応テストを確認し、整理する。
+- [トゥインクル・スノーフェスタ](https://shadowverse-wb.com/ja/cards/pack/winterfest-wonders/) の通常78枚を収録。追加トークンは氷雪のスノーマン、スノーナイト、ワイルドスノーマン、エイラの祈祷の4枚。先行公開の5枚とトークン1枚は同じIDの正式データに統合した。初期画面の新弾ボタンは最新の通常パックを選択する。トークンは別の収録区分なのでパック指定を解除して「トークンを含む」を選ぶ。
+- [聖騎士の団員の能力変更](https://shadowverse-wb.com/ja/news/detail/?id=01M9HVRAVJDPZFZDZJFF4HRNRV) は公式一覧の更新後の内容を表示する。先行公開専用の画像・予告表示は終了し、記事中の発表画像は残す。
+- 公式一覧の `cards[id].specific_effect_card_ids` から `specific_effect_card_info` を引き、クレスト・結晶・アクセラレート・信仰の効果を本文と別に表示する。効果に含まれる能力キーワードも検索対象。参照切れ、空の効果や未対応の種類は確認が済むまで取り込まない。
+- 花酔遊戯の76枚がローテーション対象外に移った。攻略ページはレシピ中に対象外のカードが1枚でもあれば「旧構築」として表示する。レシピの確認日や解説は元のまま保持する。
+
+## デッキ管理の更新時
+
+標準デッキのクラス・正式名称と `src/lib/deck-portraits.ts` を照合し、そのデッキの代表カードの日本語版から96×96の正方形WebPを作成する。保存先は `public/deck-icons/<カードID>.webp`。過去の戦績や攻略で使う既存画像は残す。新しいデッキ名と異なるクラスや部分一致で誤表示しないことをテストする。クラスを選ぶボタンは従来のエンブレムを使う。
+
+12月24日にほーちゃんドラゴン、監獄ビショップ、エイラビショップ、人形ネメシスを追加。監獄ビショップの代表カード「混迷の監獄・アズヴォルト」はニュートラルだが、アイコンの枠はデッキのクラスであるビショップに合わせる。
 
 ## 新弾、能力調整、ローテーション切替時
 
@@ -22,10 +29,10 @@
 2. 同じ一覧の各掲載IDの `card_details[id].common.card_image_hash` に対応する日本語版PNGを、リポジトリ外の一時フォルダに `<card_image_hash>.png` の名前で用意する。関連カード、進化後やバナー用のキーと混同しない。原寸画像はコミットしない。Python 3.11 以降、Node.js と既存の sharp 依存を使用する。日付は照合した日本時間の日に置き換える。
 
 ```bash
-python3 scripts/build-card-index.py /path/to/snapshot --as-of 2026-12-21
+python3 scripts/build-card-index.py /path/to/snapshot --as-of 2026-12-24
 node scripts/build-card-images.cjs /path/to/snapshot /path/to/originals
 git status --short -- src/data/card-index.json assets/card-images
-node --require ./tests/register.cjs --test tests/card-search.test.cjs tests/navigation-paths.test.cjs tests/public-seo.test.cjs
+node --require ./tests/register.cjs --test tests/card-search.test.cjs tests/card-mentions.test.cjs tests/deck-portraits.test.cjs tests/deck-guides.test.cjs tests/navigation-paths.test.cjs tests/public-seo.test.cjs
 ```
 
 3. 総数、通常とトークンの内訳、追加・削除ID、画像との対応、同名再録、コスト・能力・ローテーション対象の差分を公式と比較する。元データが途中で入れ替わった場合や不明な差分がある場合は公開しない。不要になった画像は自動削除しない。余分な画像はテストで検出し、差分確認後に扱う。変換時は件数、先頭ID、重複、辞書、型、範囲を検査し、全件成功時にだけファイルを置き換える。

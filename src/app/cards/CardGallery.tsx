@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ExternalLink, ImageOff, Shield, Sword, X, ZoomIn, ZoomOut } from "lucide-react";
-import { announcedChange, cardImagePath, catalog, previewRelease, previewSource } from "@/lib/card-catalog";
+import { cardImagePath, catalog } from "@/lib/card-catalog";
 import { kinds, leaders, officialCard, rarities, type CardAbilities, type SearchCard } from "@/lib/card-search";
 import { namedCards } from "@/lib/card-mentions";
 import { representativeDeck } from "@/lib/deck-portraits";
@@ -144,7 +144,7 @@ export function CardDetails(props: DetailsProps) {
           <span className="w-16 shrink-0"><CardImage card={c} size="compact" /></span>
           <span className="space-y-1">
             <span className="block font-bold">{c.name}</span>
-            <span className="block text-xs text-muted">{packs[c.pack]}{c.preview && "（先行公開）"}</span>
+            <span className="block text-xs text-muted">{packs[c.pack]}</span>
             <span className="block text-xs">{leaders[c.leader]}　コスト {c.cost}</span>
           </span>
         </button>)}
@@ -160,8 +160,6 @@ function CardContent({ card, zoom, open, toggleZoom }: {
   const deck = representativeDeck(card.id);
   const nav = { source: card.name, open };
   const starter = card.starter;
-  const change = announcedChange(card);
-  const sourceName = card.preview ? "公式の第11弾特設ページ" : "公式Deck Portal";
   return <>
     <div className={zoom ? "space-y-3" : "flex items-center gap-3"}>
       <button type="button" onClick={toggleZoom} aria-label={zoom ? "画像を縮小" : "画像を拡大"}
@@ -181,24 +179,16 @@ function CardContent({ card, zoom, open, toggleZoom }: {
         {!!card.tribes.length && <p className="text-muted">{card.tribes.join("・")}</p>}
       </div>
     </div>
-    {card.preview && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-      先行公開　{previewRelease}
-    </p>}
     <section aria-label="カード能力" className="space-y-2">
-      <h3 className="text-sm font-bold">{change ? "変更前の能力" : starter ? "通常版の能力" : "能力"}</h3>
+      <h3 className="text-sm font-bold">{starter ? "通常版の能力" : "能力"}</h3>
       <Abilities nav={nav} value={card} />
     </section>
-    {card.crest && <section aria-label="クレスト" className="space-y-2 rounded-lg bg-slate-50 p-3">
-      <h3 className="text-sm font-bold">クレスト</h3>
-      <AbilityText nav={nav} text={card.crest} />
-    </section>}
-    {change && <section aria-label="変更後の能力" className="space-y-2 rounded-lg border border-emerald-600 p-3">
-      <h3 className="text-sm font-bold">変更後の能力（12月24日メンテナンス後）</h3>
-      <AbilityText nav={nav} text={change.after} />
-      <a href={change.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">
-        公式の能力変更のお知らせ
-      </a>
-    </section>}
+    {card.effects?.map(effect => <section key={effect.name} aria-label={effect.name} className="space-y-2 rounded-lg bg-slate-50 p-3">
+      <h3 className="text-sm font-bold">{effect.name}
+        {(effect.name === "結晶" || effect.name === "アクセラレート") && "　コスト " + effect.cost}
+      </h3>
+      <AbilityText nav={nav} text={effect.ability} />
+    </section>)}
     {starter && <section aria-label="スターター版" className="space-y-2 rounded-lg bg-slate-50 p-3">
       <h3 className="text-sm font-bold">スターター版</h3>
       <CardStats card={card} values={starter} />
@@ -209,15 +199,15 @@ function CardContent({ card, zoom, open, toggleZoom }: {
     {(!card.token || deck) && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-slate-200 pt-3 text-[13px] leading-5">
       {!card.token && <>
         <dt className="text-muted">収録</dt><dd>{packs[card.pack]}</dd>
-        <dt className="text-muted">ローテーション</dt><dd>{card.preview ? "実装前" : card.rotation ? "対象" : "対象外"}</dd>
+        <dt className="text-muted">ローテーション</dt><dd>{card.rotation ? "対象" : "対象外"}</dd>
       </>}
       {deck && <><dt className="text-muted">SVMLの代表カード</dt><dd>{deck}</dd></>}
     </dl>}
     <p className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
       <span>カード画像・能力文 © Cygames, Inc.</span>
-      <a href={card.preview ? previewSource : officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の出典（" + sourceName + "、新しいタブ）"}
+      <a href={officialCard(card.id)} target="_blank" rel="noopener noreferrer" aria-label={card.name + "の出典（公式Deck Portal、新しいタブ）"}
         className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
-        {sourceName}<ExternalLink size={12} aria-hidden="true" />
+        公式Deck Portal<ExternalLink size={12} aria-hidden="true" />
       </a>
     </p>
   </>;
@@ -237,8 +227,6 @@ export function CardGallery({ cards }: { cards: SearchCard[] }) {
           <span className="mt-1 flex flex-wrap justify-center gap-x-2 text-xs leading-5 text-slate-600">
             <span>{leaders[card.leader]}</span><span>コスト {card.cost}</span>
             {card.token && <span className="text-sky-800">トークン</span>}
-            {card.preview && <span className="rounded bg-emerald-50 px-1 font-semibold text-emerald-800">先行公開</span>}
-            {announcedChange(card) && <span className="font-semibold text-emerald-800">12/24 能力変更</span>}
           </span>
           {(nameCounts.get(card.name) ?? 0) > 1 && <span className="mt-1 text-xs text-muted">{packs[card.pack]}</span>}
         </button>

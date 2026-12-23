@@ -2,16 +2,15 @@
 
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, CircleX, Search, SlidersHorizontal, X } from "lucide-react";
-import { announcedChange, catalog, previewDate, previewRelease, previewSource } from "@/lib/card-catalog";
+import { catalog } from "@/lib/card-catalog";
 import { CardFilters, defaults, indexCards, kinds, leaders, officialList, pageSize, rarities, searchCards } from "@/lib/card-search";
 import { CardGallery } from "./CardGallery";
 
 const packs: Record<string, string> = catalog.packs;
 const index = indexCards(catalog.cards, packs);
-const previews = catalog.cards.filter(c => c.preview);
-const newCards = previews.filter(c => !c.token).length;
-const changing = catalog.cards.find(announcedChange);
 const packOptions = Object.entries(packs).filter(([id]) => id !== "90000").reverse();
+const [latestPack, latestName] = packOptions[0];
+const latestCount = catalog.cards.filter(c => c.pack === Number(latestPack)).length;
 const tribes = [...new Set(catalog.cards.flatMap(c => c.tribes))].sort((a, b) => a.localeCompare(b, "ja"));
 const selectStyle = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-1 text-sm text-ink min-[375px]:px-2 min-[375px]:text-base sm:text-sm";
 const filters = ["kind", "rarity", "pack", "tribe", "rotation", "tokens"] as const;
@@ -23,7 +22,7 @@ export function CardSearch() {
   const [expanded, setExpanded] = useState(false);
   const rows = useMemo(() => searchCards(index, filter), [filter]);
   const extraCount = filters.filter(k => filter[k]).length;
-  const hasFilters = Boolean(filter.query || filter.leader || filter.cost || extraCount || filter.previews);
+  const hasFilters = Boolean(filter.query || filter.leader || filter.cost || extraCount);
   const tokenResults = !rows.length && !filter.tokens ? searchCards(index, { ...filter, tokens: true }).length : 0;
   function change(patch: Partial<CardFilters>) {
     setFilter(old => ({ ...old, ...patch }));
@@ -43,16 +42,11 @@ export function CardSearch() {
 
   return <div className="min-w-0 space-y-4">
     <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4" role="search" aria-label="カードの検索条件">
-      {previews.length > 0 && <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-        <div>
-          <p className="font-bold">第11弾　先行公開 {newCards}枚・関連トークン {previews.length - newCards}枚</p>
-          <p className="text-xs leading-5">{previewRelease}</p>
-        </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-          <input type="checkbox" className="size-4 accent-emerald-700" checked={filter.previews}
-            onChange={e => change({ previews: e.target.checked, rotation: false })} />先行公開のみ
-        </label>
-      </div>}
+      {!hasFilters && <button type="button" onClick={() => change({ pack: latestPack })}
+        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-2 rounded-lg bg-emerald-50 px-3 py-2 text-left text-sm text-emerald-800 hover:bg-emerald-100">
+        <span className="font-bold">{latestName}</span>
+        <span className="font-semibold underline underline-offset-2">新弾の{latestCount}枚を見る</span>
+      </button>}
       <div className="flex min-h-12 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 pl-3 pr-1 focus-within:ring-2 focus-within:ring-emerald-700">
         <Search size={19} className="shrink-0 text-emerald-700" aria-hidden="true" />
         <input ref={input} type="text" inputMode="search" enterKeyHint="search" autoComplete="off"
@@ -82,7 +76,7 @@ export function CardSearch() {
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
           <label className="flex min-h-11 cursor-pointer items-center gap-2">
             <input type="checkbox" className="size-4 accent-emerald-700" checked={filter.rotation}
-              onChange={e => change({ rotation: e.target.checked, previews: false })} />ローテーション対象のみ
+              onChange={e => change({ rotation: e.target.checked })} />ローテーション対象のみ
           </label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2">
             <input type="checkbox" className="size-4 accent-emerald-700" checked={filter.tokens}
@@ -103,10 +97,6 @@ export function CardSearch() {
         {hasFilters && <button type="button" onClick={reset} className="min-h-9 font-semibold text-emerald-700 underline">すべて解除</button>}
       </div>
     </div>
-    {changing && !hasFilters && <button type="button" className="min-h-11 text-left text-sm font-semibold text-emerald-800 underline underline-offset-2"
-      onClick={() => change({ query: changing.name })}>
-      12/24 能力変更　{changing.name}を検索
-    </button>}
     <div className="flex items-center justify-between gap-2">
       <div>
         <p role="status" aria-live="polite" aria-atomic="true" className="text-sm font-semibold">
@@ -137,8 +127,6 @@ export function CardSearch() {
     </div>}
     <div className="text-xs leading-6 text-muted">
       <p>カード画像・能力文 © Cygames, Inc.　出典 <a href={officialList} target="_blank" rel="noopener noreferrer" className="font-bold underline">公式Deck Portal</a></p>
-      {previews.length > 0 && <p>先行公開分は<a href={previewSource} target="_blank" rel="noopener noreferrer" className="font-bold underline">公式の第11弾特設ページ</a>
-        （<time dateTime={previewDate}>{previewDate.replaceAll("-", "/")}</time>発表分）を参照しています。ローテーション対象のみの検索には含みません。</p>}
       <p>能力は「進化時」「超進化時」などのキーワードで検索できます。</p>
     </div>
   </div>;

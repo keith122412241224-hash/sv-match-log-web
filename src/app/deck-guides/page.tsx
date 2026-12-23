@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DeckIcon, DeckLabel } from "@/components/ClassIcon";
 import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmentPage";
 import { currentTiers } from "@/components/environment/PublicTierCard";
-import { guides, checkedOn } from "@/data/deck-guides";
+import { guides, checkedOn, isHistoricalGuide } from "@/data/deck-guides";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { guideTier } from "@/lib/deck-guide-data";
 import { guideNames, guideSlugs } from "@/lib/deck-guide-paths";
@@ -30,7 +30,7 @@ export default async function GuidesPage() {
             return <li key={name}><Link href={"/deck-guides/" + guideSlugs[name]} prefetch={false}>
               <DeckIcon name={name} size={44} />
               <strong><DeckLabel name={name} className={leader} /></strong>
-              {guides[name].historical ? <span className="dg-old">旧構築</span> : tier && <span className="dg-tag">Tier {tier}</span>}
+              {isHistoricalGuide(guides[name]) ? <span className="dg-old">旧構築</span> : tier && <span className="dg-tag">Tier {tier}</span>}
               <span aria-hidden="true" className="dg-arrow">›</span>
             </Link></li>;
           })}

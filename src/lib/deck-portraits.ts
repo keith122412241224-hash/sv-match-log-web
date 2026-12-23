@@ -16,6 +16,7 @@ export const deckRing: Record<ClassName, string> = {
 
 // Public rankings expose names only. Match entire catalog names, never fragments
 // of user input. Only these fixed card IDs may produce a local asset path.
+// Keep inactive archetypes here for past reports and match histories.
 const portraits = new Map<string, { leader: ClassName; card: number }>([
   ["コンボエルフ", { leader: "エルフ", card: 10714110 }], // 操嵩のアナテマ・ダストデイズ
   ["テンポエルフ", { leader: "エルフ", card: 11014110 }], // 獣言探偵・ノーシェ
@@ -29,14 +30,18 @@ const portraits = new Map<string, { leader: ClassName; card: number }>([
   ["魔手ウィッチ", { leader: "ウィッチ", card: 10634110 }], // 魔恋の慕情・シイム
   ["ランプドラゴン", { leader: "ドラゴン", card: 11044110 }], // 天喰の三悪・ライトオフ
   ["フェイスドラゴン", { leader: "ドラゴン", card: 10944110 }], // 穿孔の咎人・アンテマリア
+  ["ほーちゃんドラゴン", { leader: "ドラゴン", card: 11144110 }], // 伝説の鳳凰・ほーちゃん
   ["ミッドレンジナイトメア", { leader: "ナイトメア", card: 11054120 }], // ドゥームズチェンジ・グレモリー
   ["アグロナイトメア", { leader: "ナイトメア", card: 10954120 }], // ガロダートVSゼット
   ["シャクドウナイトメア", { leader: "ナイトメア", card: 10554120 }], // 奥夜花・シャクドウ
   ["ミルティオナイトメア", { leader: "ナイトメア", card: 10554110 }], // 充つ《恋人と節制》・ミルティオ＆ルーゼン
+  ["監獄ビショップ", { leader: "ビショップ", card: 10903210 }], // 混迷の監獄・アズヴォルト
   ["兎ビショップ", { leader: "ビショップ", card: 11064110 }], // 地害の三悪・ラピッドハット
+  ["エイラビショップ", { leader: "ビショップ", card: 11164110 }], // 聖冬の祈り・エイラ
   ["クキシロビショップ", { leader: "ビショップ", card: 10564120 }], // 霧巻花・クキシロ
   ["アミュレットビショップ", { leader: "ビショップ", card: 10664120 }], // 旧き天書・リアントース
   ["消滅ビショップ", { leader: "ビショップ", card: 11064120 }], // 亜教の偶像
+  ["人形ネメシス", { leader: "ネメシス", card: 11174110 }], // ウィンターハート・オーキス＆ツヴァイ
   ["融合ネメシス", { leader: "ネメシス", card: 11074110 }], // 人滅の三悪・ランペイジ
   ["融合AFネメシス", { leader: "ネメシス", card: 10974120 }], // 弾哭の変貌・アイズエデン
   ["アーティファクトネメシス", { leader: "ネメシス", card: 10774120 }], // 奮励の追走・ミュー
