@@ -7,7 +7,7 @@ export type SearchCard = CardAbilities & CardStats & {
   id: number; name: string; reading: string; leader: number; kind: number;
   rarity: number; pack: number; rotation: boolean; token: boolean;
   tribes: string[]; keywords: string[]; starter: (CardAbilities & CardStats) | null;
-  preview?: boolean; crest?: string | null;
+  effects?: { name: string; cost: number; ability: string }[];
 };
 
 export const leaders = ["ニュートラル", ...SHADOWVERSE_CLASSES];
@@ -15,7 +15,7 @@ export const kinds = ["", "フォロワー", "スペル", "アミュレット"];
 export const rarities = ["", "ブロンズ", "シルバー", "ゴールド", "レジェンド"];
 export const defaults = {
   query: "", leader: "", cost: "", kind: "", rarity: "", pack: "", tribe: "",
-  tokens: false, rotation: false, previews: false, order: "new"
+  tokens: false, rotation: false, order: "new"
 };
 export type CardFilters = typeof defaults;
 export const pageSize = 24;
@@ -42,7 +42,7 @@ export function searchCards(index: ReturnType<typeof indexCards>, filters: CardF
   const { query, leader, cost, kind, rarity, tribe, pack, tokens, rotation, order } = filters;
   const words = query.trim().split(/\s+/).map(fold).filter(Boolean);
   const matches = index.filter(({ card: c, terms }) =>
-    (tokens || !c.token) && (!rotation || c.rotation) && (!filters.previews || c.preview) &&
+    (tokens || !c.token) && (!rotation || c.rotation) &&
     (!leader || c.leader === Number(leader)) &&
     (!cost || (cost === "10" ? c.cost >= 10 : c.cost === Number(cost))) &&
     (!kind || c.kind === Number(kind)) && (!rarity || c.rarity === Number(rarity)) &&

@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { guides } = require("@/data/deck-guides");
-const { cards } = require("@/data/card-index.json");
+const { guides, isHistoricalGuide } = require("@/data/deck-guides");
+const { cards, asOf } = require("@/data/card-index.json");
 const { guideNames, guideSlugs, guideHref } = require("@/lib/deck-guide-paths");
 const { guideStats, guideReports, guideTier } = require("@/lib/deck-guide-data");
 const { deckPortrait } = require("@/lib/deck-portraits");
@@ -19,6 +19,21 @@ test("only exact named decks of the correct class lead to the 24 distinct guides
     assert.equal(guideHref({ name }), null);
   }
   assert.equal(guideHref({ name: "兎ビショップ", className: "エルフ" }), null);
+});
+
+test("rotation changes flag old recipes without relabeling eligible decks or replacing editorial notes", () => {
+  const historical = guideNames.filter(name => isHistoricalGuide(guides[name]));
+  for (const name of guideNames) {
+    const guide = guides[name];
+    const legal = guide.recipe.every(([id]) => cards.some(c => c.id === id && c.rotation));
+    assert.equal(historical.includes(name), guide.historical || !legal, name);
+  }
+  if (asOf === "2026-12-24") {
+    assert.equal(historical.length, 18);
+    assert.ok(historical.includes("コンボエルフ"));
+    assert.ok(!historical.includes("兎ビショップ"));
+    assert.match(guides.実験体ウィッチ.note, /セフィーウィッチ/);
+  }
 });
 
 for (const [name, guide] of Object.entries(guides)) {
@@ -41,7 +56,7 @@ for (const [name, guide] of Object.entries(guides)) {
       assert.ok(c && !c.token && (c.leader === 0 || leaders[c.leader] === leader));
       assert.ok(copies >= 1 && copies <= 3 && !names.has(c.name));
       names.add(c.name);
-      assert.ok(guide.historical || c.rotation, c.name);
+      assert.ok(isHistoricalGuide(guide) || c.rotation, c.name);
     }
     if (guide.historical) assert.match(guide.note, /対象外/);
     assert.ok(guide.mulligan.length >= 2 && guide.refs.length && guide.summary.length >= 30);

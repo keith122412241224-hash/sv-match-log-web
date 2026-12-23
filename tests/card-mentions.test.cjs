@@ -54,13 +54,13 @@ test("ambiguous characters and same-name reprints show the available cards witho
   }
 });
 
-test("new article names open the announced card, without redirecting older names", () => {
+test("new article names open the published card, without redirecting older names", () => {
   const { catalog } = require("@/lib/card-catalog");
-  for (const card of catalog.cards.filter(c => c.preview)) {
+  for (const card of catalog.cards.filter(c => c.pack === 10011 || [90001120, 90001130, 90001140, 90064220].includes(c.id))) {
     const parts = mentions("使い方は「" + card.name + "」を参照。");
     assert.deepEqual(parts, [{ label: card.name, ids: [card.id] }]);
     const html = show(parts[0].ids);
-    assert.ok(html.includes(card.name) && html.includes("/card-previews/" + card.id + ".webp"));
+    assert.ok(html.includes(card.name) && html.includes("/card-images/" + card.id + ".webp"));
   }
   assert.deepEqual(mentions("伝説の鳳凰・ほーちゃんと絢爛なる鳳凰・ほーちゃん").map(p => p.ids),
     [[11144110], [10244120]]);

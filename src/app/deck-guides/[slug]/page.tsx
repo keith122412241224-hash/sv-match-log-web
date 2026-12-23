@@ -9,7 +9,7 @@ import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmen
 import { currentTiers } from "@/components/environment/PublicTierCard";
 import { judgmentByRating } from "@/components/environment-review/ReviewMatrixTable";
 import catalog from "@/data/card-index.json";
-import { checkedOn, guides } from "@/data/deck-guides";
+import { catalogById, checkedOn, guides, isHistoricalGuide } from "@/data/deck-guides";
 import { guideReports, guideStats } from "@/lib/deck-guide-data";
 import { guideNames, guideHref, guideSlugs, type GuideName } from "@/lib/deck-guide-paths";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
@@ -22,7 +22,6 @@ import "../guides.css";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
-const catalogById = new Map(catalog.cards.map(card => [card.id, card]));
 const phases = ["序盤", "中盤", "終盤"];
 
 function resolveName(slug: string) {
@@ -33,7 +32,7 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const name = resolveName(slug);
   const guide = guides[name];
-  const title = name + (guide.historical ? "の旧構築" : "のデッキレシピ") + "とマリガン・立ち回り・対策｜SV Match Log";
+  const title = name + (isHistoricalGuide(guide) ? "の旧構築" : "のデッキレシピ") + "とマリガン・立ち回り・対策｜SV Match Log";
   return publicPageMetadata("/deck-guides/" + slug, title, guide.summary);
 }
 
@@ -50,9 +49,9 @@ function Recipe({ name }: { name: GuideName }) {
   const source = new URL(guide.source).hostname === "gamewith.jp" ? "GameWith" : "BEYOND META";
   return <section id="recipe" className="dg-box">
     <div className="dg-row"><h2>デッキレシピ</h2><strong>{cards.length}種・{total}枚</strong></div>
-    <p className="dg-sub">構築確認日 {checkedOn.replaceAll("-", "/")}　{guide.historical ? "旧構築" : "第10弾 ローテーション"}</p>
+    <p className="dg-sub">構築確認日 {checkedOn.replaceAll("-", "/")}　{isHistoricalGuide(guide) ? "旧構築" : "第10弾 ローテーション"}</p>
     {guide.note && <p className={guide.historical ? "dg-warning" : "dg-note"}><CardText>{guide.note}</CardText></p>}
-    {!!outside.length && <p className="dg-warning">カード検索のローテーション対象外　{outside.map(({ card }) => card.name).join("、")}</p>}
+    {!!outside.length && <p className="dg-warning">{catalog.asOf.replaceAll("-", "/")}時点のローテーション対象外　{outside.map(({ card }) => card.name).join("、")}</p>}
     {name === "連携ロイヤル" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.証拠ロイヤル}>
       第10弾の連携型を見る（証拠ロイヤル）
     </Link>}
@@ -123,7 +122,7 @@ export default async function GuidePage({ params }: Props) {
   const stats = guideStats(name, tiers, meta, matrix);
   const articles = guideReports(name, reports, stats.environment);
   const title = <span className="dg-title"><DeckIcon name={name} size={58} /><span>{name}
-    <span className="dg-subtitle">{guide.historical ? "旧構築の解説" : "デッキ攻略"}</span></span></span>;
+    <span className="dg-subtitle">{isHistoricalGuide(guide) ? "旧構築の解説" : "デッキ攻略"}</span></span></span>;
   return <PublicEnvironmentPage current="/deck-guides" title={title} description={<CardText>{guide.summary}</CardText>} related="/matchups">
     <article className="dg">
       <nav className="dg-tabs" aria-label="攻略目次">
