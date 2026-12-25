@@ -1,6 +1,9 @@
 "use client";
+import Link from "next/link";
+import { BookOpen, ChevronRight } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { JudgmentLegend, judgmentByRating, ReviewIcon, ReviewMatrixTable } from "./ReviewMatrixTable";
+import { guideHref } from "@/lib/deck-guide-paths";
 import { getRankSelectionLabel } from "@/lib/rank-selection";
 import type { Divergence } from "@/lib/environment-review/evaluation";
 import { changeLabel, jst, matchupLabel, percent, tierLabel, type DisplayPublication, type Publication } from "@/lib/environment-review/publication";
@@ -189,6 +192,7 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
   const facts = brief(ev.overview.facts, 3, 150);
   const d = selectedId ? names.get(selectedId) : undefined;
   const e = selectedId ? assessments.get(selectedId) : undefined;
+  const guide = d && !preview ? guideHref(d) : null;
   const opponents = d ? notableMatchups(d.deckId, ev.pairs, names) : undefined;
   return <div className="grid min-w-0 gap-4 break-words text-ink">
     <header className={panel + " grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}>
@@ -232,6 +236,14 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
             {opponents.favorable.length > 0 && <><dt className="font-semibold">有利寄り</dt><dd>{opponents.favorable.join("、")}</dd></>}
             {opponents.unfavorable.length > 0 && <><dt className="font-semibold">苦手寄り</dt><dd>{opponents.unfavorable.join("、")}</dd></>}
           </dl>}
+        {guide && <div className="mt-3 flex justify-end">
+          <Link href={guide} prefetch={false} aria-label={d.name + "のデッキ攻略・レシピを見る"}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-100 focus-visible:outline-emerald-700 sm:w-auto sm:gap-2 sm:px-3">
+            <BookOpen size={17} aria-hidden="true" />
+            デッキ攻略・レシピを見る
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </div>}
       </article>}</div>
         </div>;
       })}
