@@ -16,24 +16,27 @@ export const dynamic = "force-dynamic";
 
 export default async function GuidesPage() {
   const tiers = await currentTiers();
+  const historicalCount = guideNames.filter(name => isHistoricalGuide(guides[name])).length;
   return <PublicEnvironmentPage current="/deck-guides" title="デッキ別攻略" description={description} related="/meta">
     <div className="dg">
-      <div className="dg-sub">{guideNames.length}デッキ　構築確認日 {checkedOn.replaceAll("-", "/")}{tiers && <span>　Tierは{tiers.environmentName}の公開評価</span>}</div>
+      <div className="dg-sub">第11弾で使用可能 {guideNames.length - historicalCount}件・旧構築 {historicalCount}件　確認日 {checkedOn.replaceAll("-", "/")}{tiers && <span>　Tierは{tiers.environmentName}の公開評価</span>}</div>
       <nav className="dg-tabs" aria-label="クラスを選ぶ">
         {SHADOWVERSE_CLASSES.map((leader, i) => <a key={leader} href={"#class-" + i}>{leader}</a>)}
       </nav>
       {SHADOWVERSE_CLASSES.map((leader, i) => <section key={leader} id={"class-" + i} className="dg-group">
         <h2>{leader}</h2>
         <ul className="dg-index">
-          {guideNames.filter(name => deckPortrait(name)?.leader === leader).map(name => {
-            const tier = guideTier(name, tiers);
-            return <li key={name}><Link href={"/deck-guides/" + guideSlugs[name]} prefetch={false}>
-              <DeckIcon name={name} size={44} />
-              <strong><DeckLabel name={name} className={leader} /></strong>
-              {isHistoricalGuide(guides[name]) ? <span className="dg-old">旧構築</span> : tier && <span className="dg-tag">Tier {tier}</span>}
-              <span aria-hidden="true" className="dg-arrow">›</span>
-            </Link></li>;
-          })}
+          {guideNames.filter(name => deckPortrait(name)?.leader === leader)
+            .sort((a, b) => Number(isHistoricalGuide(guides[a])) - Number(isHistoricalGuide(guides[b])))
+            .map(name => {
+                const tier = guideTier(name, tiers);
+                return <li key={name}><Link href={"/deck-guides/" + guideSlugs[name]} prefetch={false}>
+                  <DeckIcon name={name} size={44} />
+                  <strong><DeckLabel name={name} className={leader} /></strong>
+                  {isHistoricalGuide(guides[name]) ? <span className="dg-old">旧構築</span> : tier && <span className="dg-tag">Tier {tier}</span>}
+                  <span aria-hidden="true" className="dg-arrow">›</span>
+                </Link></li>;
+              })}
         </ul>
       </section>)}
       <Link className="dg-link" href="/?view=tier#public-tier-heading" prefetch={false}>最新Tier表を見る</Link>
