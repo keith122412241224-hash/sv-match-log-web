@@ -9,7 +9,7 @@ import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmen
 import { currentTiers } from "@/components/environment/PublicTierCard";
 import { judgmentByRating } from "@/components/environment-review/ReviewMatrixTable";
 import catalog from "@/data/card-index.json";
-import { catalogById, checkedOn, guides, isHistoricalGuide } from "@/data/deck-guides";
+import { catalogById, checkedOn, guides, isHistoricalGuide, isRotationList, type DeckGuide } from "@/data/deck-guides";
 import { guideReports, guideStats } from "@/lib/deck-guide-data";
 import { guideNames, guideHref, guideSlugs, type GuideName } from "@/lib/deck-guide-paths";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
@@ -40,25 +40,14 @@ function Source({ url, children }: { url: string; children: ReactNode }) {
   return <a href={url} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 }
 
-function Recipe({ name }: { name: GuideName }) {
-  const guide = guides[name];
-  const cards = guide.recipe.map(([id, copies]) => ({ card: catalogById.get(id)!, copies }))
+function CardList({ recipe, prefix }: { recipe: DeckGuide["recipe"]; prefix: string }) {
+  const cards = recipe.map(([id, copies]) => ({ card: catalogById.get(id)!, copies }))
     .sort((a, b) => a.card.cost - b.card.cost);
-  const outside = cards.filter(({ card }) => !card.rotation);
-  const total = cards.reduce((sum, { copies }) => sum + copies, 0);
-  const source = new URL(guide.source).hostname === "gamewith.jp" ? "GameWith" : "BEYOND META";
-  return <section id="recipe" className="dg-box">
-    <div className="dg-row"><h2>デッキレシピ</h2><strong>{cards.length}種・{total}枚</strong></div>
-    <p className="dg-sub">構築確認日 {checkedOn.replaceAll("-", "/")}　{isHistoricalGuide(guide) ? "旧構築" : "第10弾 ローテーション"}</p>
-    {guide.note && <p className={guide.historical ? "dg-warning" : "dg-note"}><CardText>{guide.note}</CardText></p>}
-    {!!outside.length && <p className="dg-warning">{catalog.asOf.replaceAll("-", "/")}時点のローテーション対象外　{outside.map(({ card }) => card.name).join("、")}</p>}
-    {name === "連携ロイヤル" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.証拠ロイヤル}>
-      第10弾の連携型を見る（証拠ロイヤル）
-    </Link>}
+  return (
     <fieldset className="dg-view">
       <legend className="sr-only">レシピの表示形式</legend>
-      <input type="radio" defaultChecked name="format" id="tiles" /><label htmlFor="tiles">画像</label>
-      <input type="radio" name="format" id="list" /><label htmlFor="list">カード名・枚数</label>
+      <input type="radio" defaultChecked name={prefix + "-format"} id={prefix + "-tiles"} /><label htmlFor={prefix + "-tiles"}>画像</label>
+      <input type="radio" className="dg-as-list" name={prefix + "-format"} id={prefix + "-list"} /><label htmlFor={prefix + "-list"}>カード名・枚数</label>
       <span className="dg-sub">カードを選ぶと能力を表示</span>
       <ul aria-label="カードと採用枚数">
         {cards.map(({ card, copies }) => <li key={card.id}>
@@ -71,11 +60,58 @@ function Recipe({ name }: { name: GuideName }) {
         </li>)}
       </ul>
     </fieldset>
+  );
+}
+
+function Changes({ base, next }: { base: DeckGuide["recipe"]; next: DeckGuide["recipe"] }) {
+  const counts = (list: DeckGuide["recipe"]) => new Map(list.map(([id, n]) => [catalogById.get(id)!.name, n]));
+  const before = counts(base);
+  const after = counts(next);
+  const names = Array.from(new Set([...Array.from(before.keys()), ...Array.from(after.keys())]));
+  return <ul className="dg-diff" aria-label="基本構築からの変更枚数">
+    {names.map(name => {
+      const a = before.get(name) ?? 0;
+      const b = after.get(name) ?? 0;
+      return a === b ? null : <li key={name}><CardText>{name}</CardText><b>{a} → {b}枚</b></li>;
+    })}
+  </ul>;
+}
+
+function Recipe({ name }: { name: GuideName }) {
+  const guide = guides[name];
+  const { recipe, variant } = guide;
+  const outside = recipe.map(([id]) => catalogById.get(id)!).filter(card => !card.rotation);
+  const total = recipe.reduce((sum, [, copies]) => sum + copies, 0);
+  const source = guide.author ? guide.author + "さんの投稿（X）" : new URL(guide.source).hostname === "gamewith.jp" ? "GameWith" : "BEYOND META";
+  const archived = isHistoricalGuide(guide);
+  return <section id="recipe" className="dg-box">
+    <div className="dg-row"><h2>デッキレシピ</h2><strong>{recipe.length}種・{total}枚</strong></div>
+    <p className="dg-sub">{archived ? "旧構築・掲載時の解説" : "第11弾 ローテーション"}　使用可否の確認日 {checkedOn.replaceAll("-", "/")}</p>
+    {guide.note && <p className={guide.historical ? "dg-warning" : "dg-note"}><CardText>{guide.note}</CardText></p>}
+    {!!outside.length && <p className="dg-warning">{catalog.asOf.replaceAll("-", "/")}時点のローテーション対象外　{outside.map(card => card.name).join("、")}</p>}
+    {name === "連携ロイヤル" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.証拠ロイヤル}>
+      証拠ロイヤルの構築と比較する
+    </Link>}
+    {name === "ランプドラゴン" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.ほーちゃんドラゴン}>
+      大着地入りのほーちゃんドラゴンを見る
+    </Link>}
+    <CardList recipe={guide.recipe} prefix="base" />
     <div className="dg-sources">
-      <Source url={guide.source}>{source}の掲載記事（{guide.date.replaceAll("-", "/")}）</Source>
-      <Source url={guide.image}>元のレシピ画像</Source>
+      <Source url={guide.source}>{source}（{guide.date.replaceAll("-", "/")}）</Source>
+      <Source url={guide.image}>{guide.author ? "投稿画像" : "元のレシピ画像"}</Source>
       <Source url={guide.portal}>公式Deck Portalで開く</Source>
     </div>
+    {variant && isRotationList(variant.recipe) && <details className="dg-variant">
+      <summary>別構築を見る　{variant.author}さんの40枚（X）</summary>
+      <p>以下は別の採用例です。マリガン・立ち回りは上の基本構築を対象にしています。</p>
+      <h3>採用枚数の違い（基本 → 別構築）</h3>
+      <Changes base={recipe} next={variant.recipe} />
+      <CardList recipe={variant.recipe} prefix="variant" />
+      <div className="dg-sources">
+        <Source url={variant.source}>Xの投稿（{variant.date.replaceAll("-", "/")}）</Source>
+        <Source url={variant.portal}>別構築を公式Deck Portalで開く</Source>
+      </div>
+    </details>}
   </section>;
 }
 

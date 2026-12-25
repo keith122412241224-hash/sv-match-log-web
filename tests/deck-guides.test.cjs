@@ -9,9 +9,9 @@ const { deckPortrait } = require("@/lib/deck-portraits");
 const { leaders } = require("@/lib/card-search");
 const { splitCardNames } = require("@/lib/card-mentions");
 
-test("only exact named decks of the correct class lead to the 24 distinct guides", () => {
+test("only exact named decks of the correct class lead to the 28 distinct guides", () => {
   assert.deepEqual(Object.keys(guides).sort(), [...guideNames].sort());
-  assert.equal(new Set(Object.values(guideSlugs)).size, 24);
+  assert.equal(new Set(Object.values(guideSlugs)).size, 28);
   for (const name of guideNames) {
     assert.match(guideHref({ name, className: deckPortrait(name).leader }), /^\/deck-guides\/[a-z-]+$/);
   }
@@ -29,14 +29,44 @@ test("rotation changes flag old recipes without relabeling eligible decks or rep
     assert.equal(historical.includes(name), guide.historical || !legal, name);
   }
   if (asOf === "2026-12-24") {
-    assert.equal(historical.length, 18);
-    assert.ok(historical.includes("コンボエルフ"));
+    assert.deepEqual(historical.sort(), ["魔手ウィッチ","シャクドウナイトメア","ミルティオナイトメア","クキシロビショップ"].sort());
+    assert.equal(guideNames.filter(n => guides[n].variant).length, 18);
+    for (const name of ["ほーちゃんドラゴン", "監獄ビショップ", "人形ネメシス", "エイラビショップ"]) {
+      assert.ok(guideHref({ name }) && !isHistoricalGuide(guides[name]));
+    }
     assert.ok(!historical.includes("兎ビショップ"));
     assert.match(guides.実験体ウィッチ.note, /セフィーウィッチ/);
   }
 });
 
 for (const [name, guide] of Object.entries(guides)) {
+  if (guide.variant) {
+    test(name + " has a separate legal 40-card X list and matching Portal link", () => {
+      const { variant } = guide;
+      assert.match(variant.source, /^https:\/\/x\.com\/\w+\/status\/\d+$/);
+      assert.ok(variant.author && !isHistoricalGuide(guide));
+      const portal = new URL(variant.portal);
+      assert.equal(portal.origin + portal.pathname, "https://shadowverse-wb.com/ja/deck/detail/");
+      const [v, cls, ...encoded] = portal.searchParams.get("hash").split(".");
+      assert.equal(v, "1");
+      assert.equal(leaders[Number(cls)], deckPortrait(name).leader);
+      assert.equal(encoded.length, 40);
+      const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+      const expected = encoded.map(t => [...t].reduce((n, c) => n * 64 + alphabet.indexOf(c), 0));
+      const expand = list => list.flatMap(([id, count]) => Array(count).fill(id)).sort();
+      assert.deepEqual(expand(variant.recipe), expected.sort());
+      assert.notDeepEqual(expand(guide.recipe), expand(variant.recipe));
+      const byName = list => list.map(([id, copies]) => [cards.find(c => c.id === id).name, copies]).sort();
+      assert.notDeepEqual(byName(guide.recipe), byName(variant.recipe));
+      const names = new Set();
+      for (const [id, count] of variant.recipe) {
+        const c = cards.find(card => card.id === id);
+        assert.ok(c && !c.token && c.rotation && (!c.leader || c.leader === Number(cls)));
+        assert.ok(count >= 1 && count <= 3 && !names.has(c.name));
+        names.add(c.name);
+      }
+    });
+  }
   test(name + " has exactly the 40 cards listed on Deck Portal and a playable opening", () => {
     const leader = deckPortrait(name).leader;
     const portal = new URL(guide.portal);
