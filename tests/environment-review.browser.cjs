@@ -325,6 +325,12 @@ async function verify(browser) {
   await memberPanel.getByRole('heading',{name:'Tier表'}).waitFor();
   await memberPanel.getByRole('button',{name:'コンボエルフ',exact:true}).click();
   await memberPanel.getByText('有利寄り',{exact:true}).waitFor();
+  const guide = memberPanel.getByRole('link',{name:'コンボエルフのデッキ攻略・レシピを見る',exact:true});
+  assert.equal(await guide.getAttribute('href'),'/deck-guides/combo-elf');
+  await memberPanel.getByRole('button',{name:'ミッドレンジロイヤル',exact:true}).click();
+  assert.equal(await memberPanel.getByRole('article').getByRole('link').count(),0);
+  await memberPanel.getByRole('button',{name:'閉じる',exact:true}).click();
+  assert.equal(await memberPanel.getByRole('article').count(),0);
   await memberPanel.getByRole('button',{name:'コンボエルフ 対 ミッドレンジロイヤル 微有利'}).click();
   await memberPanel.getByText('対戦数',{exact:true}).waitFor();
   await memberPage.getByRole('combobox',{name:'環境',exact:true}).selectOption(ids.env2);
@@ -522,6 +528,8 @@ async function verify(browser) {
     const tier = panel.getByRole('heading',{name:'Tier表'}).locator('..');
     await tier.getByRole('button',{name:/コンボエルフ/}).click();
     const detail = tier.getByRole('article');
+    const link = detail.getByRole('link',{name:'コンボエルフのデッキ攻略・レシピを見る',exact:true});
+    assert.equal(await link.getAttribute('href'),'/deck-guides/combo-elf');
     await detail.getByText('前回との差',{exact:true}).waitFor();
     await detail.getByText('実測勝率',{exact:true}).waitFor();
     assert.doesNotMatch(await detail.innerText(),/Wilson|データ評価|Tier判定対象|ランク帯別成績|日別の遭遇率/);
