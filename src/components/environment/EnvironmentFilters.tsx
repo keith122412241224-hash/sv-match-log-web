@@ -16,7 +16,7 @@ import { parseEnvironmentDashboardV4 as parseEnvironmentDashboard, type Environm
 const environmentTabs = [
   ["summary", "環境サマリー"],
   ["trends", "推移分析"],
-  ["review", "Tier表（総合環境評価）"],
+  ["review", "Tier表・相性表（総合環境評価）"],
 ] as const;
 type EnvironmentTab = typeof environmentTabs[number][0];
 
@@ -60,7 +60,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
   function update(next: DashboardSelection) {
     if (pending) return;
     if (environmentHref(next) === environmentHref(selection)) return;
-    window.history.replaceState(null, "", environmentHref(next) + (tab === "review" ? "&tab=review" : ""));
+    window.history.replaceState(null, "", environmentHref(next) + (tab === "review" ? "&tab=review" + window.location.hash : ""));
     if (tab === "summary") void load(next);
     else { currentSelection.current = next; setSelection(next); setData(null); setFailed(false); }
   }
@@ -71,7 +71,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
   function switchTab(next: EnvironmentTab) {
     const url = new URL(window.location.href);
     if (next === "review") url.searchParams.set("tab", next);
-    else url.searchParams.delete("tab");
+    else { url.searchParams.delete("tab"); url.hash = ""; }
     window.history.replaceState(null, "", url);
     setTab(next);
     if (next === "summary" && !data && !pending && !failed && selection.environment) void load(selection);
@@ -94,7 +94,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
           document.getElementById(`environment-tab-${next}`)?.focus();
         }}
         className="min-h-11 border-b-2 border-transparent px-1 text-xs font-semibold min-[375px]:text-sm aria-selected:border-sky-700 aria-selected:text-sky-800 sm:px-4">
-          {value === "review" ? <>Tier表<span className="hidden sm:inline">（総合環境評価）</span></> : label}
+          {value === "review" ? <>Tier表・相性表<span className="hidden sm:inline">（総合環境評価）</span></> : label}
         </button>)}
     </div>
     <form onSubmit={e => e.preventDefault()} className="rounded-md border border-slate-200 bg-white p-4">
@@ -131,12 +131,14 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
       <EnvironmentTrends selection={{ environment: selection.environment, period: trendPeriod, ranks: selection.ranks }} catalog={trendCatalog} active={tab === "trends"} />
     </div>
     {canViewReview && <div id="environment-panel-review" role="tabpanel" aria-labelledby="environment-tab-review" hidden={tab !== "review"}>
-      {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment} />}
+      {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment}
+        ranks={selection.ranks} onRanks={ranks => update({ ...selection, ranks })} />}
     </div>}
     <section className="rounded-md border border-slate-200 bg-white p-4"><h2 className="font-semibold">自分の登録データを見る</h2><p className="mt-2 text-sm text-muted">環境とランクを引き継ぎます。期間の指定は引き継ぎません。</p>
-      <div className="mt-3 flex flex-wrap gap-3">{([ ["analysis", "戦績分析"], ["matrix", "対面勝率表"] ] as const).map(([target, label]) => <div key={target}>
-        <Link prefetch={false} href={`/${target}?${ownQuery}`} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold">自分の{label}を見る</Link>
-      </div>)}</div>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Link prefetch={false} href={`/analysis?${ownQuery}`} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold">自分の戦績分析を見る</Link>
+        <Link prefetch={false} href={`/analysis?${ownQuery}#personal-matrix`} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold">自分の対面勝率表を見る</Link>
+      </div>
     </section>
   </>;
 }

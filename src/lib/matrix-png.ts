@@ -1,26 +1,28 @@
 export const MATRIX_PNG_TOO_LARGE = "画像サイズが大きすぎるため保存できません。表示するデッキ数を減らして、もう一度お試しください。";
 
-/** Match html-to-image's border-box measurement and the existing pixelRatio: 2. */
+/** Match html-to-image's border-box measurement. Fit large exports without cropping. */
 export function matrixPngSize(node: HTMLElement, mobile: boolean) {
   const style = getComputedStyle(node);
   const border = (value: string) => Number.parseFloat(value) || 0;
   const width = node.clientWidth + border(style.borderLeftWidth) + border(style.borderRightWidth);
   const height = node.clientHeight + border(style.borderTopWidth) + border(style.borderBottomWidth);
-  return validateMatrixPngSize(width, height, mobile);
+  return validateMatrixPngSize(width, height, mobile, true);
 }
 
-export function validateMatrixPngSize(width: number, height: number, mobile: boolean) {
-  const pixelRatio = 2;
-  const canvasWidth = Math.ceil(width * pixelRatio), canvasHeight = Math.ceil(height * pixelRatio);
+export function validateMatrixPngSize(width: number, height: number, mobile: boolean, fit = false) {
   // Mobile: conservative 4096-axis / 8MP budget, including iOS's smaller canvas limits.
   // Desktop: html-to-image's 16384-axis limit, with a separate 64MP allocation budget.
   // Neither budget guarantees available device memory; encoding failures remain retryable.
   const maxSide = mobile ? 4096 : 16384, maxPixels = mobile ? 8_000_000 : 64_000_000;
-  if (![width, height].every(value => Number.isFinite(value) && value > 0)
-    || canvasWidth > maxSide || canvasHeight > maxSide || canvasWidth * canvasHeight > maxPixels) {
-    throw new RangeError(MATRIX_PNG_TOO_LARGE);
+  if (![width, height].every(value => Number.isFinite(value) && value > 0)) throw new RangeError(MATRIX_PNG_TOO_LARGE);
+  // Prefer the original 2x density. Keep at least one pixel per CSS pixel for legibility.
+  for (const pixelRatio of fit ? [2, 1.75, 1.5, 1.25, 1] : [2]) {
+    const canvasWidth = Math.ceil(width * pixelRatio), canvasHeight = Math.ceil(height * pixelRatio);
+    if (canvasWidth <= maxSide && canvasHeight <= maxSide && canvasWidth * canvasHeight <= maxPixels) {
+      return { width, height, pixelRatio, canvasWidth, canvasHeight };
+    }
   }
-  return { width, height, pixelRatio, canvasWidth, canvasHeight };
+  throw new RangeError(MATRIX_PNG_TOO_LARGE);
 }
 
 /** Convert locally without fetching a data URL or sending image bytes to a service. */

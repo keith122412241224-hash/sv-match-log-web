@@ -1,16 +1,14 @@
 "use client";
 
 import { SITE_NAME } from "@/lib/site-brand";
-import { ChevronDown, Download } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { ChevronDown } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
-import { ClassIcon, isShadowverseClass } from "@/components/ClassIcon";
+import { ClassIcon, DeckIcon, isShadowverseClass } from "@/components/ClassIcon";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { cn, formatPercent } from "@/lib/utils";
 import type { DeckLike, MatrixCell } from "@/lib/analytics";
-import { PngSharePreview } from "@/components/PngSharePreview";
-import { matrixPngFile, matrixPngSize, MATRIX_PNG_TOO_LARGE } from "@/lib/matrix-png";
-import { createLightPngSnapshot } from "@/lib/light-png-snapshot";
+import { MatrixPngButton } from "@/components/matrix/MatrixPngButton";
 
 type MatrixRow = {
   myDeck: DeckLike;
@@ -34,6 +32,7 @@ export function MatchupMatrix({
   populationLabel,
   showSupplementaryInfo = true,
   environmentMode = false,
+  analysisMode,
   environmentName = "現在の環境"
 }: {
   createdAtLabel?: string;
@@ -43,11 +42,24 @@ export function MatchupMatrix({
   populationLabel?: string;
   showSupplementaryInfo?: boolean;
   environmentMode?: boolean;
+  analysisMode?: "direct" | "combined";
   environmentName?: string;
 }) {
   const deckIds = useMemo(() => opponentDecks.map((deck) => deck.id), [opponentDecks]);
-  const deckIdsKey = deckIds.join(",");
-  const [visibleDeckIds, setVisibleDeckIds] = useState<string[]>(deckIds);
+  const measured = environmentMode || analysisMode !== undefined;
+  const unit = analysisMode === "combined" ? "件" : "戦";
+  // The browser-only guest tool retains its original legend and presentation.
+  const legend = environmentMode ? ["60%超", "55%超〜60%", "45〜55%", "40%以上〜45%未満", "40%未満"]
+    : measured ? ["60%以上", "50%以上〜60%未満", "45%以上〜50%未満", "40%以上〜45%未満", "40%未満"]
+    : ["60%以上 有利", "50-59% 微有利", "45-49% 五分", "40-44% 微不利", "39%以下 不利"];
+  const defaultIds = useMemo(() => environmentMode ? deckIds.slice(0, 8) : deckIds, [deckIds, environmentMode]);
+  const [selectedIds, setVisibleDeckIds] = useState<string[] | null>(null);
+  // null follows the current ranking; [] is a deliberate "hide all".
+  const visibleDeckIds = useMemo(() => {
+    if (!selectedIds) return defaultIds;
+    const valid = selectedIds.filter(id => deckIds.includes(id));
+    return selectedIds.length && !valid.length ? defaultIds : valid;
+  }, [defaultIds, selectedIds, deckIds]);
   const [selectionOpen, setSelectionOpen] = useState(false);
   const [expandedClasses, setExpandedClasses] = useState<string[]>([]);
   const selectionId = useId();
@@ -65,31 +77,11 @@ export function MatchupMatrix({
     });
   }, [opponentDecks]);
   const ref = useRef<HTMLDivElement>(null);
-  const busy = useRef(false);
-  const saveTrigger = useRef<HTMLButtonElement | null>(null);
-  const mounted = useRef(true);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [preview, setPreview] = useState<File | null>(null);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
   const createdAt = useMemo(
     () => createdAtLabel ?? new Date().toLocaleDateString("ja-JP"),
     [createdAtLabel]
   );
-
-  useEffect(() => {
-    setVisibleDeckIds((current) => {
-      if (current.length === 0) {
-        return deckIds;
-      }
-
-      const next = current.filter((id) => deckIds.includes(id));
-      return next.length > 0 ? next : deckIds;
-    });
-  }, [deckIdsKey, deckIds]);
 
   const visibleDeckIdSet = useMemo(() => new Set(visibleDeckIds), [visibleDeckIds]);
   const visibleOpponentDecks = useMemo(
@@ -108,65 +100,15 @@ export function MatchupMatrix({
   );
 
   function toggleDeck(deckId: string) {
-    setVisibleDeckIds((current) =>
-      current.includes(deckId) ? current.filter((id) => id !== deckId) : [...current, deckId]
-    );
+    setVisibleDeckIds(visibleDeckIds.includes(deckId)
+      ? visibleDeckIds.filter(id => id !== deckId) : [...visibleDeckIds, deckId]);
   }
 
   function toggleClass(decks: DeckLike[]) {
     const ids = new Set(decks.map((deck) => deck.id));
-    setVisibleDeckIds((current) =>
-      decks.every((deck) => current.includes(deck.id))
-        ? current.filter((id) => !ids.has(id))
-        : [...new Set([...current, ...ids])]
-    );
-  }
-
-  async function saveImage(event: MouseEvent<HTMLButtonElement>) {
-    if (!ref.current || visibleRows.length === 0 || busy.current) {
-      return;
-    }
-
-    busy.current = true;
-    saveTrigger.current = event.currentTarget;
-    setSaving(true);
-    setSaveError("");
-    let removeSnapshot: (() => void) | undefined;
-    try {
-      const { snapshot: node, remove } = createLightPngSnapshot(ref.current);
-      removeSnapshot = remove;
-      const mobile = window.matchMedia("(max-width: 767px)").matches;
-      matrixPngSize(node, mobile);
-      const { toPng } = await import("html-to-image");
-      await document.fonts.ready;
-      await Promise.all(Array.from(node.querySelectorAll("img"), image => image.decode()));
-      if (!mounted.current) return;
-      matrixPngSize(node, mobile);
-      const dataUrl = await toPng(node, {
-        cacheBust: true,
-        // Next image URLs identify each icon through their query string.
-        includeQueryParams: true,
-        backgroundColor: "#ffffff",
-        pixelRatio: 2
-      });
-      if (!mounted.current) return;
-      const filename = `sv-matchup-${new Date().toISOString().slice(0, 10)}.png`;
-      if (mobile) setPreview(matrixPngFile(dataUrl, filename));
-      else {
-        if (!dataUrl.startsWith("data:image/png;base64,")) throw new Error("PNG encoding failed");
-        const link = document.createElement("a");
-        link.download = filename;
-        link.href = dataUrl;
-        link.click();
-      }
-    } catch (error) {
-      if (mounted.current) setSaveError(error instanceof RangeError && error.message === MATRIX_PNG_TOO_LARGE
-        ? MATRIX_PNG_TOO_LARGE : "PNGを保存できませんでした。画像の読み込みや表示するデッキ数を確認して、もう一度お試しください。");
-    } finally {
-      removeSnapshot?.();
-      busy.current = false;
-      if (mounted.current) setSaving(false);
-    }
+    setVisibleDeckIds(decks.every(deck => visibleDeckIdSet.has(deck.id))
+      ? visibleDeckIds.filter(id => !ids.has(id))
+      : [...new Set([...visibleDeckIds, ...ids])]);
   }
 
   return (
@@ -253,40 +195,49 @@ export function MatchupMatrix({
         </div>
       </section>
 
+      {measured && showSupplementaryInfo && <div className="text-xs leading-5 text-muted">
+        <p className="font-semibold text-ink">{environmentName}　{environmentMode ? "集計日時" : "作成日"} {createdAt}</p>
+        {populationLabel && <p className="break-words">{populationLabel}</p>}
+        {environmentMode && <p>両者が登録した対戦は2件として集計します。ミラーは「—」で表示します。</p>}
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
-          <span className="rounded bg-emerald-700 px-2 py-1 text-white">{environmentMode ? "60%超 有利" : "60%以上 有利"}</span>
-          <span className="rounded bg-emerald-100 px-2 py-1 text-emerald-950">{environmentMode ? "55%超〜60% 微有利" : "50-59% 微有利"}</span>
-          <span className="rounded bg-slate-100 px-2 py-1 text-slate-900">{environmentMode ? "45〜55% 五分" : "45-49% 五分"}</span>
-          <span className="rounded bg-amber-100 px-2 py-1 text-amber-950">{environmentMode ? "40%以上〜45%未満 微不利" : "40-44% 微不利"}</span>
-          <span className="rounded bg-red-700 px-2 py-1 text-white">{environmentMode ? "40%未満 不利" : "39%以下 不利"}</span>
+          <span className="rounded bg-emerald-700 px-2 py-1 text-white">{legend[0]}</span>
+          <span className="rounded bg-emerald-100 px-2 py-1 text-emerald-950">{legend[1]}</span>
+          <span className="rounded bg-slate-100 px-2 py-1 text-slate-900">{legend[2]}</span>
+          <span className="rounded bg-amber-100 px-2 py-1 text-amber-950">{legend[3]}</span>
+          <span className="rounded bg-red-700 px-2 py-1 text-white">{legend[4]}</span>
+          {measured && <span className="rounded border border-slate-200 bg-white px-2 py-1 text-muted">10{unit}未満は参考値</span>}
         </div>
-        <Button type="button" variant="secondary" onClick={saveImage} disabled={visibleRows.length === 0 || saving} aria-busy={saving || undefined}>
-          <Download size={17} aria-hidden="true" />
-          {saving ? "画像を作成しています…" : "PNG保存"}
-        </Button>
+        {environmentMode && deckIds.length > 8 && (
+          <Button type="button" variant="secondary" disabled={saving}
+            onClick={() => setVisibleDeckIds(visibleDeckIds.length === deckIds.length ? null : deckIds)}>
+            {visibleDeckIds.length === deckIds.length ? "主要8デッキに戻す" : `全${deckIds.length}デッキを表示`}
+          </Button>
+        )}
+        <MatrixPngButton target={ref} title={title} disabled={!visibleRows.length} onSavingChange={setSaving} />
       </div>
-
-      {saving ? <p role="status" className="text-sm text-muted">画像を作成しています…</p> : null}
-      {saveError ? <p role="alert" className="text-sm text-red-700">{saveError}</p> : null}
-      {preview ? <PngSharePreview title={title} first={preview} onClose={() => setPreview(null)} dialogTitle="対面勝率表画像の保存" returnFocus={saveTrigger.current} /> : null}
 
       {visibleRows.length === 0 ? (
         <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-muted">
           表示するデッキが選択されていません。
         </p>
       ) : (
-        <div className="matrix-scrollbar min-w-0 overflow-x-auto rounded-md border border-slate-200 bg-white [--matrix-cell-width:128px] [--matrix-label-width:168px] lg:[--matrix-cell-width:88px] lg:[--matrix-label-width:144px]">
+        <div className={cn("matrix-scrollbar min-w-0 overflow-x-auto rounded-md border border-slate-200 bg-white",
+          measured ? "[--matrix-cell-width:88px] [--matrix-label-width:144px]"
+            : "[--matrix-cell-width:128px] [--matrix-label-width:168px] lg:[--matrix-cell-width:88px] lg:[--matrix-label-width:144px]")}>
           <div ref={ref} className="w-full bg-white p-4" style={{ minWidth: `calc(var(--matrix-label-width) + ${visibleOpponentDecks.length} * var(--matrix-cell-width) + 2rem)` }}>
-            <header className="mb-3 flex items-end justify-between gap-4">
+            <header className={measured ? "mb-3 items-end justify-between gap-4" : "mb-3 flex items-end justify-between gap-4"}
+              hidden={measured} data-png-only={measured || undefined}>
               <div>
                 <h2 className="text-xl font-bold text-ink">{title}</h2>
                 {showSupplementaryInfo ? <>
                   {populationLabel ? <p className="text-xs text-muted">{populationLabel}</p> : null}
                   {environmentMode ? <p className="text-xs text-muted">登録戦績ベース。双方が登録した同一対戦を含む場合があります。ミラーは「—」で表示します。</p> : null}
                   <p className="text-xs text-muted">
-                    {environmentName} / 作成日 {createdAt}
+                    {environmentName} / {environmentMode ? "集計日時" : "作成日"} {createdAt}
                   </p>
+                  {measured && <p className="text-xs text-muted">10{unit}未満は参考値として色を付けていません。</p>}
                 </> : null}
               </div>
               <div className="text-right text-xs font-bold text-muted">{SITE_NAME}</div>
@@ -303,7 +254,7 @@ export function MatchupMatrix({
                   {visibleOpponentDecks.map((deck) => (
                     <th className="border border-slate-200 bg-slate-50 px-1.5 py-2 text-muted" key={deck.id}>
                       <div className="grid justify-items-center gap-1 font-bold text-ink">
-                        <ClassIcon className={deck.class_name} size={26} />
+                        {measured ? <DeckIcon name={deck.name} className={deck.class_name} size={28} /> : <ClassIcon className={deck.class_name} size={26} />}
                         <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">{deck.name}</span>
                       </div>
                     </th>
@@ -315,12 +266,13 @@ export function MatchupMatrix({
                   <tr key={row.myDeck.id}>
                     <th className="sticky left-0 z-10 border border-slate-200 bg-slate-50 px-2 py-2 text-left">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0"><ClassIcon className={row.myDeck.class_name} size={24} /></span>
+                        <span className="shrink-0">{measured ? <DeckIcon name={row.myDeck.name} className={row.myDeck.class_name} size={26} /> : <ClassIcon className={row.myDeck.class_name} size={24} />}</span>
                         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.myDeck.name}</span>
                       </div>
                     </th>
                     {row.cells.map((cell) => (
-                      <td className={cn("h-16 border border-slate-200 px-1.5 py-2", bandClasses[cell.band])} key={cell.opponentDeckId}>
+                      <td className={cn("h-16 border border-slate-200 px-1.5 py-2", measured && cell.total > 0 && cell.total < 10 && !(environmentMode && cell.myDeckId === cell.opponentDeckId)
+                        ? "bg-white text-muted" : bandClasses[cell.band])} key={cell.opponentDeckId}>
                         {environmentMode && cell.myDeckId === cell.opponentDeckId ? (
                           <span>—</span>
                         ) : cell.total === 0 ? (
@@ -329,7 +281,7 @@ export function MatchupMatrix({
                           <div className="grid gap-1">
                             <span className="text-lg font-bold">{environmentMode ? `${cell.displayWinRate?.toFixed(1)}%` : formatPercent(cell.winRate)}</span>
                             <span className="text-xs [overflow-wrap:anywhere]">
-                              {cell.wins}勝 / {cell.total}戦
+                              {cell.wins}勝 / {cell.total}{unit}
                             </span>
                           </div>
                         )}

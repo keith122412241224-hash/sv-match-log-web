@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeSelect } from "@/components/ThemeProvider";
 import Link from "next/link";
-import { BarChart3, Grid3X3, Home, ListPlus, LockKeyhole, LogOut, Newspaper, Swords } from "lucide-react";
+import { BarChart3, Home, ListPlus, LockKeyhole, LogOut, Newspaper, Swords } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { BrandMark } from "@/components/BrandMark";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -17,7 +17,6 @@ const navItems = [
   { href: "/decks", label: "デッキ管理", short: "デッキ", icon: Swords },
   { href: "/analysis", label: "戦績分析", icon: BarChart3 },
   { href: "/environment", label: "環境分析", icon: BarChart3 },
-  { href: "/matrix", label: "対面勝率表", icon: Grid3X3 },
   { href: memberReportsPath, label: "レポート", icon: Newspaper },
   { href: "/admin", label: "管理", icon: LockKeyhole }
 ];
@@ -73,12 +72,12 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
       </div>
       <nav
         aria-label="グローバルナビゲーション"
-        className="mx-auto grid max-w-7xl grid-cols-4 gap-1 px-1 pb-2 sm:flex sm:justify-between sm:px-4 sm:pb-3 lg:justify-start"
+        className={`mx-auto grid max-w-7xl ${visibleNavItems.length === 6 ? "grid-cols-3" : "grid-cols-4"} gap-1 px-1 pb-2 sm:flex sm:justify-between sm:px-4 sm:pb-3 lg:justify-start`}
       >
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           // Avoid preloading report lists, full-match aggregates and admin data on every page.
-          const prefetch = navigationPrefetch && !["/", "/analysis", "/matrix", "/environment", memberReportsPath, "/admin"].includes(item.href);
+          const prefetch = navigationPrefetch && !["/", "/analysis", "/environment", memberReportsPath, "/admin"].includes(item.href);
           return (
             <Link
               className="inline-flex min-h-11 min-w-0 sm:flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-xs font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline min-[800px]:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"

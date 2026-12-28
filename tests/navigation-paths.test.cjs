@@ -28,13 +28,15 @@ test("member can return from the free Tier table without sign-up messages", () =
   assert.doesNotMatch(html, /登録|ログイン|\/login|\/guest/);
 });
 
-test("member and admin navigation label measured rates separately from public ratings", () => {
+test("member and admin navigation keeps matchup views under analysis and environment", () => {
   for (const showAdmin of [false, true]) {
-    const html = render(AppHeader, { showAdmin, showEnvironment: true, activeHref: "/matrix" });
-    assert.deepEqual(links(html).includes("/admin"), showAdmin);
-    assert.deepEqual(links(html.match(/<a [^>]*aria-current="page"[^>]*>/g).join("")), ["/matrix"]);
-    for (const name of ["戦績分析", "環境分析", "対面勝率表"]) assert.ok(html.includes(name));
-    assert.doesNotMatch(html, /環境相性表/);
+    for (const activeHref of ["/analysis", "/environment"]) {
+      const html = render(AppHeader, { showAdmin, showEnvironment: true, activeHref });
+      assert.equal(links(html).includes("/admin"), showAdmin);
+      assert.deepEqual(links(html.match(/<a [^>]*aria-current="page"[^>]*>/g).join("")), [activeHref]);
+      for (const name of ["戦績分析", "環境分析"]) assert.ok(html.includes(name));
+      assert.doesNotMatch(html, /href="\/matrix|対面勝率表|環境相性表/);
+    }
   }
 });
 
