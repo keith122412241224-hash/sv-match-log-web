@@ -2,7 +2,7 @@
 import { imageUrl, type CreatorImage } from "@/lib/creator/model";
 import { correlationEdgeLabel, correlationNameStyle } from "@/lib/creator/correlation-display";
 import { reviewArrow, reviewMild, reviewStrong } from "@/lib/creator/review-graph";
-import { edgeGeometry, type CorrelationDocument, type CorrelationNode } from "@/lib/creator/correlation";
+import { edgeGeometry, visibleCorrelation, type CorrelationDocument, type CorrelationNode } from "@/lib/creator/correlation";
 
 const reviewLines = [
   { label: reviewStrong, color: "#fbbf24", width: 10 },
@@ -37,13 +37,14 @@ function statsPosition(source: CorrelationNode, target: CorrelationNode, via: { 
   return best;
 }
 
-export function CorrelationArtwork({ document: doc, title: legacyTitle, images, displayNames = {}, transparent = false }: { document: CorrelationDocument; title: string; images: CreatorImage[]; displayNames?: Record<string, string>; transparent?: boolean }) {
+export function CorrelationArtwork({ document, title: legacyTitle, images, displayNames = {}, transparent = false }: { document: CorrelationDocument; title: string; images: CreatorImage[]; displayNames?: Record<string, string>; transparent?: boolean }) {
+  const doc = visibleCorrelation(document);
   const title = doc.title ?? legacyTitle;
   const byId = new Map(images.map(image => [image.id,image]));
   const nodes = new Map(doc.nodes.map(node => [node.id,node]));
-  const lines = reviewLines.filter(line => doc.edges.some(e => e.visible && e.type !== "bidirectional" && e.label === line.label));
+  const lines = reviewLines.filter(line => doc.edges.some(e => e.type !== "bidirectional" && e.label === line.label));
   const titleUnits = Array.from(title).reduce((sum,c) => sum + (c.charCodeAt(0) < 128 ? 0.65 : 1),0);
-  const paths = doc.edges.filter(e => e.visible).flatMap(edge => {
+  const paths = doc.edges.flatMap(edge => {
     const source = nodes.get(edge.sourceNodeId), target = nodes.get(edge.targetNodeId);
     if (!source || !target) return [];
     const geometry = edgeGeometry(source,target);
@@ -68,7 +69,7 @@ export function CorrelationArtwork({ document: doc, title: legacyTitle, images, 
   });
   return <div data-correlation-artwork style={{ position: "relative", width: 1920, height: 1080, overflow: "hidden", background: transparent ? "transparent" : "#0f172a", color: "#f8fafc", fontFamily: 'Arial, "Noto Sans JP", "Yu Gothic", sans-serif' }}>
     {doc.showTitle && <div style={{ position: "absolute", left: 48, top: 32, width: 1824, height: 72, fontSize: Math.min(40,1780 / Math.max(1,titleUnits)), fontWeight: 700, whiteSpace: "nowrap" }}>{title}</div>}
-    {doc.edges.some(edge => edge.visible && edge.type !== "bidirectional") && <div data-correlation-legend style={{ position: "absolute", left: 48, top: doc.showTitle ? 100 : 32, fontSize: 28, lineHeight: "36px", color: "#cbd5e1" }}><span>矢印方向：有利側 → 不利側</span>
+    {doc.edges.some(edge => edge.type !== "bidirectional") && <div data-correlation-legend style={{ position: "absolute", left: 48, top: doc.showTitle ? 100 : 32, fontSize: 28, lineHeight: "36px", color: "#cbd5e1" }}><span>矢印方向：有利側 → 不利側</span>
       {lines.length ? lines.map(line => <span key={line.label} style={{ marginLeft: 44, color: line.color }}>
         <span style={{ display: "inline-block", verticalAlign: "middle", background: line.color, width: 48, height: line.width, marginRight: 12 }} />
         {line.label}

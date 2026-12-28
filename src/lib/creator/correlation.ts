@@ -8,6 +8,16 @@ export type CorrelationWork = { id: string; tier_work_id: string | null; documen
 export function newCorrelationDocument(): CorrelationDocument {
   return { version: 1, title: "新しい相関図", showTitle: true, showNames: true, showLabels: true, showStats: true, nodes: [], edges: [] };
 }
+
+// Project the saved graph for rendering only. Isolated nodes remain available
+// for editing, even when multiple nodes use the same library image.
+export function visibleCorrelation(doc: CorrelationDocument): CorrelationDocument {
+  const edges = doc.edges.filter(edge => edge.visible);
+  const connected = new Set(edges.flatMap(edge => [edge.sourceNodeId, edge.targetNodeId]));
+  const nodes = doc.nodes.filter(node => connected.has(node.id));
+  return { ...doc, nodes, edges };
+}
+
 const validId = (id: unknown): id is string => typeof id === "string" && UUID.test(id);
 
 export function parseCorrelation(input: unknown, legacyTitle = ""): CorrelationDocument {
