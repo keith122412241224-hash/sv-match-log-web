@@ -4,8 +4,14 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export type TierRow = { id: string; name: string; color: string; imageIds: string[] };
 export type TierDocument = { version: 1; title: string; showTitle: boolean; rows: TierRow[] };
 export type TierWork = { id: string; document: TierDocument; revision: number; updated_at: string };
-export type CreatorImage = { id: string; name: string; object_path: string; archetype_id: string | null; revision: number; updated_at: string };
-export const imageUrl = (image: CreatorImage, variant: "trimmed" | "original" = "trimmed") => `/admin/creator/images/${image.id}?v=${image.revision}&variant=${variant}`;
+export const REVIEW_ICON_PREFIX = "【評価アイコン】";
+export type CreatorImage = {
+  // Only present in a local draft, before the user saves the work.
+  reviewIcon?: { card: number | null; className: string };
+  id: string; name: string; object_path: string; archetype_id: string | null; revision: number; updated_at: string };
+export const imageUrl = (image: CreatorImage, variant: "trimmed" | "original" = "trimmed") => image.reviewIcon
+  ? image.reviewIcon.card ? `/deck-icons/${image.reviewIcon.card}.webp` : `/classicon/${encodeURIComponent(image.reviewIcon.className)}.png`
+  : `/admin/creator/images/${image.id}?v=${image.revision}&variant=${variant}`;
 export function tierTextColor(color: string) {
   const channels = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.179 ? "#000000" : "#ffffff";
@@ -53,12 +59,15 @@ export function validateImageFile(file: { name: string; type: string; size: numb
 }
 
 /** Fixed artwork dimensions; larger documents fit uniformly instead of clipping. */
-export function tierLayout(doc: TierDocument, ratios: Readonly<Record<string, number>> = {}) {
+export function tierLayout(doc: TierDocument, ratios: Readonly<Record<string, number>> = {}, tiles: ReadonlySet<string> = new Set()) {
   const available = doc.showTitle ? 912 : 984;
   const baseHeight = Math.max(148, (available - (doc.rows.length - 1) * 8) / doc.rows.length);
   const nominalSize = Math.floor(baseHeight * 0.82), gap = 12;
   const padding = Math.round((baseHeight - nominalSize) / 2);
-  const ratio = (id: string) => Number.isFinite(ratios[id]) && ratios[id] > 0 ? ratios[id] : 1;
+  // Give portrait captions extra room without pushing an otherwise fitting row onto a second line.
+  const maxRow = Math.max(1, ...doc.rows.map(row => row.imageIds.length));
+  const tileRatio = Math.min(1.5, Math.max(1, ((1664 - padding * 2 + gap) / maxRow - gap) / nominalSize));
+  const ratio = (id: string) => tiles.has(id) ? tileRatio : Number.isFinite(ratios[id]) && ratios[id] > 0 ? ratios[id] : 1;
   // Even an unusually wide image fits without distortion; every image keeps the same height.
   const widest = Math.max(1, ...doc.rows.flatMap(row => row.imageIds.map(ratio)));
   const imageSize = Math.min(nominalSize, (1664 - padding * 2) / widest);

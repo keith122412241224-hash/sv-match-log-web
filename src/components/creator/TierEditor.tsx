@@ -8,6 +8,8 @@ import { newTierDocument, placeImage, parseTierDocument, type CreatorImage, type
 import { ImageLibrary, type UploadPreview } from "./ImageLibrary";
 import { ArrowDown, ArrowUp, Columns2, Rows2, Save } from "lucide-react";
 import { ArtworkPngButton } from "./ArtworkPngButton";
+import { ReviewImport } from "./ReviewImport";
+import { resolveReviewImages, type ReviewResult } from "@/lib/creator/review-import";
 import { TierCanvas } from "./TierCanvas";
 import { prepareCreatorUpload } from "@/lib/creator/upload";
 import { creatorRead, mergeCreatorImages, type CreatorPage, type ImagePage, type TierSummary, type TierSelection } from "@/lib/creator/pagination";
@@ -15,7 +17,7 @@ import { CreatorPager, useCreatorPage } from "./CreatorPager";
 import styles from "./Creator.module.css";
 
 type Data = { imagePage: ImagePage; workPage: CreatorPage<TierSummary>; decks: { id: string; name: string }[]; selection: TierSelection | null };
-export function TierEditor({ initial, initialDocument, libraryOnly = false }: { initial: Data; initialDocument: TierDocument; libraryOnly?: boolean }) {
+export function TierEditor({ initial, initialDocument, libraryOnly = false, importReview }: { importReview?: string; initial: Data; initialDocument: TierDocument; libraryOnly?: boolean }) {
   const router = useRouter();
   const initialWork = initial.selection?.work ?? null;
   const imageList = useCreatorPage<CreatorImage, ImagePage>("images", initial.imagePage);
@@ -132,6 +134,21 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
     try { parseTierDocument(next); edit(next); setSelected(null); }
     catch (error) { setNotice({ error: true, text: (error as Error).message }); }
   }
+  function importTier(draft: ReviewResult) {
+    if (draft.kind !== "tier" || operation.current || !confirmLeave()) return false;
+    setDoc(draft.document);
+    setCurrent(null);
+    setReferences(draft.images);
+    setCorrelationId(null);
+    setActiveRow(draft.document.rows[0].id);
+    setSelected(null);
+    setDirty(true);
+    setZoom("100%");
+    setNotice(null);
+    window.history.replaceState(null, "", "/admin/creator/tier");
+    requestAnimationFrame(() => preview.current?.scrollTo(0, 0));
+    return true;
+  }
   function openWork(work: TierSummary | null) {
     if (dirty && !window.confirm("未保存の変更があります。破棄して切り替えますか？")) return;
     void run(async () => {
@@ -154,6 +171,7 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
       </div>
       <div className={styles.toolbar}>
         {!libraryOnly && <>
+          <ReviewImport kind="tier" busy={busy} initialReview={importReview} onCreate={importTier} />
           <button disabled={busy} onClick={() => openWork(null)}>新しいTier表</button>
           <button onClick={() => { works.current?.focus(); works.current?.scrollIntoView({block:"start"}); }}>保存済み作品を見る</button>
         </>}
@@ -164,7 +182,17 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
     {!libraryOnly && <div className={styles.toolbar} aria-busy={busy}>
       <label className={styles.tierTitle}><span className="sr-only">作品タイトル</span><input value={doc.title} placeholder="作品タイトル" maxLength={120} disabled={busy} onChange={e=>edit({...doc,title:e.target.value})} /></label>
       <button className={styles.primary + " inline-flex items-center gap-2"} disabled={busy} onClick={() => void run(async () => {
-        const result = await request({ action: "save", id: current?.id, revision: current?.revision, document: parseTierDocument(doc) });
+        const document = parseTierDocument(doc);
+        const resolved = await resolveReviewImages(data.images, document.rows.flatMap(r => r.imageIds), request);
+        if (resolved.replaced) {
+          document.rows.forEach(row => { row.imageIds = row.imageIds.map(resolved.id); });
+        }
+        const result = await request({ action: "save", id: current?.id, revision: current?.revision, document });
+        if (resolved.replaced) {
+          setReferences(resolved.images);
+          setDoc(document);
+          setSelected(null);
+        }
         setCurrent(result.work); setDirty(false);
         window.history.replaceState(null, "", `?work=${result.work.id}`);
         await workList.load(0);

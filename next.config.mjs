@@ -3,6 +3,9 @@ import prepareCardImages from "./scripts/prepare-card-images.cjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingIncludes: {
+    "/admin/creator/api": ["./public/deck-icons/*.webp", "./public/classicon/*.png"]
+  },
   logging: { incomingRequests: { ignore: [/^\/auth\/confirm(?:[/?]|$)/i] } }
 };
 
