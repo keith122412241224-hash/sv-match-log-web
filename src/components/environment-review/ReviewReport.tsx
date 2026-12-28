@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
 import { BookOpen, ChevronRight } from "lucide-react";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { JudgmentLegend, judgmentByRating, ReviewIcon, ReviewMatrixTable } from "./ReviewMatrixTable";
-import { MatrixPngButton } from "@/components/matrix/MatrixPngButton";
 import { guideHref } from "@/lib/deck-guide-paths";
 import { getRankSelectionLabel } from "@/lib/rank-selection";
 import type { Divergence } from "@/lib/environment-review/evaluation";
@@ -46,8 +45,7 @@ function Gaps({ heading, rows, comparison }: { heading: string; rows: GapRow[]; 
   </section>;
 }
 
-export function ReviewMatrix({ publication, embedded = false }: { publication: DisplayPublication; embedded?: boolean }) {
-  const capture = useRef<HTMLDivElement>(null);
+function Matrix({ publication }: { publication: DisplayPublication }) {
   const { snapshot, evaluation } = publication.payload;
   const [showAll, setShowAll] = useState(false);
   const [selected, select] = useState<[Deck, Deck] | null>(null);
@@ -71,21 +69,12 @@ export function ReviewMatrix({ publication, embedded = false }: { publication: D
     };
   }
   const active = selected && detail(...selected);
-  return <section className={embedded ? "min-w-0" : panel}>
-    {!embedded && <h3 className={title}>総合対面相性表</h3>}
+  return <section id="review-matrix" className={panel + " scroll-mt-44"}><h3 className={title}>総合対面相性表</h3>
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
       <p className="text-muted">{showAll ? "全デッキ" : "遭遇率上位" + visible.length + "デッキ"}。縦が使用デッキ、横が対面です。</p>
-      <div className="flex flex-wrap items-center gap-2">
       {decks.length > 8 && <button type="button" aria-pressed={showAll} className="min-h-10 rounded-md border px-3 font-semibold"
         onClick={() => { setShowAll(!showAll); select(null); }}>{showAll ? "主要8デッキに戻す" : "全" + decks.length + "デッキを表示"}</button>}
-      {embedded && decks.length > 0 && <MatrixPngButton target={capture} title="総合対面相性表" />}
-      </div>
     </div>
-    <div ref={capture} className="min-w-0 bg-white">
-    {embedded && <p className="mb-3 text-xs leading-5 text-muted">
-      <strong className="text-ink">総合対面相性表　{snapshot.environmentName}</strong><br />
-      集計 {jst(snapshot.periodStart)} ～ {jst(snapshot.asOf)} JST
-    </p>}
     <JudgmentLegend />
     {decks.length > 0 ? <ReviewMatrixTable visible={visible} label={d => shortNames.get(d.deckId) ?? d.name}
       cell={(row, col) => {
@@ -97,14 +86,13 @@ export function ReviewMatrix({ publication, embedded = false }: { publication: D
           {value.judgment?.mark}
         </button>;
       }} /> : <p>評価対象のデッキがありません。</p>}
-    </div>
     {active && selected && <article className="mt-2 grid gap-2 rounded-md bg-slate-50 p-3 text-sm" aria-live="polite">
       <h4 className="font-bold">{selected[0].name} 対 {selected[1].name}</h4>
       <dl className="grid grid-cols-3 gap-2">
         <div><dt className="text-xs text-muted">判定</dt><dd className="mt-1 font-semibold">
           {active.judgment ? <span className={"inline-block rounded px-1.5 " + active.judgment.color}>{active.judgment.mark} {active.judgment.label}</span> : "判定なし"}
         </dd></div>
-        <div><dt className="text-xs text-muted">{embedded ? "評価時の実測勝率" : "実測勝率"}</dt><dd className="mt-1 font-semibold">{percent(active.rate)}</dd></div>
+        <div><dt className="text-xs text-muted">評価時の実測勝率</dt><dd className="mt-1 font-semibold">{percent(active.rate)}</dd></div>
         <div><dt className="text-xs text-muted">対戦数</dt><dd className="mt-1 font-semibold">{active.count}戦</dd></div>
       </dl>
       <p className="leading-relaxed">{active.pair && !active.forward && <span className="text-muted">{selected[1].name}側の理由　</span>}{brief(active.pair?.reason ?? "", 2, 130) || "この対面の理由は記録されていません。"}</p>
@@ -177,7 +165,7 @@ function AdminGaps({publication}: {publication: Publication}) {
     </details>;
 }
 
-export function ReviewReport(props: { publication: Publication; preview: true } | { publication: DisplayPublication; preview?: false; matchups?: ReactNode }) {
+export function ReviewReport(props: { publication: Publication; preview: true } | { publication: DisplayPublication; preview?: false }) {
   const {publication,preview} = props;
   const { snapshot: s, evaluation: ev, previousTiers: prior } = publication.payload;
   const [selectedId, selectDeck] = useState<string | null>(null);
@@ -210,7 +198,7 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
     <header className={panel + " grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}>
       <div>
         <h2 className="text-xl font-bold">{s.environmentName}</h2>
-        {!props.preview && props.matchups && <a href="#review-matrix" className="inline-flex min-h-10 items-center text-sm font-semibold text-emerald-700 underline underline-offset-2">対面相性表を見る</a>}
+        {!preview && <a href="#review-matrix" className="inline-flex min-h-10 items-center text-sm font-semibold text-emerald-700 underline underline-offset-2">対面相性表を見る</a>}
         <p className="mt-1 text-xs text-muted">
           {preview ? "公開前プレビュー" : <>{showStatus && status + "　"}{jst(publication.published_at)} JST</>}
         </p>
@@ -261,7 +249,7 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
         </div>;
       })}
     </section>
-    {(!props.preview && props.matchups) || <ReviewMatrix publication={publication} />}
+    <Matrix publication={publication} />
     <section className={panel}><h3 className={title}>前回評価からの変更</h3>
       {changed.length ? <ul className="divide-y divide-slate-200">{changed.slice(0, 3).map(deck => <li key={deck.deckId} className="grid items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(10rem,1fr)_8rem_2fr]">
         <DeckName deck={names.get(deck.deckId)!} /><span className="text-sm font-semibold">{prior[deck.deckId] === undefined ? "新規 → " + tierLabel(deck.tier) : changeLabel(prior[deck.deckId],deck.tier)}</span>

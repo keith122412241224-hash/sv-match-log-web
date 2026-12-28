@@ -50,13 +50,18 @@ test('analysis bars preserve row order/counts/rates, clamp width, and show missi
  assert.match(render(React.createElement(AnalysisWinRates,{rows:[]})),/表示できるデータがありません/);
 });
 
-test('analysis description cleanup removes only two paragraphs and retains collapsed content/export controls',()=>{
+test('analysis description cleanup removes only two paragraphs',()=>{
  const scope=require('./analysis-description-scope.cjs');
  assert.equal(Object.keys(scope.removed).length,2);Object.keys(scope.removed).forEach(scope.readBeforeDescriptions);
- const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{ExportableAnalysisBlock}=require('../src/components/analysis/ExportableAnalysisBlock');
- const html=renderToStaticMarkup(React.createElement(ExportableAnalysisBlock,{title:'対面別勝率',filename:'matchups',collapsible:true},React.createElement('table',null,React.createElement('tbody',null,React.createElement('tr',null,React.createElement('td',null,'66.7%'))))));
- assert.doesNotMatch(html,/使用デッキと相手デッキの組み合わせ別|閉じた状態でもPNGに/);
- assert.match(html,/aria-expanded="false"/);assert.match(html,/hidden="" data-png-expand/);assert.match(html,/対面別勝率をPNG保存/);assert.match(html,/66\.7%/);
+});
+
+test('analysis keeps collapsed matchup results without export controls',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{AnalysisMatchups}=require('../src/components/analysis/AnalysisMatchups');
+ const decks=['a','b'].map(id=>({id,name:id,class_name:'エルフ'}));
+ const matrix=[{myDeck:decks[0],cells:[{opponentDeckId:'b',wins:2,total:3,winRate:200/3}]}];
+ const html=renderToStaticMarkup(React.createElement(AnalysisMatchups,{matrix,decks,selectedDeckId:'',combined:false}));
+ assert.doesNotMatch(html,/使用デッキと相手デッキの組み合わせ別|PNG|data-png|画像の保存/);
+ assert.match(html,/aria-expanded="false"/);assert.match(html,/hidden="" data-matchup-cell="a\/b"/);assert.match(html,/66\.7%/);
 });
 
 test('Analysis UX scope pins only presentation and keeps all existing server/API/SQL/auth/aggregate/dependency files identical',()=>{

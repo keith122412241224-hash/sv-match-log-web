@@ -1,7 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import Image from "next/image";
 import { classIconSrc, isShadowverseClass } from "@/components/ClassIcon";
-import { ExportableReportBlock } from "@/components/admin/WeeklyReportClientTools";
 import { TIER_LEVELS, WEEKLY_REPORT_CONFIG, type DataConfidence } from "@/lib/weekly-report-config";
 import { cn, formatPercent } from "@/lib/utils";
 import type { CorrelationEdge, MyDeckWinRateRow, OpponentDeckRankingRow, TierCandidateRow, UnifiedMatchupRow } from "@/lib/weekly-report";
@@ -11,6 +10,15 @@ const confidenceLabels: Record<DataConfidence, string> = {
   reference: "参考値",
   insufficient: "サンプル不足"
 };
+
+export function ReportBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-md border border-slate-200 bg-white">
+      <h2 className="border-b border-slate-200 px-4 py-3 font-bold text-ink">{title}</h2>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
 
 export function OpponentRankingChart({ rows }: { rows: OpponentDeckRankingRow[] }) {
   const maxMatches = Math.max(1, ...rows.map((row) => row.matches));
@@ -88,25 +96,25 @@ export function WeeklyReportTables({
 }) {
   return (
     <div className="grid gap-6">
-      <ExportableReportBlock title="ランクマで多く当たったデッキ" fileName="period-opponent-ranking.png">
+      <ReportBlock title="ランクマで多く当たったデッキ">
         <OpponentRankingChart rows={opponentRows} />
-      </ExportableReportBlock>
+      </ReportBlock>
 
-      <ExportableReportBlock title="デッキ別の環境勝率" fileName="period-my-deck-win-rate.png">
+      <ReportBlock title="デッキ別の環境勝率">
         <MyDeckWinRateChart rows={winRateRows} />
-      </ExportableReportBlock>
+      </ReportBlock>
 
-      <ExportableReportBlock title="主要対面データ" fileName="period-matchups.png">
+      <ReportBlock title="主要対面データ">
         <MatchupTable rows={matchupRows} />
-      </ExportableReportBlock>
+      </ReportBlock>
 
-      <ExportableReportBlock title="Tier候補" fileName="period-tier-candidates.png">
+      <ReportBlock title="Tier候補">
         <TierTable rows={tierRows} />
-      </ExportableReportBlock>
+      </ReportBlock>
 
-      <ExportableReportBlock title="環境相関図" fileName="period-correlation.png">
+      <ReportBlock title="環境相関図">
         <CorrelationGraph rows={correlationRows} />
-      </ExportableReportBlock>
+      </ReportBlock>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { AdminPageLayout } from "@/components/AppHeader";
 import { redirect } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { WeeklyReportInteractiveSections } from "@/components/admin/WeeklyReportInteractiveSections";
-import { ExportableReportBlock } from "@/components/admin/WeeklyReportClientTools";
+import { ReportBlock } from "@/components/admin/WeeklyReportViews";
 import { WEEKLY_REPORT_CONFIG } from "@/lib/weekly-report-config";
 import { getDefaultWeeklyReportStartDate } from "@/lib/weekly-report";
 import { getEnvironments, getIsAdmin, getWeeklyReport } from "@/lib/data";
@@ -59,7 +59,7 @@ export default async function AdminWeeklyReportPage({
   const noPrevious = report.aiJson.summary.comparisonStatus === "no_previous";
 
   return (
-    <PeriodReportRankProvider label={rankLabel} description={reportDisplayContext(report.aiJson, rankLabel)}>
+    <PeriodReportRankProvider label={rankLabel}>
     <AdminPageLayout className="min-h-screen bg-surface px-4 py-6">
       <div className="mx-auto grid max-w-7xl gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -138,7 +138,7 @@ export default async function AdminWeeklyReportPage({
           </section>
         ) : null}
 
-        <ExportableReportBlock title="前期間からの環境変化" fileName="period-environment-changes.png">
+        <ReportBlock title="前期間からの環境変化">
           {noPrevious ? <p className="mt-3 text-sm text-muted">比較対象なし（選択環境の前期間の戦績が0件）</p> : <div className="mt-3 grid gap-3 lg:grid-cols-3">
             <ChangeList title={isLowComparisonConfidence ? "遭遇率上昇 参考値" : "遭遇率上昇"} rows={report.changes.encounterShareUp.map((row) => `${row.deckName} ${formatSignedPercent(row.shareChange)}${row.comparisonNote ? ` / ${row.comparisonNote}` : ""}`)} />
             <ChangeList title={isLowComparisonConfidence ? "遭遇率下降 参考値" : "遭遇率下降"} rows={report.changes.encounterShareDown.map((row) => `${row.deckName} ${formatSignedPercent(row.shareChange)}${row.comparisonNote ? ` / ${row.comparisonNote}` : ""}`)} />
@@ -147,7 +147,7 @@ export default async function AdminWeeklyReportPage({
             <ChangeList title={isLowComparisonConfidence ? "勝率下降 参考値" : "勝率下降"} rows={report.changes.winRateDown.map((row) => `${row.deckName} ${formatSignedPercent(row.winRateChange)}${row.comparisonNote ? ` / ${row.comparisonNote}` : ""}`)} />
             <ChangeList title={isLowComparisonConfidence ? "対面変化 参考値" : "対面変化"} rows={report.changes.matchupChanges.map((row) => `${row.deckA} vs ${row.deckB} ${formatSignedPercent(row.deckAWinRateChange)}${row.comparisonNote ? ` / ${row.comparisonNote}` : ""}`)} />
           </div>}
-        </ExportableReportBlock>
+        </ReportBlock>
 
         <WeeklyReportInteractiveSections
           key={`${report.period.startDate}:${report.period.endDate}:${selectedRank}:${selectedEnvironment ?? "all"}`}

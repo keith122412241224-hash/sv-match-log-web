@@ -15,7 +15,7 @@ import { getCurrentUser } from "@/lib/data";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://sv-match-log-web.vercel.app").replace(/\/$/, "");
 const title = `${SITE_NAME}の使い方｜シャドバWBの${SITE_TAGLINE}`;
 const description =
-  `シャドバWBの戦績管理・環境分析サイト「${SITE_NAME}」の使い方を画像付きで解説します。環境レポートや最新Tier表の見方、ゲスト戦績の取り込み、戦績の入力・編集、対面別の分析とPNG保存を紹介します。`;
+  `シャドバWBの戦績管理・環境分析サイト「${SITE_NAME}」の使い方を画像付きで解説します。環境レポートや最新Tier表の見方、ゲスト戦績の取り込み、戦績の入力・編集、対面ごとの勝率の比べ方を紹介します。`;
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -107,12 +107,12 @@ export default async function GuidePage() {
               </a>
             </div>
             {group.topics.map(topic => {
-              const [file, width, height, alt] = topic.image;
-              const src = `/guide/${file}.webp`;
+              const [file, width, height, alt] = topic.image ?? [];
+              const src = file && `/guide/${file}.webp`;
               const link = (signedIn && topic.memberLink) || topic.publicLink;
               return (
                 <article key={topic.id} id={topic.id} aria-labelledby={`title-${topic.id}`}
-                  className="grid min-w-0 scroll-mt-4 items-start gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-5 lg:grid-cols-2 lg:gap-6">
+                  className={`grid min-w-0 scroll-mt-4 items-start gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-5${src ? " lg:grid-cols-2 lg:gap-6" : ""}`}>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                       <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-800">{topic.access}</span>
@@ -137,10 +137,12 @@ export default async function GuidePage() {
                       </a>
                     </div>
                   </div>
-                  <a href={src} target="_blank" rel="noreferrer" aria-label={`${alt}を拡大（新しいタブ）`}
-                    className="block min-w-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
-                    <GuideScreenshot src={src} width={width} height={height} alt={alt} label={topic.label} />
-                  </a>
+                  {src && alt && (
+                    <a href={src} target="_blank" rel="noreferrer" aria-label={`${alt}を拡大（新しいタブ）`}
+                      className="block min-w-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+                      <GuideScreenshot src={src} width={width} height={height} alt={alt} label={topic.label} />
+                    </a>
+                  )}
                 </article>
               );
             })}
