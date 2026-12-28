@@ -66,8 +66,9 @@ test('sitemap tracks active matchup publication and omits unknown update times',
   const paths=entries.map(row=>new URL(row.url).pathname);
   const {guideSlugs}=require('../src/lib/deck-guide-paths');
   const guides=Object.values(guideSlugs).map(slug=>'/deck-guides/'+slug);
-  assert.equal(new Set(guides).size,24);
-  assert.deepEqual(paths,['/','/matchups','/meta','/cards','/deck-guides',...guides,'/reports','/reports/2026-12-15-deck-comparison','/guide','/privacy','/terms']);
+  assert.equal(new Set(guides).size,guides.length);
+  assert.ok(!paths.includes('/deck-guides'));
+  assert.deepEqual(paths,['/','/matchups','/meta','/cards',...guides,'/reports','/reports/2026-12-15-deck-comparison','/guide','/privacy','/terms']);
   assert.equal(entries[1].lastModified,date);
   assert.ok(!('lastModified' in entries[0]) && !('lastModified' in entries[2]));
   data=null;

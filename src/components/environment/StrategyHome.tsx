@@ -44,7 +44,6 @@ async function TopTier({ release }: { release: Promise<Tiers> }) {
           : <span className={style}>{label}</span>}</li>;
       })}
     </ul> : <p className="text-sm text-muted">{tier ? "現在Tier 1に該当するデッキはありません。" : "この環境のTier表を準備中です。"}</p>}
-    <Link className={more + " mt-2"} href="/deck-guides" prefetch={false}>デッキ別攻略・レシピ一覧<ChevronRight size={15} aria-hidden="true" /></Link>
   </section>;
 }
 

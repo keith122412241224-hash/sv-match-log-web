@@ -73,6 +73,25 @@ test("logged-out home uses only public releases, Tier 1, TOP3 and two recent rep
   assert.doesNotMatch(counters, /五分|判定なし|不利/);
 });
 
+test("the old guide index redirects directly to the full Tier table; both public views keep the guide links", async t => {
+  const index = require("../src/app/deck-guides/page").default;
+  assert.throws(() => index(), error =>
+    error.digest === "NEXT_REDIRECT;replace;/?view=tier#public-tier-heading;308;");
+  const { fixtures } = mockPublic(t);
+  fixtures.get_current_public_environment_tiers.decks = [
+    { name: "テンポエルフ", tier: 1, className: "エルフ" },
+    { name: "コンボエルフ", tier: 3, className: "エルフ" }
+  ];
+  const landing = await render(home());
+  const tier = await render(home({view: "tier"}));
+  for (const html of [landing,tier]) {
+    assert.doesNotMatch(html, /href="\/deck-guides"|デッキ攻略一覧|デッキ別攻略・レシピ一覧/);
+    assert.ok(html.includes('href="/deck-guides/tempo-elf"'));
+  }
+  assert.ok(!landing.includes('href="/deck-guides/combo-elf"'));
+  assert.ok(tier.includes('href="/deck-guides/combo-elf"'));
+});
+
 test("standalone encounter card preserves the full JST interval and omits times without a snapshot", async t => {
   const { fixtures } = mockPublic(t);
   const html = await render(createElement(PublicEncounterCard));

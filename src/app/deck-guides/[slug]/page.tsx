@@ -162,7 +162,7 @@ export default async function GuidePage({ params }: Props) {
   return <PublicEnvironmentPage current="/deck-guides" title={title} description={<CardText>{guide.summary}</CardText>} related="/matchups">
     <article className="dg">
       <nav className="dg-tabs" aria-label="攻略目次">
-        <Link href="/deck-guides" prefetch={false}>‹ 一覧</Link>
+        <Link href="/?view=tier#public-tier-heading" prefetch={false}>‹ Tier表</Link>
         <a href="#recipe">レシピ</a><a href="#mulligan">マリガン</a><a href="#plan">立ち回り</a>
         <a href="#counter">対策</a><a href="#matchups">相性{stats.tier ? "・Tier " + stats.tier : ""}</a>
       </nav>
@@ -197,7 +197,6 @@ export default async function GuidePage({ params }: Props) {
         <div className="dg-sources">{guide.refs.map(([label, url]) => <Source key={url} url={url}>{label}</Source>)}</div>
       </section>
       <nav className="dg-tabs" aria-label="他のデッキを探す">
-        <Link href="/deck-guides" prefetch={false}>デッキ攻略一覧</Link>
         <Link href="/?view=tier#public-tier-heading" prefetch={false}>最新Tier表</Link>
         <Link href="/cards" prefetch={false}>カード検索</Link>
       </nav>

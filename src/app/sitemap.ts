@@ -15,7 +15,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE_URL + "/matchups", ...(release && { lastModified: release.publishedAt }) },
     { url: SITE_URL + "/meta" },
     { url: SITE_URL + "/cards" },
-    { url: SITE_URL + "/deck-guides" },
     ...Object.values(guideSlugs).map(slug => ({ url: SITE_URL + "/deck-guides/" + slug })),
     { url: SITE_URL + "/reports" },
     ...reports.map(r => ({url: SITE_URL + "/reports/" + r.slug, lastModified: r.updatedAt})),
