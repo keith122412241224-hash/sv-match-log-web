@@ -210,8 +210,8 @@ function SignedInFooterActions() {
         戦績入力へ
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
-      <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-300 bg-white px-5 text-sm font-bold text-ink hover:bg-emerald-50" href="/matrix" prefetch={false}>
-        対面勝率表を見る
+      <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-300 bg-white px-5 text-sm font-bold text-ink hover:bg-emerald-50" href="/analysis?scope=mine#personal-matrix" prefetch={false}>
+        自分の対面勝率表を見る
       </Link>
     </div>
   );

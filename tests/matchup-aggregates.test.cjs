@@ -51,7 +51,6 @@ let user = { id: 'owner' };
 let admin = false;
 let response = { data: payload([]), error: null };
 let calls = [];
-let observedRows;
 let activeDecks = decks;
 const newEnvironment = '00000000-0000-4000-8000-000000000100';
 const mock = (relative, exports) => {
@@ -71,8 +70,9 @@ mock('../src/lib/supabase/server', { createSupabaseServerClient: async () => ({
   from: () => { throw new Error('No raw table reads in aggregate loader'); }
 }) });
 mock('../src/components/AppShell', { AppShell: ({ children }) => React.createElement('main', null, children) });
-mock('../src/components/MatchupMatrix', { MatchupMatrix: props => { observedRows = props.rows; return React.createElement('div'); } });
-mock('next/navigation', { useRouter: () => ({ push() {} }) });
+mock('next/navigation', { redirect: url => { throw new Error(url); } });
+const { GET } = require('../src/app/api/environment/matrix/route');
+const measured = (extra = '') => GET(new Request('https://example.test/api/environment/matrix?environment=' + newEnvironment + extra));
 const { getMatchupAggregates } = require('../src/lib/matchup-data');
 const MatrixPage = require('../src/app/matrix/page').default;
 
@@ -89,36 +89,71 @@ test('aggregate loader makes one RPC, no raw fallback, and preserves anonymous p
 });
 
 test('RPC failures propagate instead of displaying a successful empty matrix', async () => {
+  user = { is_anonymous: false };
   for (response of [{ data: null, error: { code: '42883' } }, { data: null, error: null }, new Error('network failed')]) {
     await assert.rejects(() => getMatchupAggregates());
-    await assert.rejects(() => MatrixPage({ searchParams: Promise.resolve({}) }));
+    assert.equal((await measured()).status, 503);
   }
   response = { data: payload([]), error: null };
 });
 
-test('actual matrix page keeps default environment, member/admin scopes, active-deck choice and legacy deck order', async () => {
-  response = { data: payload([group('A', 'B', 1, 1)]), error: null };
+test('member matrix uses one member RPC, preserves active-deck fallback and sorts by actual encounters', async () => {
+  response = { data: payload([group('B', 'A', 3, 1), group('A', 'B', 7, 5)]), error: null };
   for (const isAdmin of [false, true]) {
     admin = isAdmin;
     user = { id: isAdmin ? 'admin' : 'owner', is_anonymous: false };
     for (const archetypes of [decks.slice(1), []]) {
-      activeDecks = archetypes;
+      activeDecks = archetypes.map(d => ({ ...d, privateField: 'redacted' }));
       calls = [];
-      renderToStaticMarkup(await MatrixPage({ searchParams: Promise.resolve({ scope: 'all' }) }));
+      const reply = await measured();
+      assert.equal(reply.status, 200);
+      assert.equal(reply.headers.get('cache-control'), 'private, no-store');
+      const { rows, environment, retrievedAt } = await reply.json();
+      assert.equal(environment, newEnvironment);
+      assert.ok(Number.isFinite(Date.parse(retrievedAt)));
       assert.deepEqual(calls, [['get_member_matchup_aggregates_v1', { p_environment_id: newEnvironment, p_rank_filters: require('../src/lib/rank-selection').RANK_ATOMS }]]);
       const visible = archetypes.length ? archetypes : decks;
-      // Environment mode now complements the reverse cell; personal mode retains the old oracle.
-      assert.deepEqual(observedRows, require('../src/lib/environment-matrix').buildEnvironmentMatrix(response.data, visible));
-      calls = [];
-      renderToStaticMarkup(await MatrixPage({ searchParams: Promise.resolve({ scope: 'mine' }) }));
-      assert.deepEqual(observedRows, buildWinRateMatrix([{ my_deck_id: 'A', opponent_deck_id: 'B', result: 'win' }], visible, visible));
-      assert.equal(calls[0][1].p_include_all_users, false);
+      assert.deepEqual(rows, require('../src/lib/environment-matrix').buildEnvironmentMatrix(response.data, visible));
     }
   }
   calls = [];
-  renderToStaticMarkup(await MatrixPage({ searchParams: Promise.resolve({ environment: 'old', scope: 'mine' }) }));
-  assert.equal(calls[0][1].p_environment_id, 'old');
-  assert.equal(calls[0][1].p_include_all_users, false);
+  await measured('&ranks=d,aa');
+  assert.deepEqual(calls[0][1].p_rank_filters, ['d','aa']);
+});
+
+test('member matrix denies guests, invalid ranks, repeated parameters and scope changes without querying', async () => {
+  calls = [];
+  for (user of [null, {}, {is_anonymous:true}]) assert.equal((await measured()).status, 401);
+  user = { is_anonymous:false };
+  for (const extra of ['&ranks=', '&rank=unknown', '&ranks=a&ranks=b', '&rank=all&ranks=a', '&environment=old', '&scope=all']) {
+    assert.equal((await measured(extra)).status, 400);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('bookmarks preserve scope, environment and ranks without executing a second aggregate', async () => {
+  calls = [];
+  for (const [who, scope, expected] of [
+    [null, undefined, '/login'], [{is_anonymous:true}, 'all', '/analysis'],
+    [{is_anonymous:false}, undefined, '/environment'], [{is_anonymous:false}, 'all', '/environment'],
+    [{is_anonymous:false}, 'mine', '/analysis']
+  ]) {
+    user = who;
+    await assert.rejects(() => MatrixPage({searchParams:Promise.resolve({scope, ranks:'d,aa'})}), e => {
+      const url = new URL(e.message,'https://example.test');
+      assert.equal(url.pathname,expected);
+      if (who) {
+        assert.equal(url.searchParams.get('environment'),newEnvironment);
+        assert.equal(url.searchParams.get('ranks'),'d,aa');
+        assert.equal(url.hash,expected === '/analysis' ? '#personal-matrix' : '#measured-matrix');
+        if (expected === '/analysis') assert.equal(url.searchParams.get('scope'),'mine');
+        else assert.equal(url.searchParams.get('tab'),'review');
+      }
+      return true;
+    });
+  }
+  await assert.rejects(() => MatrixPage({ searchParams:Promise.resolve({ environment:'old',scope:'mine' }) }), /environment=old/);
+  assert.deepEqual(calls, []);
 });
 
 test('matrix rejects an explicit invalid environment without silently loading the default', async () => {

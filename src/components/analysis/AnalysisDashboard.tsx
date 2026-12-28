@@ -3,8 +3,9 @@ import { canonicalDeckQuery } from "@/lib/analysis-deck-selection";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnalysisSummaryList } from "@/components/analysis/AnalysisSummaryList";
 import { ExportableAnalysisBlock } from "@/components/analysis/ExportableAnalysisBlock";
-import { AnalysisFilters } from "@/components/analysis/AnalysisFilters";
+import { AnalysisFilters, summarizeAnalysisFilters } from "@/components/analysis/AnalysisFilters";
 import { AnalysisMatchups } from "@/components/analysis/AnalysisMatchups";
+import { MatchupMatrix } from "@/components/MatchupMatrix";
 import { buildAnalysisFromAggregates, parseAnalysisAggregates } from "@/lib/analysis-aggregates";
 import { parseRankSelection, serializeRankSelection, type RankSelection } from "@/lib/rank-selection";
 import type { AnalysisPageData } from "@/lib/analysis-page-data";
@@ -26,6 +27,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
   const [summarySort, setSummarySort] = useState<SummarySort>("count");
   const [minimumCount, setMinimumCount] = useState(0);
   const [matchupRequest, setMatchupRequest] = useState<{ deckId: string } | null>(null);
+  const [matrixOpen, setMatrixOpen] = useState(false);
   const [periodPreset, setPeriodPreset] = useState(new URLSearchParams(initialQuery).get('periodPreset') ?? undefined);
   const catalog = useRef(initialData.matrixDecks);
   const currentQuery = useRef(initialQuery), serverData = useRef(initialData);
@@ -60,7 +62,10 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
         setData(next); currentQuery.current = query.toString();
         setPeriodPreset(query.get('periodPreset') ?? undefined);
         setInvalidDateQuery(null);
-        if (updateUrl || new URLSearchParams(window.location.search).toString() !== query.toString()) window.history.replaceState(window.history.state, '', '/analysis?' + query);
+        if (updateUrl || new URLSearchParams(window.location.search).toString() !== query.toString()) {
+          const hash = next.selectedScope === "mine" ? window.location.hash : "";
+          window.history.replaceState(window.history.state, '', '/analysis?' + query + hash);
+        }
       }
     } catch { if (!request.signal.aborted) setFailed(true); }
     finally { if (!request.signal.aborted) setPending(false); }
@@ -72,7 +77,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
       query = canonicalDeckQuery(query, initialData.matrixDecks);
       canonicalInitial = canonicalDeckQuery(new URLSearchParams(initialQuery), initialData.matrixDecks).toString();
     } catch { void load(query, false); return; }
-    if (query.toString() !== new URLSearchParams(window.location.search).toString()) window.history.replaceState(window.history.state, '', '/analysis?' + query);
+    if (query.toString() !== new URLSearchParams(window.location.search).toString()) window.history.replaceState(window.history.state, '', '/analysis?' + query + window.location.hash);
     // A history entry changed by client Apply can retain an older RSC payload.
     // Never install that payload over the selection named by the restored URL.
     if (queryKey(canonicalInitial) !== queryKey(query.toString())) {
@@ -134,11 +139,44 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
   const { environments, isAdmin, selectedRanks, selectedScope, winRateMode, selectedEnvironmentId, decks, archetypes, selectedEnvironmentName, matrixDecks, selectedMyDeckId, selectedOpponentDeckId, selectedTurnOrder, selectedResult, selectedPlayedFrom, selectedPlayedTo, aggregates } = data;
   const { registeredMatches, matrix, summaries } = useMemo(() => buildAnalysisFromAggregates(aggregates, decks, archetypes), [aggregates, decks, archetypes]);
   const visibleSummaries = useMemo(() => selectAnalysisSummaries(summaries, summarySort, minimumCount), [summaries, summarySort, minimumCount]);
+  const showMatrix = selectedScope === "mine" && matrixOpen;
+  useEffect(() => {
+    const restoreView = () => setMatrixOpen(selectedScope === "mine" && window.location.hash === "#personal-matrix");
+    restoreView();
+    window.addEventListener("hashchange", restoreView);
+    return () => window.removeEventListener("hashchange", restoreView);
+  }, [selectedScope, initialQuery]);
+  useEffect(() => {
+    if (showMatrix) document.getElementById("personal-matrix")?.scrollIntoView({ block: "start" });
+  }, [showMatrix]);
+  function selectView(open: boolean) {
+    if (open === showMatrix) return;
+    setMatrixOpen(open);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (open ? "#personal-matrix" : ""));
+  }
+  const filterValues = {
+    environmentId: selectedEnvironmentId,
+    myDeckIds: data.selectedMyDeckIds,
+    opponentDeckIds: data.selectedOpponentDeckIds,
+    myDeckId: selectedMyDeckId,
+    opponentDeckId: selectedOpponentDeckId,
+    turnOrder: selectedTurnOrder,
+    result: selectedResult,
+    playedFrom: selectedPlayedFrom,
+    playedTo: selectedPlayedTo,
+    scope: selectedScope,
+    winRateMode,
+    rankSelection: selectedRanks
+  };
+  const filters = summarizeAnalysisFilters(filterValues, matrixDecks, environments);
   if (invalidDateQuery !== null) return <AnalysisDateQueryError key={invalidDateQuery} query={invalidDateQuery} />;
   return (
       <div ref={container} className="grid gap-6">
         <section>
-          <h1 className="text-2xl font-bold text-ink">戦績分析</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold text-ink">戦績分析</h1>
+            {selectedScope === "mine" && <a className="inline-flex min-h-10 items-center text-sm font-semibold text-emerald-700 underline underline-offset-2" href="#personal-matrix">自分の対面勝率表を見る</a>}
+          </div>
           <p className="mt-1 break-words text-sm text-muted [overflow-wrap:anywhere]">
             {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を分析しています。` : "環境を作成すると戦績を分析できます。"}
           </p>
@@ -154,20 +192,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
           onPeriodApply={applyPeriod}
           onApply={applyForm}
           periodPreset={periodPreset}
-          values={{
-            environmentId: selectedEnvironmentId,
-            myDeckIds: data.selectedMyDeckIds,
-            opponentDeckIds: data.selectedOpponentDeckIds,
-            myDeckId: selectedMyDeckId,
-            opponentDeckId: selectedOpponentDeckId,
-            turnOrder: selectedTurnOrder,
-            result: selectedResult,
-            playedFrom: selectedPlayedFrom,
-            playedTo: selectedPlayedTo,
-            scope: selectedScope,
-            winRateMode,
-            rankSelection: selectedRanks
-          }}
+          values={filterValues}
         />
 
         {pending && <p role="status" className="text-sm text-muted">分析条件を適用中…</p>}
@@ -193,11 +218,26 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
           </div>
           <div className="p-4">
             {minimumCount > 0 && visibleSummaries.length === 0 ? <p className="text-sm text-muted">{winRateMode === "combined" ? "対象件数が10件" : "10戦"}以上のデッキはありません。</p>
-              : <AnalysisSummaryList onMatchups={deckId => setMatchupRequest({ deckId })} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
+              : <AnalysisSummaryList onMatchups={deckId => { selectView(false); setMatchupRequest({ deckId }); }} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
           </div>
         </ExportableAnalysisBlock>
 
-        <AnalysisMatchups reveal={matchupRequest} matrix={matrix} decks={matrixDecks} selectedDeckId={selectedMyDeckId} combined={winRateMode === "combined"} />
+        <section className="min-w-0 scroll-mt-44 space-y-3" id="personal-matrix">
+          {selectedScope === "mine" && <div role="group" aria-label="自分の対面分析の表示形式" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-semibold sm:max-w-sm">
+            {([["デッキ別", false], ["対面勝率表", true]] as const).map(([label, open]) => <button key={label} type="button" aria-pressed={showMatrix === open}
+              className="min-h-11 rounded-md px-2 text-muted aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-sm" onClick={() => selectView(open)}>{label}</button>)}
+          </div>}
+          <div hidden={showMatrix}>
+            <AnalysisMatchups reveal={matchupRequest} matrix={matrix} decks={matrixDecks} selectedDeckId={selectedMyDeckId} combined={winRateMode === "combined"} />
+          </div>
+          {showMatrix && <MatchupMatrix rows={matrix} opponentDecks={matrixDecks} analysisMode={winRateMode}
+            title="自分の対面勝率表" environmentName={selectedEnvironmentName}
+            populationLabel={[
+              winRateMode === "combined" ? "対戦相手反転込み（件数は視点数）" : filters.mode, filters.ranks, filters.period,
+              filters.turn, filters.result, filters.myDeck !== "すべて" && `使用 ${filters.myDeck}`,
+              filters.opponentDeck !== "すべて" && `相手 ${filters.opponentDeck}`
+            ].filter(Boolean).join(" ／ ")} />}
+        </section>
       </div>
   );
 }
