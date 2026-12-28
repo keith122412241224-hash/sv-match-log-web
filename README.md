@@ -12,7 +12,6 @@ Shadowverse: Worlds Beyond 向けの戦績管理Webアプリです。
 - Supabase PostgreSQL
 - Supabase RLS
 - Vercel デプロイ前提
-- `html-to-image` による相性表PNG保存
 
 ## ローカル起動
 
@@ -146,7 +145,7 @@ sitemap.xml
 - `/matches`: 戦績入力
 - `/decks`: 標準デッキ一覧、デッキ候補申請
 - `/analysis`: 分析
-- `/matrix`: 相性表
+- `/matrix`: 旧リンク用。会員は環境分析の総合対面相性表へ、個人用リンクとゲストは戦績分析の対面勝率表へ移動
 - `/admin`: 管理画面
 - `/admin/weekly-report`: 管理者向け週次環境レポート
 

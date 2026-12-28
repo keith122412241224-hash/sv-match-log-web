@@ -8,7 +8,7 @@ const source=cp.execFileSync('git',['show',base+':'+file],{encoding:'utf8'});
 const baseline=new Module(path.resolve(file),module);baseline.filename=path.resolve(file);baseline.paths=module.paths;
 baseline._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,baseline.filename);
 
-test('normal and browser Guest matrices remove only index/reference labels and reduce cell height; all rates, counts, colors and empty cells match Production',()=>{
+test('guest matrices omit PNG, index and reference labels while preserving rates, counts, colors and empty cells',()=>{
  const decks=['A','B','C','D','E','F'].map(id=>({id,name:id==='A'?'とても長いデッキ名'.repeat(4):id,class_name:'エルフ'}));
  const counts=[[8,5],[4,2],[1,0],[20,9],[5,2]];
  const matches=counts.flatMap(([total,wins],j)=>Array.from({length:total},(_,i)=>({my_deck_id:'A',opponent_deck_id:decks[j].id,result:i<wins?'win':'lose'})));
@@ -17,14 +17,16 @@ test('normal and browser Guest matrices remove only index/reference labels and r
  for(const title of ['対面勝率表','ゲスト対面勝率表']){
   const props={rows,opponentDecks:decks,title,environmentName:'検証環境',createdAtLabel:'2026/10/21'};
   const before=render(React.createElement(baseline.exports.MatchupMatrix,props)),after=render(React.createElement(MatchupMatrix,props));
-  assert.match(before,/指数/);assert.match(before,/参考値/);assert.doesNotMatch(after,/指数|参考値/);
+  assert.match(before,/指数/);assert.match(before,/参考値/);assert.doesNotMatch(after,/指数|参考値|PNG保存/);
   assert.match(after,/62\.5%/);assert.match(after,/5勝 \/ 8戦/);assert.match(after,/未対戦/);
   const expected=before.replace(' / 参考値: 4戦以下','').replaceAll('h-24 min-w-32','h-16 min-w-32')
+   .replace('>SV Match Log Web</div>', '>SV Match Log</div>')
+   .replace(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?PNG保存<\/button>/, '')
    .replace(/<span class="text-\[11px\] font-bold">参考値<\/span>/g,'').replace(/<span class="text-\[11px\]">指数 [^<]*<\/span>/g,'');
-  // The deck selector has its own interaction tests; keep the entire legend/export/matrix exact.
+  // The deck selector has its own interaction tests; keep the remaining legend and matrix exact.
   const matrixStart='<div class="flex flex-wrap items-center justify-between gap-3">';
   assert.ok(after.includes(matrixStart)&&expected.includes(matrixStart));
-  assert.equal(require('./matrix-density-render.cjs').beforeDensity(after.slice(after.indexOf(matrixStart))),expected.slice(expected.indexOf(matrixStart)),'complete matrix/export render parity outside the reviewed layout changes');
+  assert.equal(require('./matrix-density-render.cjs').beforeDensity(after.slice(after.indexOf(matrixStart))),expected.slice(expected.indexOf(matrixStart)),'matrix render parity outside the reviewed layout and export changes');
  }
 });
 

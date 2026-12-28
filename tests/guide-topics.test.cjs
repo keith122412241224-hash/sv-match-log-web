@@ -5,10 +5,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { renderToStaticMarkup } = require("react-dom/server");
 const data = require("../src/lib/data");
-const GuidePage = require("../src/app/guide/page").default;
+const { default: GuidePage, metadata } = require("../src/app/guide/page");
 const { groups } = require("../src/app/guide/topics");
 
-test("each guide topic has a unique anchor, an image and a matching full-size link", async t => {
+test("guide topics have unique anchors and link only to current screenshots", async t => {
   t.mock.method(data, "getCurrentUser", async () => null);
   const html = renderToStaticMarkup(await GuidePage());
   const topics = groups.flatMap(group => group.topics);
@@ -16,8 +16,13 @@ test("each guide topic has a unique anchor, an image and a matching full-size li
   for (const anchor of ["start", "input", "decks", "analysis", "matchups", "matrix", "environment", "environment-review", "reports"]) {
     assert.ok(topics.some(topic => topic.id === anchor), anchor);
   }
-  for (const { id, image: [file, width, height, alt] } of topics) {
+  assert.doesNotMatch(metadata.description + html, /PNG保存|画像に保存|「実測勝率」を選/);
+  assert.doesNotMatch(html, /\/guide\/(analysis|matchups|matrix)\.webp/);
+  assert.deepEqual(topics.filter(topic => !topic.image).map(topic => topic.id), ["analysis", "matchups", "matrix"]);
+  for (const { id, image } of topics) {
     assert.ok(html.includes(`href="#${id}"`) && html.includes(`id="${id}"`), id);
+    if (!image) continue;
+    const [file, width, height, alt] = image;
     const src = "/guide/" + file + ".webp";
     assert.ok(html.includes(`src="${src}"`) && html.includes(`href="${src}"`), src);
     assert.ok(alt && width > 0 && height > 0);
@@ -49,5 +54,5 @@ test("guide distinguishes personal, guest and environment matchup views", () => 
   assert.equal(personal.publicLink[0], "/guest");
   assert.match(personal.body.join(""), /戦績分析.*デッキ別対面分析.*対面勝率表/);
   assert.equal(review.memberLink[0], "/environment?tab=review");
-  assert.match(review.body.join(""), /対面相性表.*総合評価.*実測勝率.*ランク.*10戦未満/);
+  assert.match(review.body.join(""), /総合対面相性表.*主要8デッキ.*全デッキ.*マスを押すと.*判定.*理由.*評価時の実測勝率.*対戦数/);
 });

@@ -2,7 +2,7 @@
 import { canonicalDeckQuery } from "@/lib/analysis-deck-selection";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnalysisSummaryList } from "@/components/analysis/AnalysisSummaryList";
-import { ExportableAnalysisBlock } from "@/components/analysis/ExportableAnalysisBlock";
+import { AnalysisBlock } from "@/components/analysis/AnalysisBlock";
 import { AnalysisFilters, summarizeAnalysisFilters } from "@/components/analysis/AnalysisFilters";
 import { AnalysisMatchups } from "@/components/analysis/AnalysisMatchups";
 import { MatchupMatrix } from "@/components/MatchupMatrix";
@@ -202,8 +202,8 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
           勝率集計: {winRateMode === "combined" ? "対戦相手反転込み" : "使用者側のみ"} / 対象登録戦績: {registeredMatches}件。
           {winRateMode === "combined" ? "デッキ・先後・勝敗の条件は集計する側の視点に適用します。各デッキの対象件数は視点数で、同デッキ対戦は両側を含みます。" : ""}
         </p>
-        <ExportableAnalysisBlock title={winRateMode === "combined" ? "デッキ別サマリー（反転込み）" : "使用デッキ別サマリー"} filename="usage-summary">
-          <div data-png-exclude className="flex flex-wrap items-center gap-3 px-4 pt-4 text-sm">
+        <AnalysisBlock title={winRateMode === "combined" ? "デッキ別サマリー（反転込み）" : "使用デッキ別サマリー"}>
+          <div className="flex flex-wrap items-center gap-3 px-4 pt-4 text-sm">
             <label className="grid gap-1 font-semibold">並び順
               <select aria-label="並び順" className="min-h-10 max-w-full rounded border border-slate-300 bg-white px-3" value={summarySort} onChange={e => setSummarySort(e.target.value as SummarySort)}>
                 <option value="count">{winRateMode === "combined" ? "対象件数が多い順" : "試合数が多い順"}</option><option value="win-desc">勝率が高い順</option><option value="win-asc">勝率が低い順</option><option value="class">クラス順</option>
@@ -220,7 +220,7 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
             {minimumCount > 0 && visibleSummaries.length === 0 ? <p className="text-sm text-muted">{winRateMode === "combined" ? "対象件数が10件" : "10戦"}以上のデッキはありません。</p>
               : <AnalysisSummaryList onMatchups={deckId => { selectView(false); setMatchupRequest({ deckId }); }} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
           </div>
-        </ExportableAnalysisBlock>
+        </AnalysisBlock>
 
         <section className="min-w-0 scroll-mt-44 space-y-3" id="personal-matrix">
           {selectedScope === "mine" && <div role="group" aria-label="自分の対面分析の表示形式" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-semibold sm:max-w-sm">

@@ -4,8 +4,13 @@ const React = require('react'), { renderToStaticMarkup: render } = require('reac
 const { buildEnvironmentMatrix: build } = require('../src/lib/environment-matrix');
 const { buildWinRateMatrixFromAggregates: personal } = require('../src/lib/matchup-aggregates');
 const { MatchupMatrix } = require('../src/components/MatchupMatrix');
-// These two pre-branding snapshots use the original product name.
-const currentBrand = html => html.replace('>SV Match Log Web</div>', '>SV Match Log</div>');
+// The two historical snapshots predate the site rename and had a PNG download button.
+// Keep every other byte of the guest table and its controls under comparison.
+const guestBaseline = html => html.replace('>SV Match Log Web</div>', '>SV Match Log</div>')
+  .replace(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?PNG保存<\/button>/, '');
+// The old renderer imports modules removed with the export feature. Its static
+// rendering never calls into them. Strip only these imports from the fixture.
+const guestSource = source => source.replace(/^import [^\n]+ from "@\/(?:components\/PngSharePreview|lib\/matrix-png)";$/gm, '');
 const { beforeDensity } = require('./matrix-density-render.cjs');
 const decks = ['a','b','c'].map(id => ({ id, name: id.toUpperCase(), class_name: 'エルフ' }));
 const group = (a,b,total,wins) => ({ myDeckId:a, opponentDeckId:b, total,wins });
@@ -54,104 +59,78 @@ test('exact 40/45/50/55/60 boundaries and adjacent fractions have complementary 
   assert.equal(large.displayWinRate,0);assert.equal(large.band,'unfavored');
 });
 
-test('environment cells show only fixed-one-decimal rate and counts; mirrors neutral, zero is data missing',()=>{
-  for(const groups of [[],[group('a','a',1,1),group('a','b',1,1)],[group('a','b',25,15)]]) {
-    const rows=build(payload(groups),decks);
-    const html=render(React.createElement(MatchupMatrix,{rows,opponentDecks:decks,environmentMode:true,showSupplementaryInfo:false,createdAtLabel:'2026/11/16',populationLabel:'環境全体 / ランク: A / 対象登録戦績: 26件'}));
-    const cells=[...html.matchAll(/<td class="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g)];
-    for(const [i,cell] of cells.entries()) {
-      const value=rows.flatMap(r=>r.cells)[i],contents=cell[2].replace(/<[^>]+>/g,'');
-      if(value.myDeckId===value.opponentDeckId){assert.equal(contents,'—');assert.match(cell[1],/bg-slate-100/);}
-      else if(!value.total)assert.equal(contents,'データなし');
-      else assert.equal(contents,`${value.displayWinRate.toFixed(1)}%${value.wins}勝 / ${value.total}戦`);
+test('personal and guest tables keep deck selection, empty cells and mirror counts without exporting',()=>{
+  const rows=personal(payload([group('a','a',10,7),group('a','b',2,1)]),decks,decks);
+  for(const analysisMode of [undefined,'direct','combined']) {
+    const html=render(React.createElement(MatchupMatrix,{rows,opponentDecks:decks,analysisMode,
+      createdAtLabel:'2026/12/28',environmentName:'検証環境',populationLabel:'ランク：A'}));
+    const text=html.replace(/<[^>]+>/g,'');
+    for(const label of ['表示するデッキ','全表示','全非表示','検証環境','ランク：A','未対戦','70%','50%']) {
+      assert.ok(text.includes(label),label);
     }
-    assert.match(html,/10戦未満は参考値/);
-    assert.doesNotMatch(html,/有利|不利|五分/);
-    assert.doesNotMatch(html,/対象登録戦績|登録戦績ベース|作成日|表示デッキの選択前/);
+    assert.ok(text.includes(analysisMode==='combined'?'7勝 / 10件':'7勝 / 10戦'));
+    assert.doesNotMatch(html,/PNG|data-png-|画像の保存|download=/);
   }
 });
 
-test('personal and Guest rendering including mirrors is byte-identical to pre-change renderer',()=>{
+test('guest controls and mirror cells match the historical table except for export and branding',()=>{
   const cp=require('node:child_process'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
   const file='src/components/MatchupMatrix.tsx',filename=path.resolve(file),baseline=new Module(filename,module);
   baseline.filename=filename;baseline.paths=module.paths;
-  baseline._compile(ts.transpileModule(cp.execFileSync('git',['show','bdbeafc:'+file],{encoding:'utf8'}),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
+  baseline._compile(ts.transpileModule(guestSource(cp.execFileSync('git',['show','bdbeafc:'+file],{encoding:'utf8'})),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
   for(const title of ['対面勝率表','ゲスト対面勝率表'])for(const wins of [0,4,5,9,10,11,12,13,20]) {
     const props={rows:personal(payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]),decks,decks),opponentDecks:decks,title,createdAtLabel:'2026/11/16'};
-    assert.equal(beforeDensity(render(React.createElement(MatchupMatrix,props))),currentBrand(render(React.createElement(baseline.exports.MatchupMatrix,props))));
+    assert.equal(beforeDensity(render(React.createElement(MatchupMatrix,props))),guestBaseline(render(React.createElement(baseline.exports.MatchupMatrix,props))));
   }
 });
 
-test('hidden headers retain guest controls and all measured matchup values',()=>{
+test('optional header stays hidden without changing legacy guest values',()=>{
   const cp=require('node:child_process'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
   const file='src/components/MatchupMatrix.tsx',filename=path.resolve(file),baseline=new Module(filename,module);
   baseline.filename=filename;baseline.paths=module.paths;
-  baseline._compile(ts.transpileModule(cp.execFileSync('git',['show','d2421c0:'+file],{encoding:'utf8'}),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
-  for(const environmentMode of [false,true])for(const wins of [0,4,5,9,10,11,12,13,20]) {
+  baseline._compile(ts.transpileModule(guestSource(cp.execFileSync('git',['show','d2421c0:'+file],{encoding:'utf8'})),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
+  for(const wins of [0,4,5,9,10,11,12,13,20]) {
     const data=payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]);
-    const props={rows:environmentMode?build(data,decks):personal(data,decks,decks),opponentDecks:decks,environmentMode,environmentName:'変動する環境名',createdAtLabel:'2030/12/31',populationLabel:`対象登録戦績: ${data.totalMatches}件`};
-    const before=currentBrand(render(React.createElement(baseline.exports.MatchupMatrix,props)));
+    const props={rows:personal(data,decks,decks),opponentDecks:decks,environmentName:'変動する環境名',createdAtLabel:'2030/12/31',populationLabel:`対象登録戦績: ${data.totalMatches}件`};
+    const before=guestBaseline(render(React.createElement(baseline.exports.MatchupMatrix,props)));
     const after=render(React.createElement(MatchupMatrix,{...props,showSupplementaryInfo:false}));
     const expected=before.replace(/<header\b[\s\S]*?<\/header>/,header=>header.replace(/<p\b[^>]*>[\s\S]*?<\/p>/g,''));
-    if(environmentMode) {
-      const cellText=html=>[...html.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>cell[1].replace(/<[^>]+>/g,''));
-      assert.deepEqual(cellText(after),cellText(expected),'the new environment UI must keep every measured value');
-      assert.match(after,/PNG保存/);
-    } else assert.equal(beforeDensity(after),expected,'legacy controls and display remain exact');
+    assert.equal(beforeDensity(after),expected,'legacy controls and display remain exact');
     assert.doesNotMatch(after,/変動する環境名|2030\/12\/31|対象登録戦績|登録戦績ベース|作成日/);
     assert.match(after,/>対面勝率表<\/h2>/);
   }
 });
 
-test('member tables retain small samples without highlighting, and only the environment defaults to eight decks',()=>{
+test('personal tables retain all decks and small samples without highlighting',()=>{
   const list = 'abcdefghij'.split('').map(id => ({id,name:id,class_name:'エルフ'}));
   const data = payload([group('a','b',1,1),group('a','c',9,0),group('a','d',10,10)]);
-  for(const mode of ['environment','direct','combined']) {
-    const environmentMode = mode === 'environment';
-    const rows = environmentMode ? build(data,list) : personal(data,list,list);
-    const html=render(React.createElement(MatchupMatrix,{rows,opponentDecks:list,environmentMode,
-      analysisMode:environmentMode?undefined:mode,createdAtLabel:'2026/12/28 12:00 JST'}));
+  for(const mode of ['direct','combined']) {
+    const rows=personal(data,list,list);
+    const html=render(React.createElement(MatchupMatrix,{rows,opponentDecks:list,analysisMode:mode}));
     const cells=[...html.matchAll(/<td class="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g)];
-    assert.equal(cells.length,environmentMode ? 64 : 100);
+    assert.equal(cells.length,100);
     assert.match(cells[1][1],/bg-white/);
     assert.match(cells[2][1],/bg-white/);
     assert.match(cells[3][1],/bg-emerald-700/);
     assert.match(cells[1][2],mode==='combined'?/1勝 \/ 1件/:/1勝 \/ 1戦/);
     assert.doesNotMatch(html,/有利|不利|五分/);
-    assert.match(html,/PNG保存/);
-    if(environmentMode) {
-      assert.match(html,/全10デッキを表示/);
-      assert.match(html,/集計日時 2026\/12\/28 12:00 JST/);
-    }
+    assert.doesNotMatch(html,/PNG保存/);
   }
 });
 
-test('review starts on published judgments with one table, snapshot time, drill-down labels and PNG',()=>{
-  const {ReviewReport, ReviewMatrix}=require('../src/components/environment-review/ReviewReport');
-  const {MatchupPanel}=require('../src/components/environment-review/MatchupPanel');
+test('review exposes a single judgment matrix with drill-down and no measured or export buttons',()=>{
+  const { ReviewReport }=require('../src/components/environment-review/ReviewReport');
   const list='abcdefghi'.split('').map((deckId,i)=>({deckId,name:deckId.toUpperCase(),className:'エルフ',encounterRate:10-i,winRate:50}));
   const snapshot={environmentId:'env',environmentName:'検証環境',periodStart:'2026-12-24T01:00:00Z',
     asOf:'2026-12-28T03:00:00Z',matchCount:30,decks:list,pairs:[{a:'a',b:'b',count:10,winRate:60}]};
   const evaluation={overview:{facts:'テスト'},decks:list.map(({deckId})=>({deckId,tier:1,reason:'判定'})),
     pairs:[{a:'a',b:'b',rating:1,reason:'テスト'}]};
   const publication={published_at:snapshot.asOf,payload:{snapshot,evaluation,previousTiers:{}}};
-  const matchups=React.createElement(MatchupPanel,{environment:'env',ranks:['a'],onRanks:()=>{}},
-    React.createElement(ReviewMatrix,{publication,embedded:true}));
-  const html=render(React.createElement(ReviewReport,{publication,matchups}));
+  const html=render(React.createElement(ReviewReport,{publication}));
   assert.equal((html.match(/<table /g)||[]).length,1);
   assert.equal((html.match(/<td /g)||[]).length,64);
-  assert.match(html,/aria-pressed="true"[^>]*>総合評価/);
-  assert.match(html,/aria-pressed="false"[^>]*>実測勝率/);
-  for(const label of ['全9デッキを表示','2026/12/28 12:00 JST','PNG保存','A 対 B 微有利','B 対 A 微不利']) {
+  assert.doesNotMatch(html,/PNG保存|data-png-|>実測勝率<\/button>|>総合評価<\/button>/);
+  for(const label of ['id="review-matrix"','総合対面相性表','全9デッキを表示','2026/12/28 12:00 JST','A 対 B 微有利','B 対 A 微不利']) {
     assert.ok(html.includes(label),label);
   }
-});
-
-test('large PNG output lowers density before exceeding the mobile canvas budget',()=>{
-  const {validateMatrixPngSize: size}=require('../src/lib/matrix-png');
-  assert.equal(size(850,700,true,true).pixelRatio,2);
-  const large=size(2800,2100,true,true);
-  assert.equal(large.pixelRatio,1);
-  assert.ok(large.canvasWidth*large.canvasHeight<=8000000);
-  assert.throws(()=>size(4800,2000,true,true),RangeError);
 });

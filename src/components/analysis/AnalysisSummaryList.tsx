@@ -20,8 +20,7 @@ export function AnalysisSummaryList({ summaries, combined, showStreak, onMatchup
     setExpanded(new Set([...expanded].filter(id => summaries.some(s => s.deck.id === id))));
   }
   return <>
-    <div data-png-exclude>
-    <div data-png-exclude className="mb-3 flex gap-2" aria-label="サマリーの表示方法">
+    <div className="mb-3 flex gap-2" aria-label="サマリーの表示方法">
       {[["list", "一覧表示"], ["detail", "詳細表示"]].map(([value, label]) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
         className={`min-h-11 rounded border px-3 text-sm font-semibold ${mode === value ? "border-ink bg-ink text-white" : "border-slate-300 bg-white text-ink"}`}>{label}</button>)}
     </div>
@@ -30,7 +29,7 @@ export function AnalysisSummaryList({ summaries, combined, showStreak, onMatchup
         const open = mode === "detail" || expanded.has(summary.deck.id);
         const detailId = `${id}-${summary.deck.id}`;
         return <div key={summary.deck.id} className="min-w-0">
-          {mode === "list" && <button data-summary-row={summary.deck.id} type="button" data-png-exclude aria-expanded={open} aria-controls={detailId} onClick={() => setExpanded(current => {
+          {mode === "list" && <button data-summary-row={summary.deck.id} type="button" aria-expanded={open} aria-controls={detailId} onClick={() => setExpanded(current => {
             const next = new Set(current); if (next.has(summary.deck.id)) next.delete(summary.deck.id); else next.add(summary.deck.id); return next;
           })} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-slate-200 bg-white p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
             <span className="min-w-0 [&_span[title]]:shrink-0 [&_.truncate]:whitespace-normal [&_.truncate]:[overflow-wrap:anywhere]"><DeckWithClassIcon className={summary.deck.class_name} name={summary.deck.name} /></span>
@@ -44,15 +43,11 @@ export function AnalysisSummaryList({ summaries, combined, showStreak, onMatchup
           <div id={detailId} hidden={!open} className="[&>section>div]:!grid-cols-1 [&_span[title]]:shrink-0 [&_.truncate]:whitespace-normal [&_.truncate]:[overflow-wrap:anywhere]">
             {open && <>
             <DeckAnalysisCards summaries={[summary]} combined={combined} showTitle={false} recentDetails showStreak={showStreak} />
-            <button data-png-exclude type="button" onClick={() => onMatchups(summary.deck.id)} className="my-2 min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold text-ink">対面別勝率を見る</button>
+            <button type="button" onClick={() => onMatchups(summary.deck.id)} className="my-2 min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold text-ink">対面別勝率を見る</button>
             </>}
           </div>
         </div>;
       })}
     </div>}
-    </div>
-    <div hidden data-png-expand data-summary-export>
-      <DeckAnalysisCards summaries={summaries} combined={combined} showTitle={false} recentDetails showStreak={showStreak} />
-    </div>
   </>;
 }

@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { imageUrl, tierLayout, tierImagePosition, tierTextColor, type CreatorImage, type TierDocument } from "@/lib/creator/model";
 
-/** The only artwork renderer: editor preview, PNG and OBS all use this DOM. */
+/** The editor preview and OBS share this artwork renderer. */
 type ArtworkProps = { document: TierDocument; images: CreatorImage[]; transparent?: boolean };
 export function useTierImageLayout(doc: TierDocument, images: CreatorImage[]) {
   const [dimensions, setDimensions] = useState<Record<string, number>>({});

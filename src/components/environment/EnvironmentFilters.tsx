@@ -131,8 +131,7 @@ export function EnvironmentFilters({ initialTab, canViewReview, environments, ac
       <EnvironmentTrends selection={{ environment: selection.environment, period: trendPeriod, ranks: selection.ranks }} catalog={trendCatalog} active={tab === "trends"} />
     </div>
     {canViewReview && <div id="environment-panel-review" role="tabpanel" aria-labelledby="environment-tab-review" hidden={tab !== "review"}>
-      {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment}
-        ranks={selection.ranks} onRanks={ranks => update({ ...selection, ranks })} />}
+      {tab === "review" && <ReviewTab key={selection.environment} environment={selection.environment} />}
     </div>}
     <section className="rounded-md border border-slate-200 bg-white p-4"><h2 className="font-semibold">自分の登録データを見る</h2><p className="mt-2 text-sm text-muted">環境とランクを引き継ぎます。期間の指定は引き継ぎません。</p>
       <div className="mt-3 flex flex-wrap gap-3">

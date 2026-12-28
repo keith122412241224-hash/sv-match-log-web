@@ -23,6 +23,6 @@ export default async function MatrixPage({
   const environment = selectInitialEnvironmentId(environments, params.environment);
   const query = new URLSearchParams({ ranks: serializeRankSelection(ranks) });
   if (environment) query.set("environment", environment);
-  if (all) redirect(`/environment?tab=review&${query}#measured-matrix`);
+  if (all) redirect(`/environment?tab=review&${query}#review-matrix`);
   redirect(`/analysis?scope=mine&${query}#personal-matrix`);
 }

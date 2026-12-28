@@ -12,13 +12,13 @@ Module._load = function (name, ...args) {
 const { buildWeeklyReport, buildWeeklyPeriod } = require('../src/lib/weekly-report');
 const { WeeklyReportInteractiveSections } = require('../src/components/admin/WeeklyReportInteractiveSections');
 const { WeeklyReportAiWorkspace } = require('../src/components/admin/WeeklyReportAiWorkspace');
-const { WeeklyReportTables } = require('../src/components/admin/WeeklyReportViews');
+const { ReportBlock, WeeklyReportTables } = require('../src/components/admin/WeeklyReportViews');
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (!React.isValidElement(tree)) return [];
   return [tree, ...nodes(tree.props.children)];
 }
-for (const unknown of [false, true]) test(`A4: independent ${unknown ? 'unresolved' : 'same-name'} IDs across controls, PNG, JSON and prompt`, () => {
+for (const unknown of [false, true]) test(`A4: independent ${unknown ? 'unresolved' : 'same-name'} IDs across controls, report table, JSON and prompt`, () => {
   state = undefined;
   const rows = Array.from({ length: 20 }, (_,i) => ({ id: String(i), my_deck_id: 'legacy-a', opponent_deck_id: 'b', my_archetype_id: 'a', opponent_archetype_id: null, result: i < 12 ? 'win' : 'lose', turn_order: 'first', played_at: '2026-09-03T00:00:00Z' }));
   const decks = unknown ? [] : ['a','b'].map(id => ({ id, name: '同名デッキ', class_name: 'エルフ' }));
@@ -36,8 +36,8 @@ for (const unknown of [false, true]) test(`A4: independent ${unknown ? 'unresolv
   const tableProps = nodes(tree).find(node => node.type === WeeklyReportTables).props;
   assert.equal(tableProps.tierRows.find(row => row.deckId === 'a').finalTier, 'Tier2');
   assert.deepEqual(tableProps.tierRows.find(row => row.deckId === 'b'), report.tierCandidates.find(row => row.deckId === 'b'));
-  const exportBlock = nodes(WeeklyReportTables(tableProps)).find(node => node.props.fileName === 'period-tier-candidates.png');
-  const tierTable = nodes(exportBlock).find(node => node.props.rows === tableProps.tierRows);
+  const tierBlock = nodes(WeeklyReportTables(tableProps)).find(node => node.type === ReportBlock && node.props.title === 'Tier候補');
+  const tierTable = nodes(tierBlock).find(node => node.props.rows === tableProps.tierRows);
   const rendered = tierTable.type(tierTable.props);
   assert.equal(nodes(rendered).filter(node => ['a','b'].includes(node.key)).length, unknown ? 0 : 2);
   const adjusted = nodes(WeeklyReportAiWorkspace(nodes(tree).find(node => node.type === WeeklyReportAiWorkspace).props));
@@ -51,8 +51,8 @@ for (const unknown of [false, true]) test(`A4: independent ${unknown ? 'unresolv
     nodes(controls.find(node => node.key === 'a')).find(node => node.type === 'select').props.onChange({ target: { value: choice } });
     const nextTree = WeeklyReportInteractiveSections(input);
     const nextTableProps = nodes(nextTree).find(node => node.type === WeeklyReportTables).props;
-    const nextExport = nodes(WeeklyReportTables(nextTableProps)).find(node => node.props.fileName === 'period-tier-candidates.png');
-    const nextTable = nodes(nextExport).find(node => node.props.rows === nextTableProps.tierRows);
+    const nextBlock = nodes(WeeklyReportTables(nextTableProps)).find(node => node.type === ReportBlock && node.props.title === 'Tier候補');
+    const nextTable = nodes(nextBlock).find(node => node.props.rows === nextTableProps.tierRows);
     const displayed = nodes(nextTable.type(nextTable.props));
     assert.equal(displayed.some(node => node.key === 'a'), !unknown && choice !== '評価保留');
     assert.equal(displayed.some(node => node.key === 'b'), !unknown);

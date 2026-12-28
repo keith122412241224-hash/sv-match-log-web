@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { DeckWithClassIcon } from "@/components/ClassIcon";
-import { ExportableAnalysisBlock } from "@/components/analysis/ExportableAnalysisBlock";
+import { AnalysisBlock } from "@/components/analysis/AnalysisBlock";
 import { selectAnalysisMatchups, type AnalysisMatrix, type MatchupSort } from "@/lib/analysis-matchups";
 import type { DeckLike } from "@/lib/analytics";
 import { AnalysisRateBar } from "./AnalysisRateBar";
@@ -44,8 +44,8 @@ export function AnalysisMatchups({ matrix, decks, selectedDeckId, combined, reve
       return next;
     });
   }
-  return <ExportableAnalysisBlock title="デッキ別対面分析" filename="matchup-winrate">
-    <div data-png-exclude className="mx-auto flex w-full max-w-[960px] flex-wrap gap-3 p-4 text-sm">
+  return <AnalysisBlock title="デッキ別対面分析">
+    <div className="mx-auto flex w-full max-w-[960px] flex-wrap gap-3 p-4 text-sm">
       <label className="grid gap-1 font-semibold">並び替え
         <select aria-label="並び替え" className="min-h-10 max-w-full rounded border border-slate-300 bg-white px-3" value={sort} onChange={event => setSort(event.target.value as MatchupSort)}>
           <option value="count">{combined ? "対象件数" : "対戦数"}が多い順</option>
@@ -86,18 +86,17 @@ export function AnalysisMatchups({ matrix, decks, selectedDeckId, combined, reve
           return <Fragment key={group.myDeck.id}>
             <tr ref={node => { if (node) headings.current.set(group.myDeck.id, node); else headings.current.delete(group.myDeck.id); }} tabIndex={-1} data-matchup-heading={group.myDeck.id} className="scroll-mt-36 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 border-t-2 border-slate-200 bg-slate-100 text-ink">
               <th colSpan={4} scope="rowgroup" className="px-2 py-1.5 sm:px-3">
-                {selectedDeckId ? heading : <>
-                  <button type="button" data-png-exclude aria-expanded={open} aria-controls={rowIds.join(" ")}
+                {selectedDeckId ? heading : (
+                  <button type="button" aria-expanded={open} aria-controls={rowIds.join(" ")}
                     onClick={() => toggle(group.myDeck.id)} className="flex min-h-11 w-full items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
                     {heading}<ChevronDown size={16} aria-hidden="true" className={`shrink-0 ${open ? "rotate-180" : ""}`} />
                   </button>
-                  <div hidden data-png-expand>{heading}</div>
-                </>}
+                )}
               </th>
             </tr>
-            {group.cells.length === 0 ? <tr id={rowIds[0]} hidden={!open} data-png-expand><td colSpan={4} className="p-4 text-muted">{empty}</td></tr> : group.cells.map((cell, index) => {
+            {group.cells.length === 0 ? <tr id={rowIds[0]} hidden={!open}><td colSpan={4} className="p-4 text-muted">{empty}</td></tr> : group.cells.map((cell, index) => {
               const opponent = opponents.get(cell.opponentDeckId);
-              return <tr key={cell.opponentDeckId} id={rowIds[index]} hidden={!open} data-png-expand data-matchup-cell={`${group.myDeck.id}/${cell.opponentDeckId}`} className={`border-t border-slate-100 ${index % 2 ? "bg-slate-50/60" : "bg-white"}`}>
+              return <tr key={cell.opponentDeckId} id={rowIds[index]} hidden={!open} data-matchup-cell={`${group.myDeck.id}/${cell.opponentDeckId}`} className={`border-t border-slate-100 ${index % 2 ? "bg-slate-50/60" : "bg-white"}`}>
                 <th scope="row" className="px-2 py-2.5 font-normal sm:px-3 [&_span[title]]:shrink-0 [&_.truncate]:whitespace-normal [&_.truncate]:font-normal [&_.truncate]:[overflow-wrap:anywhere]">
                   {opponent ? <DeckWithClassIcon className={opponent.class_name} name={opponent.name} /> : "不明"}
                 </th>
@@ -109,11 +108,11 @@ export function AnalysisMatchups({ matrix, decks, selectedDeckId, combined, reve
           </Fragment>;
         })}</tbody>
       </table>}
-    {emptyTarget && <div data-png-exclude data-matchup-empty-target={emptyTarget.id} tabIndex={-1}
+    {emptyTarget && <div data-matchup-empty-target={emptyTarget.id} tabIndex={-1}
       ref={node => { if (node) headings.current.set(emptyTarget.id, node); else headings.current.delete(emptyTarget.id); }}
       className="scroll-mt-36 border-t border-slate-200 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
       <h3 className="font-bold text-ink [&_span[title]]:shrink-0 [&_.truncate]:whitespace-normal [&_.truncate]:[overflow-wrap:anywhere]"><DeckWithClassIcon className={emptyTarget.class_name} name={emptyTarget.name} /></h3>
       <p className="mt-2 text-sm text-muted">現在の表示条件に該当する対面はありません。</p>
     </div>}
-  </ExportableAnalysisBlock>;
+  </AnalysisBlock>;
 }

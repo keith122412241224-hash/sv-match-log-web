@@ -7,7 +7,6 @@ import { useUnsavedChanges } from "./useUnsavedChanges";
 import { newTierDocument, placeImage, parseTierDocument, type CreatorImage, type ImageDrag, type TierDocument, type TierRow, type TierWork } from "@/lib/creator/model";
 import { ImageLibrary, type UploadPreview } from "./ImageLibrary";
 import { TierCanvas } from "./TierCanvas";
-import { saveTierPng } from "@/lib/creator/png";
 import { prepareCreatorUpload } from "@/lib/creator/upload";
 import { creatorRead, mergeCreatorImages, type CreatorPage, type ImagePage, type TierSummary, type TierSelection } from "@/lib/creator/pagination";
 import { CreatorPager, useCreatorPage } from "./CreatorPager";
@@ -37,7 +36,6 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
   const row = doc.rows.find(r=>r.id===activeRow) ?? doc.rows[0];
   const rowIndex = doc.rows.indexOf(row);
   const selectedRow = doc.rows.find(r=>r.id===selected?.rowId);
-  const preview = useRef<HTMLDivElement>(null);
   const confirmLeave = useUnsavedChanges(dirty);
   const hasCorrelation = (tierId: string) => tierId === current?.id ? !!correlationId : !!workList.page.items.find(w => w.id === tierId)?.correlationId;
   function openCorrelation(work: Pick<TierWork, "id" | "revision">) {
@@ -137,7 +135,7 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
     });
   }
   return <AdminPageLayout className={styles.page} canLeave={() => !busy && !operation.current && confirmLeave()}>
-    <header className={styles.header}><div><p className={styles.muted}>コンテンツ制作</p><h1>{libraryOnly ? "共通画像ライブラリ" : "Tier表メーカー"}</h1><p className={styles.muted}>{libraryOnly ? "Tier表と相関図で使う画像を追加・管理できます。" : "画像を置いて、名前を整えて、PNG・OBSへ。"}</p></div><div className={styles.toolbar}><Link href="/admin?section=tools" className={styles.button} aria-disabled={busy} onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link></div></header>
+    <header className={styles.header}><div><p className={styles.muted}>コンテンツ制作</p><h1>{libraryOnly ? "共通画像ライブラリ" : "Tier表メーカー"}</h1><p className={styles.muted}>{libraryOnly ? "Tier表と相関図で使う画像を追加・管理できます。" : "画像を並べてデッキ名を設定し、Tier表をOBSで表示できます。"}</p></div><div className={styles.toolbar}><Link href="/admin?section=tools" className={styles.button} aria-disabled={busy} onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>運用ツールへ戻る</Link></div></header>
     {notice && <p role={notice.error ? "alert" : "status"} className={`${styles.notice} ${notice.error ? styles.error : ""}`}>{notice.text}</p>}
     {!libraryOnly && <div className={styles.toolbar} aria-busy={busy}>
       <button disabled={busy} onClick={() => openWork(null)}>新しいTier表</button>
@@ -148,7 +146,6 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
         await workList.load(0);
         setNotice({ error: false, text: "Tier表を保存しました。OBSはページ更新で反映されます。" });
       })}>{busy ? "処理中…" : "Tier表を保存"}</button>
-      <button disabled={busy} onClick={() => void run(async () => { const artwork = preview.current?.querySelector<HTMLElement>("[data-tier-artwork]"); if (!artwork) return; await saveTierPng(artwork); setNotice({ error: false, text: "1920×1080 PNGを出力しました。" }); })}>PNG出力</button>
       {current && <a className={styles.button} href={`/admin/obs/tier/${current.id}${transparent ? "?transparent=1" : ""}`} target="_blank" rel="noreferrer">OBS表示を開く</a>}
       {current && <button disabled={busy || dirty} onClick={() => openCorrelation(current)}>{hasCorrelation(current.id) ? "相関図を編集" : "相関図を追加"}</button>}
       {current && hasCorrelation(current.id) && <a className={styles.button} href={`/admin/obs/set/${current.id}${transparent ? "?transparent=1" : ""}`} target="_blank" rel="noreferrer">セットOBS</a>}
@@ -160,13 +157,13 @@ export function TierEditor({ initial, initialDocument, libraryOnly = false }: { 
       <label>作品タイトル<input value={doc.title} maxLength={120} disabled={busy} onChange={e=>edit({...doc,title:e.target.value})} /></label>
       <div className={styles.toolbar}>
         <label className={styles.check}><input type="checkbox" checked={doc.showTitle} disabled={busy} onChange={e=>edit({...doc,showTitle:e.target.checked})} />タイトルを表示</label>
-        <label className={styles.check}><input type="checkbox" checked={transparent} disabled={busy} onChange={e=>setTransparent(e.target.checked)} />PNG・OBSの背景を透明にする</label>
+        <label className={styles.check}><input type="checkbox" checked={transparent} disabled={busy} onChange={e=>setTransparent(e.target.checked)} />OBSの背景を透明にする</label>
       </div>
       </div>
-      <div ref={preview}><TierCanvas document={doc} images={data.images} transparent={transparent} disabled={busy} selected={selected} onSelect={setSelected} onRow={setActiveRow} onName={(id,name)=>setRow(id,{name})} onPlace={place} /></div></>}
+      <div><TierCanvas document={doc} images={data.images} transparent={transparent} disabled={busy} selected={selected} onSelect={setSelected} onRow={setActiveRow} onName={(id,name)=>setRow(id,{name})} onPlace={place} /></div></>}
       <ImageLibrary images={imageList.page.items} decks={data.decks} busy={busy} pending={pending} onUpload={upload} onMutation={mutation} onSelect={setSelected}
         pagination={<CreatorPager label="画像" index={imageList.index} hasNext={!!imageList.page.nextCursor} busy={busy} loading={imageList.loading} error={imageList.error} onPage={index => void run(async () => { await imageList.load(index); setSelected(null); })} onRetry={() => void run(() => imageList.load(imageList.retryTarget))} />} />
-      {!libraryOnly && <><p className={styles.muted}>画像をTierへドラッグ。表全体を画面に合わせて表示しています。PNG・OBSは1920×1080です。</p>
+      {!libraryOnly && <><p className={styles.muted}>画像をTierへドラッグ。表全体を画面に合わせて表示しています。OBSでは1920×1080で表示します。</p>
       <div className={styles.toolbar}>
         <label>編集するTier<select aria-label="編集するTier" value={row.id} disabled={busy} onChange={e=>setActiveRow(e.target.value)}>{doc.rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label>背景色<input aria-label={(rowIndex+1)+"行目の背景色"} type="color" value={row.color} disabled={busy} onChange={e=>setRow(row.id,{color:e.target.value})} /></label>

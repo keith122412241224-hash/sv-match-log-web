@@ -10,7 +10,6 @@ import { DASHBOARD_PERIODS, dashboardPeriodLabel, formatDashboardRange } from "@
 import { RANK_ATOMS } from "@/lib/rank-selection";
 import { RankMultiSelect } from "@/components/RankMultiSelect";
 import { formatJstDateTime } from "@/lib/utils";
-import { saveArtworkPng } from "@/lib/creator/png";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { CorrelationCanvas } from "./CorrelationCanvas";
 import { mergeCreatorImages, type ImagePage } from "@/lib/creator/pagination";
@@ -35,7 +34,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
   const [candidates,setCandidates]=useState<MatchupCandidate[]|null>(null), [chosen,setChosen]=useState<string[]>([]);
   const [minimum,setMinimum]=useState(30), [threshold,setThreshold]=useState(55);
   const selection:DataSelection=doc.dataSelection??{environment:defaultEnvironment,period:"7d",ranks:RANK_ATOMS};
-  const operation = useRef(false), preview = useRef<HTMLDivElement>(null);
+  const operation = useRef(false);
   const confirmLeave = useUnsavedChanges(dirty);
   const name = (imageId: string) => displayNames[imageId] ?? images.find(i => i.id === imageId)?.name ?? "画像なし";
   const nodeName = (nodeId: string) => { const index = doc.nodes.findIndex(n => n.id === nodeId); return index < 0 ? "削除済み" : `${index + 1}. ${name(doc.nodes[index].imageId)}`; };
@@ -99,10 +98,6 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
         if (!work) window.history.replaceState(null, "", `/admin/creator/correlation/${result.correlation.id}`);
         setWork(result.correlation); setDirty(false); setNotice({ error: false, text: "相関図を保存しました。OBSを再読み込みすると反映されます。" });
       })}>{busy ? "処理中…" : "相関図を保存"}</button>
-      <button disabled={busy} onClick={() => void run(async () => {
-        const artwork = preview.current?.querySelector<HTMLElement>("[data-correlation-artwork]");
-        if (artwork) { await saveArtworkPng(artwork,"correlation"); setNotice({ error: false, text: "相関図PNG（1920×1080）を出力しました。" }); }
-      })}>相関図PNG</button>
       {tier && work && <a className={styles.button} href={`/admin/obs/set/${tier.id}${obsQuery}`} target="_blank" rel="noreferrer">セットOBS</a>}
       {work && <a className={styles.button} href={`${tier ? `/admin/obs/correlation/${tier.id}` : `/admin/obs/correlation-work/${work.id}`}${obsQuery}`} target="_blank" rel="noreferrer">相関図OBS</a>}
       <span className={styles.muted}>{dirty ? "未保存の変更あり" : work ? "保存済み" : "新規作品（未保存）"}</span>
@@ -113,8 +108,8 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
         <label>相関図タイトル<input value={doc.title ?? ""} maxLength={120} disabled={busy} onChange={e=>edit({...doc,title:e.target.value})} /></label>
         <p className={styles.muted}>標準デッキを設定した画像同士をつなぐと、接続元から見た勝率・対戦数が入ります。両方向矢印も数値は接続元側の視点です。画像はドラッグ・矢印キーで移動できます。</p>
         <button type="button" aria-pressed={actualSize} onClick={() => setActualSize(value => !value)}>原寸で確認</button>
-        {actualSize && <p className={styles.muted}>上下左右にスクロールして、PNG・OBSと同じ文字サイズを確認できます。</p>}
-        <div ref={preview} data-correlation-preview style={{ overflow: "auto", maxHeight: actualSize ? "70vh" : undefined }}>
+        {actualSize && <p className={styles.muted}>上下左右にスクロールして、OBSと同じ文字サイズを確認できます。</p>}
+        <div data-correlation-preview style={{ overflow: "auto", maxHeight: actualSize ? "70vh" : undefined }}>
           <div style={{ width: actualSize ? 1920 : "100%" }}><CorrelationCanvas document={doc} images={images} displayNames={displayNames} title={tier?.document.title ?? doc.title ?? ""} transparent={transparent} selectedId={selected} onSelect={setSelected} onMove={move} disabled={busy} /></div>
         </div>
         <div className={styles.toolbar}>
@@ -122,9 +117,9 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
           <label className={styles.check}><input type="checkbox" checked={doc.showNames} disabled={busy} onChange={e => edit({ ...doc,showNames:e.target.checked })} />デッキ名を表示</label>
           <label className={styles.check}><input type="checkbox" checked={doc.showLabels !== false} disabled={busy} onChange={e=>edit({...doc,showLabels:e.target.checked})} />矢印ラベルを表示</label>
           <label className={styles.check}><input type="checkbox" checked={doc.showStats !== false} disabled={busy} onChange={e=>edit({...doc,showStats:e.target.checked})} />勝率・対戦数を表示</label>
-          <label className={styles.check}><input type="checkbox" checked={transparent} disabled={busy} onChange={e => setTransparent(e.target.checked)} />PNG・OBSの背景を透明にする</label>
+          <label className={styles.check}><input type="checkbox" checked={transparent} disabled={busy} onChange={e => setTransparent(e.target.checked)} />OBSの背景を透明にする</label>
         </div>
-        <p className={styles.muted}>1920×1080で保存します。重なったノード同士の矢印は、離すと表示されます。タイトルはTier表と独立して保存されます。</p>
+        <p className={styles.muted}>OBSでは1920×1080で表示します。重なったノード同士の矢印は、離すと表示されます。タイトルはTier表と独立して保存されます。</p>
       </section>
       <section className={styles.panel} aria-label="ノード設定"><h2>画像・位置</h2>
         <label>選択ノード<select aria-label="選択ノード" value={selected} disabled={busy} onChange={e => setSelected(e.target.value)}><option value="">選択してください</option>{doc.nodes.map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}</select></label>
@@ -145,7 +140,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
         <label>環境<select aria-label="集計する環境" value={selection.environment} disabled={busy} onChange={e=>edit({...doc,dataSelection:{...selection,environment:e.target.value}})}><option value="" disabled>環境を選択</option>{environments.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
         <label>期間<select aria-label="集計期間" value={selection.period} disabled={busy||!selection.environment} onChange={e=>edit({...doc,dataSelection:{...selection,period:e.target.value as DataSelection["period"]}})}>{DASHBOARD_PERIODS.map(p=><option key={p.value} value={p.value}>{dashboardPeriodLabel(p.value)}</option>)}</select></label>
         <RankMultiSelect label="ランク・レート帯" value={selection.ranks} disabled={busy||!selection.environment} onApply={ranks=>edit({...doc,dataSelection:{...selection,ranks}})} />
-        <button disabled={busy||!selection.environment} onClick={()=>void run(async()=>{const data=await loadData();edit({...doc,dataSelection:selection,edges:doc.edges.map(e=>e.dataSource==="auto"?withAutomaticData(doc,e,data):e)});setNotice({error:false,text:"自動の矢印データを更新しました。作品を保存するとPNG・OBSにも保持されます。"});})}>データを更新</button>
+        <button disabled={busy||!selection.environment} onClick={()=>void run(async()=>{const data=await loadData();edit({...doc,dataSelection:selection,edges:doc.edges.map(e=>e.dataSource==="auto"?withAutomaticData(doc,e,data):e)});setNotice({error:false,text:"自動の矢印データを更新しました。作品を保存し、OBSを再読み込みすると反映されます。"});})}>データを更新</button>
       </div>
       <p className={styles.muted}>全ユーザーの本人側＋対戦相手側を合算します。環境・OBSと同じ30分区切りの集計です。条件を変えても手動値は変わりません。自動値は「データを更新」で再取得できます。</p>
     </section>

@@ -50,7 +50,7 @@ export function WeeklyReportAiWorkspace({
       <section className="rounded-md border border-slate-200 bg-white p-4">
         <h2 className="font-bold text-ink">Tier手動調整</h2>
         <p className="mt-1 text-sm text-muted">ここで選んだ最終TierはAI用JSONとプロンプトに反映します。DBには保存しません。</p>
-        <p className="mt-1 text-sm text-muted">「評価保留」を選ぶとTier候補とPNGには表示されません。データは保持され、Tier1〜Tier4を選ぶと再表示できます。</p>
+        <p className="mt-1 text-sm text-muted">「評価保留」を選ぶとTier候補から非表示になります。データは保持され、Tier1〜Tier4を選ぶと再表示できます。</p>
         <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {tierRows.map((row) => (
             <label className="grid gap-1 rounded-md bg-slate-50 p-3 text-sm" key={row.deckId}>
