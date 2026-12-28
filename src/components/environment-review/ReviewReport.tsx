@@ -1,4 +1,5 @@
 "use client";
+import { displayTierRows } from "@/lib/environment-review/tier-rows";
 import Link from "next/link";
 import { BookOpen, ChevronRight } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -15,10 +16,6 @@ const badge = "inline-block rounded border border-slate-200 bg-slate-50 px-2 py-
 const tierNames = ["環境トップ", "環境上位", "環境中堅", "環境下位", "環境下位・評価材料不足"];
 type Deck = DisplayPublication["payload"]["snapshot"]["decks"][number];
 
-// Two catalog IDs for the same display name coexist in the saved report.
-// Hide only this known legacy row in the Tier table, without combining results.
-const CURRENT_RALLY_SWORD_ID = "45ac59ea-037c-4b2f-8334-9bdd3839f4c3";
-const LEGACY_RALLY_SWORD_ID = "5fa97cd2-2607-4d66-bfb2-d8db0cd85914";
 type GapRow = { id: string; name: string; gap: Divergence; metrics: string; reason: string; confidence: string };
 
 function DeckName({ deck }: { deck: Deck }) {
@@ -176,15 +173,7 @@ export function ReviewReport(props: { publication: Publication; preview: true } 
   const showStatus = Date.now() - Date.parse(s.asOf) <= 36 * 3600000;
   const status = ev.decks.some(d => d.tier !== null) ? "更新済み" : "評価保留";
   const fact = (label: string, value: ReactNode) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>;
-  const ranked = [...ev.decks].filter(d => names.has(d.deckId)).sort((a, b) =>
-    (a.tier ?? 6) - (b.tier ?? 6) ||
-    (names.get(b.deckId)?.encounterRate ?? 0) - (names.get(a.deckId)?.encounterRate ?? 0));
-  const currentRallySword = names.get(CURRENT_RALLY_SWORD_ID);
-  const legacyRallySword = names.get(LEGACY_RALLY_SWORD_ID);
-  const hideLegacyRallySword = currentRallySword !== undefined && legacyRallySword !== undefined &&
-    currentRallySword.name === legacyRallySword.name && currentRallySword.className === legacyRallySword.className &&
-    assessments.has(CURRENT_RALLY_SWORD_ID) && assessments.get(LEGACY_RALLY_SWORD_ID)?.tier === null;
-  const tierRows = hideLegacyRallySword ? ranked.filter(d => d.deckId !== LEGACY_RALLY_SWORD_ID) : ranked;
+  const { ranked, tierRows } = displayTierRows(ev.decks, names);
   const shiftSize = (id: string, tier: number | null) =>
     typeof prior[id] === "number" && tier !== null ? Math.abs(prior[id] - tier) : 0;
   const changed = hasPrevious ? ranked.filter(d => d.tier !== prior[d.deckId]).sort((a, b) =>

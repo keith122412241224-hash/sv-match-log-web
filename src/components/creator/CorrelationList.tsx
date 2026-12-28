@@ -52,6 +52,7 @@ export function CorrelationList({ initial }: { initial: CreatorPage<CorrelationS
       <Link className={`${styles.button} ${styles.primary}`} prefetch={false} href="/admin/creator/correlation/new">
         <Plus size={17} aria-hidden="true" />新しい相関図
       </Link>
+      <Link className={styles.button + " font-semibold text-emerald-800"} prefetch={false} href="/admin/creator/correlation/new?review=1">総合環境評価から作成</Link>
       <Link className={styles.button} prefetch={false} href="/admin/creator/tier">Tier表から相関図を作成</Link>
       <Link className={styles.button} prefetch={false} href="/admin/creator/images">
         <ImagePlus size={16} aria-hidden="true" />共通画像ライブラリ

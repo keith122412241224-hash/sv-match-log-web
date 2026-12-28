@@ -14,6 +14,9 @@ import { RANK_ATOMS } from "@/lib/rank-selection";
 import { RankMultiSelect } from "@/components/RankMultiSelect";
 import { formatJstDateTime } from "@/lib/utils";
 import { useUnsavedChanges } from "./useUnsavedChanges";
+import { ReviewImport } from "./ReviewImport";
+import { resolveReviewImages, type ReviewResult } from "@/lib/creator/review-import";
+import { REVIEW_ICON_PREFIX } from "@/lib/creator/model";
 import { CorrelationCanvas } from "./CorrelationCanvas";
 import { mergeCreatorImages, type ImagePage } from "@/lib/creator/pagination";
 import { CreatorPager, useCreatorPage } from "./CreatorPager";
@@ -42,7 +45,7 @@ function nextPosition(nodes: CorrelationNode[]) {
   return { x: 880, y: 448 };
 }
 
-export function CorrelationEditor({ tier, initial, images: initialImages, library, displayNames: initialNames = {}, environments, defaultEnvironment }: { tier: TierWork | null; initial: CorrelationWork | null; images: CreatorImage[]; library: ImagePage; displayNames?: Record<string,string>; environments: {id:string;name:string}[]; defaultEnvironment:string }) {
+export function CorrelationEditor({ tier, initial, images: initialImages, library, displayNames: initialNames = {}, environments, defaultEnvironment, importReview }: { importReview?: string; tier: TierWork | null; initial: CorrelationWork | null; images: CreatorImage[]; library: ImagePage; displayNames?: Record<string,string>; environments: {id:string;name:string}[]; defaultEnvironment:string }) {
   const router = useRouter();
   const imageList = useCreatorPage<CreatorImage, ImagePage>("images", library);
   const [references, setReferences] = useState(initialImages);
@@ -78,6 +81,26 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       frame.scrollTop = (node ? (node.y + node.height / 2) / 1080 : 0.5) * frame.scrollHeight - frame.clientHeight / 2;
     });
   }
+  function importGraph(draft: ReviewResult) {
+    if (draft.kind !== "correlation" || tier || operation.current || !confirmLeave()) return false;
+    const { document, images: portraits } = draft;
+    setWork(null);
+    setDoc(document);
+    setReferences(portraits);
+    setReferenceNames(Object.fromEntries(portraits.map(i => [i.id, i.name.slice(REVIEW_ICON_PREFIX.length)])));
+    setDirty(true);
+    setSelected(document.nodes[0].id);
+    setSource(document.nodes[0].id);
+    setTarget(document.nodes[1].id);
+    setCandidates(null);
+    setChosen([]);
+    setRelatedOnly(false);
+    setZoom(zoomLevels[0]);
+    setNotice(null);
+    window.history.replaceState(null, "", "/admin/creator/correlation/new");
+    requestAnimationFrame(() => preview.current?.scrollTo(0, 0));
+    return true;
+  }
   function addImage() {
     if (!asset || busy || doc.nodes.length >= 300) return;
     const node = { id: crypto.randomUUID(), imageId: asset, ...nextPosition(doc.nodes), width: 160, height: 184 };
@@ -112,7 +135,9 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     try { await task(); } catch (error) { setNotice({ error: true, text: error instanceof Error ? error.message : "処理に失敗しました。" }); }
     finally { operation.current = false; setBusy(false); }
   }
+  const hasDraftIcons = references.some(image => image.reviewIcon);
   async function loadData():Promise<MatchupData> {
+    if (hasDraftIcons) throw Error("実測データを取得するには、先に相関図を保存してください。");
     return request({action:"load-matchups",selection,imageIds:[...new Set(doc.nodes.map(n=>n.imageId))]});
   }
   function updateEdge(edge:CorrelationEdge) {
@@ -127,7 +152,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
   function addEdge() {
     setRelatedOnly(false);
     void run(async()=>{
-      const automatic=!!selection.environment && !!linkedDeck(doc,source,images) && !!linkedDeck(doc,target,images);
+      const automatic=!hasDraftIcons && !!selection.environment && !!linkedDeck(doc,source,images) && !!linkedDeck(doc,target,images);
       const edge:CorrelationEdge={id:crypto.randomUUID(),sourceNodeId:source,targetNodeId:target,origin:"manual",label:"有利",visible:true,dataSource:automatic?"auto":"manual"};
       const next=parseCorrelation({...doc,edges:[...doc.edges,edge]});edit(next);
       if(automatic){const data=await loadData();edit({...next,dataSelection:selection,edges:next.edges.map(e=>e.id===edge.id?withAutomaticData(next,e,data):e)});}
@@ -145,7 +170,9 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
   }
   const obsQuery = transparent ? "?transparent=1" : "";
   return <AdminPageLayout className={`${styles.page} ${ui.editor}`} canLeave={() => !busy && !operation.current && confirmLeave()}>
-    <header id="correlation-editor" tabIndex={-1} className={`${styles.header} ${ui.group}`}><div><p className={styles.muted}>相関図メーカー</p><h1>{work ? "相関図を編集" : "新しい相関図"}</h1><p className="break-words">{tier ? `作成元：${tier.document.title || "無題のTier表"}` : "画像を配置して、自由に相性をつなげます。"}</p></div><div className={styles.toolbar}>{tier && <Link prefetch={false} className={styles.button} href={`/admin/creator/tier?work=${tier.id}`} onClick={e => { if (busy || operation.current || !confirmLeave()) e.preventDefault(); }}>Tier表に戻る</Link>}<Link prefetch={false} className={styles.button} href="/admin/creator/correlation" onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>相関図一覧へ</Link></div></header>
+    <header id="correlation-editor" tabIndex={-1} className={`${styles.header} ${ui.group}`}><div><p className={styles.muted}>相関図メーカー</p><h1>{work ? "相関図を編集" : "新しい相関図"}</h1><p className="break-words">{tier ? `作成元：${tier.document.title || "無題のTier表"}` : "画像を配置して、自由に相性をつなげます。"}</p></div><div className={styles.toolbar}>
+      {!tier && <ReviewImport kind="correlation" busy={busy} initialReview={importReview} onCreate={importGraph} />}
+      {tier && <Link prefetch={false} className={styles.button} href={`/admin/creator/tier?work=${tier.id}`} onClick={e => { if (busy || operation.current || !confirmLeave()) e.preventDefault(); }}>Tier表に戻る</Link>}<Link prefetch={false} className={styles.button} href="/admin/creator/correlation" onClick={e=>{if(busy||operation.current||!confirmLeave())e.preventDefault();}}>相関図一覧へ</Link></div></header>
     {notice && <p role={notice.error ? "alert" : "status"} className={`${styles.notice} ${notice.error ? styles.error : ""}`}>{notice.text}</p>}
     <div className={ui.bar} aria-busy={busy}>
       <label><span className="sr-only">相関図タイトル</span>
@@ -154,7 +181,15 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       <span className={dirty ? ui.unsaved : ui.badge}>{dirty ? "未保存の変更あり" : work ? "保存済み" : "新規作品（未保存）"}</span>
       <div className={styles.toolbar}>
       <button className={styles.primary} disabled={busy} onClick={() => void run(async () => {
-        const result = await request({ action: "save-correlation", id: work?.id, revision: work?.revision, document: parseCorrelation(doc) });
+        const document = parseCorrelation(doc);
+        const resolved = await resolveReviewImages(images, document.nodes.map(n => n.imageId), request);
+        if (resolved.replaced) document.nodes.forEach(n => { n.imageId = resolved.id(n.imageId); });
+        const result = await request({ action: "save-correlation", id: work?.id, revision: work?.revision, document });
+        if (resolved.replaced) {
+          setReferences(resolved.images);
+          setReferenceNames(Object.fromEntries(Object.entries(referenceNames).map(([id, label]) => [resolved.id(id), label])));
+          setDoc(document);
+        }
         if (!work) window.history.replaceState(null, "", `/admin/creator/correlation/${result.correlation.id}`);
         setWork(result.correlation); setDirty(false); setNotice({ error: false, text: "相関図を保存しました。OBSを再読み込みすると反映されます。" });
       })}>{busy ? "処理中…" : "相関図を保存"}</button>
@@ -235,7 +270,8 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       </div>
         {connected && <p className={styles.muted}>この組み合わせには矢印があります。向きを変えるには「方向を反転」を使います。</p>}
         {source && target === source && <p className={styles.muted}>別の画像を選択してください。</p>}
-        <p className={styles.muted}>標準デッキが設定された画像同士では、接続元から見た勝率と対戦数を自動で表示します。重なった画像を離すと矢印が見えます。</p>
+        {hasDraftIcons ? <p className={styles.muted}>総合評価の矢印に実測勝率は表示しません。実測データの取得は作品を保存してから利用できます。</p> :
+        <p className={styles.muted}>標準デッキが設定された画像同士では、接続元から見た勝率と対戦数を自動で表示します。重なった画像を離すと矢印が見えます。</p>}
       </section>
     </div>
     <section id="correlation-edges" className={`${styles.panel} ${ui.group}`} tabIndex={-1} aria-label="矢印設定">
@@ -254,7 +290,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       {doc.edges.map((edge,index) => (relatedOnly && selectedNode && !relatedEdges.includes(edge)) ? null :
         <div key={edge.id} className={ui.edge} data-edge-editor={edge.id}>
         <strong>{nodeName(edge.sourceNodeId)} {edge.type === "bidirectional" ? "↔" : "→"} {nodeName(edge.targetNodeId)}</strong>
-        <label>データソース<select aria-label={`矢印${index+1}のデータソース`} value={edge.dataSource??"manual"} disabled={busy} onChange={e=>updateEdge({...edge,dataSource:e.target.value as "auto"|"manual",dataSnapshot:undefined})}><option value="auto">自動</option><option value="manual">手動</option></select></label>
+        <label>データソース<select aria-label={`矢印${index+1}のデータソース`} value={edge.dataSource??"manual"} disabled={busy || hasDraftIcons} onChange={e=>updateEdge({...edge,dataSource:e.target.value as "auto"|"manual",dataSnapshot:undefined})}><option value="auto">自動</option><option value="manual">手動</option></select></label>
         <p className={styles.muted} data-edge-data-status={edge.id}>{dataStatus(edge)}</p>
         <label>種類<select aria-label={`矢印${index+1}の種類`} value={edge.type ?? "forward"} disabled={busy} onChange={e=>edit({...doc,edges:doc.edges.map(v=>v.id===edge.id?{...v,type:e.target.value as "forward"|"bidirectional"}:v)})}><option value="forward">片方向</option><option value="bidirectional">両方向</option></select></label>
         <label>ラベル<input aria-label={`矢印${index+1}のラベル`} value={edge.label} maxLength={60} disabled={busy} onChange={e => edit({ ...doc,edges:doc.edges.map(v => v.id === edge.id ? {...v,label:e.target.value} : v) })} /></label>

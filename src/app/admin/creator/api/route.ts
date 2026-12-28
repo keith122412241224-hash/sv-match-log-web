@@ -6,6 +6,7 @@ import { IMAGE_BUCKET, MAX_IMAGE_BYTES, UUID, parseTierDocument, validateImageFi
 import { correlationFromTier, parseCorrelation } from "@/lib/creator/correlation";
 import { getCreatorMatchups } from "@/lib/creator/matchup-server";
 import { getCorrelationPage, getCorrelationWork, getObsSetPage, getObsSet } from "@/lib/creator/independent-server";
+import { saveReviewPortraits } from "@/lib/creator/review-portraits";
 import { parseObsSet } from "@/lib/creator/obs-set";
 
 export const runtime = "nodejs";
@@ -114,6 +115,8 @@ export async function POST(request: NextRequest) {
     } else {
       const body = await bodyRequest.json();
       switch (body.action) {
+        case "save-review-portraits":
+          return response({ images: await saveReviewPortraits(client, user.id, body.portraits) });
         case "load-matchups": return response(await getCreatorMatchups(client,body.selection,body.imageIds));
         case "save": {
           const document = parseTierDocument(body.document);
