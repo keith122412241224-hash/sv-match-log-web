@@ -43,7 +43,7 @@ function edition() {
   };
 }
 
-test('one confirmed edition supplies the rated decks and judgments without measured results or notes', () => {
+test('one edition supplies ratings and matchup figures without notes or individual records', () => {
   const input = edition();
   const before = structuredClone(input);
   const source = reviewSource(input);
@@ -55,7 +55,10 @@ test('one confirmed edition supplies the rated decks and judgments without measu
     deckId: id(2), name: 'リアニメイトナイトメア', className: 'ナイトメア',
     tier: 1, encounterRate: 18, card: deckPortrait('リアニメイトナイトメア').card
   });
-  assert.deepEqual(source.pairs, [{ a: id(1), b: id(2), rating: -2 }, { a: id(2), b: current, rating: 1 }]);
+  assert.deepEqual(source.pairs, [
+    { a: id(1), b: id(2), rating: -2, count: 100, winRate: 90 },
+    { a: id(2), b: current, rating: 1, count: 0, winRate: null }
+  ]);
   assert.deepEqual(input, before);
   // Suppression is limited to an unrated former ID with the same name and class.
   input.payload.evaluation.decks.at(-1).tier = 4;
@@ -103,7 +106,7 @@ test('graphs keep only selected judgments, with stronger edges directed by the r
   const deck = nodeId => images.find(i => document.nodes.find(n => n.id === nodeId).imageId === i.id).archetype_id;
   const edge = document.edges[0];
   assert.deepEqual([deck(edge.sourceNodeId), deck(edge.targetNodeId), edge.winRate, edge.matchCount],
-    [id(2), id(1), null, null]);
+    [id(2), id(1), 10, 100]);
   assert.equal(draw({}).document.edges.length, 2);
   assert.equal(draw({ filter: 'custom', selected: [current, id(1)] }).document.edges.length, 0);
   assert.throws(() => draw({ filter: 'custom', selected: [id(1)] }), /不足/);
@@ -144,4 +147,13 @@ test('missing portrait responses stop the save and leave the draft available for
   const used = draft.document.rows.flatMap(r => r.imageIds);
   await assert.rejects(resolveReviewImages(draft.images, used, async () => ({ images: [] })), /登録できません/);
   assert.deepEqual(draft, before);
+});
+
+test('a measurement stored in the opposite direction is converted to the source deck exactly once', () => {
+  const data = edition();
+  data.payload.snapshot.pairs = [{a:id(2),b:id(1),count:16,winRate:62.5}];
+  const source=reviewSource(data);
+  assert.equal(source.pairs[0].winRate,37.5);
+  const {document} = createReviewDraft(source,all,'correlation');
+  assert.deepEqual(document.edges.map(e => [e.winRate,e.matchCount]),[[62.5,16],[null,0]]);
 });

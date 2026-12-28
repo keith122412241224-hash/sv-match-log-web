@@ -1,11 +1,51 @@
 import type { CorrelationDocument, CorrelationEdge, CorrelationNode } from "./correlation";
 
 type Point = { x: number; y: number };
-type Link = { from: number; to: number; strong: boolean };
+type ReviewPair = { a: string; b: string; rating: number | null; count: number; winRate: number | null };
+type Link = { from: number; to: number; strong: boolean; stats: Pick<CorrelationEdge, "winRate" | "matchCount"> };
 
 // Use the existing editable labels so strength survives both saving and OBS reloads.
 export const reviewStrong = "◎ かなり有利";
 export const reviewMild = "○ やや有利";
+
+export function isReviewValue(edge: CorrelationEdge) {
+  return !edge.dataSource && (edge.label === reviewStrong || edge.label === reviewMild);
+}
+
+export function missingReviewValue(edge: CorrelationEdge) {
+  return isReviewValue(edge) && edge.winRate == null && edge.matchCount == null;
+}
+
+function observed(pair: ReviewPair, source: string) {
+  const rate = pair.winRate;
+  return {
+    winRate: !pair.count || rate == null ? null : Number((pair.a === source ? rate : 100 - rate).toFixed(1)),
+    matchCount: pair.count ?? null
+  };
+}
+
+// Older generated graphs saved the verdict but neither figure. Preserve
+// placement, arrow directions and all existing values on an explicit repair.
+export function restoreReviewValues(doc: CorrelationDocument, deckByImage: Map<string, string>, pairs: ReviewPair[]) {
+  const decks = new Map(doc.nodes.map(n => [n.id, deckByImage.get(n.imageId)]));
+  const lookup = new Map(pairs.map(p => [p.a + "/" + p.b, p]));
+  let restored = 0;
+  const edges = doc.edges.map(edge => {
+    if (!missingReviewValue(edge)) return edge;
+    const a = decks.get(edge.sourceNodeId), b = decks.get(edge.targetNodeId);
+    if (!a || !b) return edge;
+    const pair = lookup.get(a + "/" + b) ?? lookup.get(b + "/" + a);
+    if (!pair || pair.count == null) return edge;
+    restored++;
+    return { ...edge, ...observed(pair, a) };
+  });
+  return { restored, document: restored ? { ...doc, edges, showStats: true } : doc };
+}
+
+export function reversedEdge(edge: CorrelationEdge): CorrelationEdge {
+  const winRate = isReviewValue(edge) && edge.winRate != null ? Number((100 - edge.winRate).toFixed(1)) : edge.winRate;
+  return { ...edge, sourceNodeId: edge.targetNodeId, targetNodeId: edge.sourceNodeId, winRate };
+}
 
 const side = (a: Point, b: Point, c: Point) =>
   (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -101,29 +141,31 @@ function layout(count: number, links: Link[]) {
 }
 
 export function reviewGraph(title: string, decks: { deckId: string; imageId: string; name: string }[],
-  pairs: { a: string; b: string; rating: number | null }[], strongOnly: boolean): CorrelationDocument {
+  pairs: ReviewPair[], strongOnly: boolean): CorrelationDocument {
   if (decks.length > 300) throw Error("相関図は300デッキ以内で選択してください。");
   const indices = new Map(decks.map((deck, i) => [deck.deckId, i]));
   const seen = new Set<string>(), links: Link[] = [];
-  for (const {a, b, rating} of pairs) {
+  for (const pair of pairs) {
+    const { a, b, rating } = pair;
     if (rating !== 2 && rating !== -2 && (strongOnly || (rating !== 1 && rating !== -1))) continue;
     const left = indices.get(a), right = indices.get(b);
     if (left == null || right == null || left === right) continue;
     const key = Math.min(left,right) + "/" + Math.max(left,right);
     if (seen.has(key)) continue;
     seen.add(key);
-    links.push({ from: rating > 0 ? left : right, to: rating > 0 ? right : left, strong: Math.abs(rating) === 2 });
+    links.push({ from: rating > 0 ? left : right, to: rating > 0 ? right : left, strong: Math.abs(rating) === 2,
+      stats: observed(pair, rating > 0 ? a : b) });
   }
   if (links.length > 600) throw Error("矢印は600本までです。デッキ数か表示する相性を絞ってください。");
   const { size, points } = layout(decks.length, links);
   const nodes = decks.map(({imageId}, i) => ({ id: crypto.randomUUID(), imageId, width: size, height: size,
     x: points[i].x - size / 2, y: points[i].y - size / 2 }));
-  const edges: CorrelationEdge[] = links.map(({from,to,strong}) => ({
+  const edges: CorrelationEdge[] = links.map(({from,to,strong,stats}) => ({
     id: crypto.randomUUID(), sourceNodeId: nodes[from].id, targetNodeId: nodes[to].id,
     origin: "manual", type: "forward", label: strong ? reviewStrong : reviewMild, visible: true,
-    winRate: null, matchCount: null
+    ...stats
   }));
-  return { version: 1, title, showTitle: true, showNames: true, showLabels: false, showStats: false, nodes, edges };
+  return { version: 1, title, showTitle: true, showNames: true, showLabels: false, showStats: true, nodes, edges };
 }
 
 const centerOf = (n: CorrelationNode) => ({ x: n.x + n.width / 2, y: n.y + n.height / 2 });

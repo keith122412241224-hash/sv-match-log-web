@@ -15,7 +15,8 @@ import { RankMultiSelect } from "@/components/RankMultiSelect";
 import { formatJstDateTime } from "@/lib/utils";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { ReviewImport } from "./ReviewImport";
-import { resolveReviewImages, type ReviewResult } from "@/lib/creator/review-import";
+import { isReviewValue, missingReviewValue, restoreReviewValues, reversedEdge } from "@/lib/creator/review-graph";
+import { resolveReviewImages, type ReviewSource, type ReviewResult } from "@/lib/creator/review-import";
 import { REVIEW_ICON_PREFIX } from "@/lib/creator/model";
 import { CorrelationCanvas } from "./CorrelationCanvas";
 import { mergeCreatorImages, type ImagePage } from "@/lib/creator/pagination";
@@ -136,6 +137,20 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     finally { operation.current = false; setBusy(false); }
   }
   const hasDraftIcons = references.some(image => image.reviewIcon);
+  function restoreStats() {
+    void run(async () => {
+      const response = await fetch("/admin/creator/review", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || "確定版を取得できませんでした。");
+      const review: ReviewSource = result;
+      const decks = new Map(images.flatMap(i => i.archetype_id ? [[i.id, i.archetype_id] as const] : []));
+      const { restored, document } = restoreReviewValues(doc, decks, review.pairs);
+      if (!restored) throw Error("この確定版に対応する対面がありません。対象環境と画像の標準デッキ設定をご確認ください。");
+      if (!window.confirm(`${review.environmentName}（${formatJstDateTime(review.asOf)} JST）の確定版で、未入力の矢印${restored}本に勝率・対戦数を補います。作成時と異なる版の可能性があります。よろしいですか？`)) return;
+      edit(document);
+      setNotice({ error: false, text: "勝率と対戦数を補いました。内容を確認して相関図を保存してください。" });
+    });
+  }
   async function loadData():Promise<MatchupData> {
     if (hasDraftIcons) throw Error("実測データを取得するには、先に相関図を保存してください。");
     return request({action:"load-matchups",selection,imageIds:[...new Set(doc.nodes.map(n=>n.imageId))]});
@@ -161,6 +176,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
   function dataStatus(edge:CorrelationEdge) {
     const a=linkedDeck(doc,edge.sourceNodeId,images),b=linkedDeck(doc,edge.targetNodeId,images),snapshot=edge.dataSnapshot;
     if(!a||!b)return "デッキ未設定 — 共通画像ライブラリで標準デッキを選択するか、手動入力をご利用ください。";
+    if (isReviewValue(edge)) return missingReviewValue(edge) ? "確定版の数値が未取得です。" : "総合環境評価の確定時点の実績です。";
     if(edge.dataSource!=="auto")return "手動入力";
     if(!snapshot)return "未取得 — データを更新してください。手動入力にも切り替えられます。";
     if(!sameSelection(selection,snapshot.selection)||a!==snapshot.sourceDeckId||b!==snapshot.targetDeckId)return "条件が変更されています — 表示中の値を更新するには「データを更新」を押してください。";
@@ -198,6 +214,11 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       {work && <a className={styles.button} href={`${tier ? `/admin/obs/correlation/${tier.id}` : `/admin/obs/correlation-work/${work.id}`}${obsQuery}`} target="_blank" rel="noreferrer">相関図OBS</a>}
       </div>
     </div>
+    {work && doc.edges.some(missingReviewValue) &&
+      <div className={ui.head}>
+        <p className={styles.muted}>勝率・対戦数が空の矢印があります。配置と入力済みの数値は保持されます。</p>
+        <button type="button" disabled={busy} onClick={restoreStats}>確定版から勝率・対戦数を補う</button>
+      </div>}
     <section id="correlation-board" tabIndex={-1} className={`${styles.panel} ${ui.board}`} aria-label="相関図キャンバス">
       <div className={ui.head}>
         <h2>キャンバス <span className={ui.badge}>画像 {doc.nodes.length} 枚　矢印 {doc.edges.length} 本</span></h2>
@@ -270,7 +291,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       </div>
         {connected && <p className={styles.muted}>この組み合わせには矢印があります。向きを変えるには「方向を反転」を使います。</p>}
         {source && target === source && <p className={styles.muted}>別の画像を選択してください。</p>}
-        {hasDraftIcons ? <p className={styles.muted}>総合評価の矢印に実測勝率は表示しません。実測データの取得は作品を保存してから利用できます。</p> :
+        {hasDraftIcons ? <p className={styles.muted}>総合評価の矢印には、確定時点の勝率と対戦数を表示します。別の集計期間での自動取得は保存後に利用できます。</p> :
         <p className={styles.muted}>標準デッキが設定された画像同士では、接続元から見た勝率と対戦数を自動で表示します。重なった画像を離すと矢印が見えます。</p>}
       </section>
     </div>
@@ -290,13 +311,13 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       {doc.edges.map((edge,index) => (relatedOnly && selectedNode && !relatedEdges.includes(edge)) ? null :
         <div key={edge.id} className={ui.edge} data-edge-editor={edge.id}>
         <strong>{nodeName(edge.sourceNodeId)} {edge.type === "bidirectional" ? "↔" : "→"} {nodeName(edge.targetNodeId)}</strong>
-        <label>データソース<select aria-label={`矢印${index+1}のデータソース`} value={edge.dataSource??"manual"} disabled={busy || hasDraftIcons} onChange={e=>updateEdge({...edge,dataSource:e.target.value as "auto"|"manual",dataSnapshot:undefined})}><option value="auto">自動</option><option value="manual">手動</option></select></label>
+        <label>データソース<select aria-label={`矢印${index+1}のデータソース`} value={isReviewValue(edge) ? "review" : edge.dataSource??"manual"} disabled={busy || hasDraftIcons} onChange={e=>updateEdge({...edge,dataSource:e.target.value as "auto"|"manual",dataSnapshot:undefined})}>{isReviewValue(edge) && <option value="review" disabled>確定版</option>}<option value="auto">自動</option><option value="manual">手動</option></select></label>
         <p className={styles.muted} data-edge-data-status={edge.id}>{dataStatus(edge)}</p>
         <label>種類<select aria-label={`矢印${index+1}の種類`} value={edge.type ?? "forward"} disabled={busy} onChange={e=>edit({...doc,edges:doc.edges.map(v=>v.id===edge.id?{...v,type:e.target.value as "forward"|"bidirectional"}:v)})}><option value="forward">片方向</option><option value="bidirectional">両方向</option></select></label>
         <label>ラベル<input aria-label={`矢印${index+1}のラベル`} value={edge.label} maxLength={60} disabled={busy} onChange={e => edit({ ...doc,edges:doc.edges.map(v => v.id === edge.id ? {...v,label:e.target.value} : v) })} /></label>
-        <div className={ui.fields}>{(["winRate","matchCount"] as const).map(key=><label key={key}>{key === "winRate" ? "勝率（%）" : "対戦数"}<input aria-label={`矢印${index+1}の${key === "winRate" ? "勝率" : "対戦数"}`} type="number" min={0} max={key === "winRate" ? 100 : Number.MAX_SAFE_INTEGER} step={key === "winRate" ? "any" : 1} value={edge[key] ?? ""} disabled={busy||edge.dataSource==="auto"} onChange={e=>edit({...doc,edges:doc.edges.map(v=>v.id===edge.id?{...v,[key]:e.target.value === "" ? null : Number(e.target.value)}:v)})} /></label>)}</div>
+        <div className={ui.fields}>{(["winRate","matchCount"] as const).map(key=><label key={key}>{key === "winRate" ? "勝率（%）" : "対戦数"}<input aria-label={`矢印${index+1}の${key === "winRate" ? "勝率" : "対戦数"}`} type="number" min={0} max={key === "winRate" ? 100 : Number.MAX_SAFE_INTEGER} step={key === "winRate" ? "any" : 1} value={edge[key] ?? ""} disabled={busy||edge.dataSource==="auto"} onChange={e=>edit({...doc,edges:doc.edges.map(v=>v.id===edge.id?{...v,dataSource:"manual" as const,[key]:e.target.value === "" ? null : Number(e.target.value)}:v)})} /></label>)}</div>
         <div className={styles.toolbar}><label className={styles.check}><input type="checkbox" aria-label={`矢印${index+1}を表示`} checked={edge.visible} disabled={busy} onChange={e => edit({ ...doc,edges:doc.edges.map(v => v.id === edge.id ? {...v,visible:e.target.checked} : v) })} />表示</label>
-          <button disabled={busy} onClick={() => updateEdge({...edge,sourceNodeId:edge.targetNodeId,targetNodeId:edge.sourceNodeId})}>方向を反転</button>
+          <button disabled={busy} onClick={() => updateEdge(reversedEdge(edge))}>方向を反転</button>
           <button className={ui.danger} disabled={busy} onClick={() => {
             if (window.confirm(`${nodeName(edge.sourceNodeId)} と ${nodeName(edge.targetNodeId)} の矢印を削除しますか？`)) {
               edit({ ...doc, edges: doc.edges.filter(v => v.id !== edge.id) });

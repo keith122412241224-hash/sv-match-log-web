@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const {renderToStaticMarkup} = require('react-dom/server');
-const {reviewGraph, reviewArrow} = require('../src/lib/creator/review-graph');
+const {reviewGraph, reviewArrow, reversedEdge, restoreReviewValues} = require('../src/lib/creator/review-graph');
 const {parseCorrelation} = require('../src/lib/creator/correlation');
 const {CorrelationArtwork} = require('../src/components/creator/CorrelationArtwork');
 
@@ -25,7 +25,7 @@ test('review arrows use the favorable side of the signed judgment, once per sele
     const graph = reviewGraph('相関図', selection, pairs, strongOnly);
     const saved = parseCorrelation(JSON.parse(JSON.stringify(graph)));
     assert.deepEqual(saved,graph);
-    assert.equal(graph.showStats,false);
+    assert.equal(graph.showStats,true);
     assert.equal(graph.showLabels,false);
     const index = id => graph.nodes.findIndex(n => n.id === id);
     const arrows = graph.edges.map(e => {
@@ -84,4 +84,44 @@ test('strength survives rendering with labels off, while ordinary manual edges k
   const manual = render();
   assert.match(manual,/<line [^>]*stroke-width="4"/);
   assert.doesNotMatch(manual,/かなり有利|やや有利/);
+});
+
+test('review stats follow the arrow source, round once, and survive save, reload and reversal', () => {
+  const observed = [
+    {a:'0', b:'1', rating:2, winRate:62.5, count:16},
+    {a:'0', b:'2', rating:-1, winRate:100/3, count:3},
+    {a:'0', b:'3', rating:1, winRate:0, count:2},
+    {a:'1', b:'2', rating:-2, winRate:0, count:8},
+    {a:'1', b:'3', rating:2, winRate:null, count:0},
+  ];
+  const graph = parseCorrelation(JSON.parse(JSON.stringify(reviewGraph('テスト', decks(4), observed, false))));
+  const values = doc => doc.edges.map(e => [e.winRate,e.matchCount]);
+  assert.deepEqual(values(graph), [[62.5,16],[66.7,3],[0,2],[100,8],[null,0]]);
+  assert.deepEqual(values({edges:graph.edges.map(reversedEdge)}), [[37.5,16],[33.3,3],[100,2],[0,8],[null,0]]);
+  assert.deepEqual(graph.edges.map(reversedEdge).map(reversedEdge),graph.edges);
+  assert.equal(reversedEdge({...graph.edges[0],dataSource:'manual'}).winRate,62.5);
+  const html = renderToStaticMarkup(React.createElement(CorrelationArtwork,{document:graph,images:[]}));
+  for(const text of ['62.5% / 16戦','66.7% / 3戦','0% / 2戦','100% / 8戦','実績なし']) assert.ok(html.includes(text));
+});
+
+test('a saved graph can recover only missing review stats while retaining edits and manual arrows', () => {
+  const entries = decks(4);
+  const doc = reviewGraph('保存作品',entries,pairs,false);
+  doc.showStats=false;
+  doc.nodes[0].x=123;
+  doc.edges[1].matchCount=100;
+  doc.edges[2].dataSource='manual';
+  doc.edges[3].label='手動';
+  const original = structuredClone(doc);
+  const deckByImage=new Map(entries.map(d=>[d.imageId,d.deckId]));
+  const rows=pairs.map(p=>({...p,count:16,winRate:62.5}));
+  const {restored,document} = restoreReviewValues(doc,deckByImage,rows.slice(0,1).concat(rows.slice(2)));
+  assert.equal(restored,1);
+  assert.deepEqual(document.edges[0],{...doc.edges[0],winRate:37.5,matchCount:16});
+  assert.deepEqual(document.edges.slice(1),doc.edges.slice(1));
+  assert.deepEqual(document.nodes,doc.nodes);
+  assert.equal(document.showStats,true);
+  assert.deepEqual(doc,original);
+  assert.equal(restoreReviewValues(document,deckByImage,rows).restored,0);
+  assert.equal(restoreReviewValues(doc,new Map(),rows).document,doc);
 });
