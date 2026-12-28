@@ -6,6 +6,7 @@ export type DeckGuide = {
   recipe: [cardId: number, copies: number][];
   source: string;
   date: string;
+  checkedOn?: string;
   image: string;
   portal: string;
   author?: string;
@@ -532,6 +533,38 @@ export const guides: Record<GuideName, DeckGuide> = {
       portal: "https://shadowverse-wb.com/ja/deck/detail/?hash=1.5.cM8E.cM8E.fPCm.fPCm.fPCm.gYVE.gYVE.eeNc.eeNc.fnd6.fnd6.fnd6.gYhk.gYhk.gYhk.gZB8.gZB8.gZB8.fnvs.fnvs.gY-U.gY-U.gY-U.f1KU.f1KU.f1KU.gYxM.gYxM.gYxM.gZA-.gZA-.gZA-.f1W-.f1W-.fo6M.fo6M.fo6M.foM8.foM8.foM8",
       date: "2026-12-25",
     },
+  },
+  リアニメイトナイトメア: {
+    summary: "雪玉の悪童を突進で相打ちさせ、ラストワードで相手のリーダーに5点。怪物の復活で再び場に出し、守護を攻撃しながら相手の体力を削ります。",
+    recipe: [[10851120, 3], [11151310, 2], [10651110, 3], [11054120, 3], [11154120, 3], [10953310, 3], [11153310, 2], [10753310, 3], [11152310, 3], [11153110, 3], [11154110, 3], [10754110, 3], [11151110, 3], [10954120, 3]],
+    source: "https://gamewith.jp/shadowverse-wb/597099",
+    date: "2026-12-28",
+    checkedOn: "2026-12-28",
+    image: "https://img.gamewith.jp/img/040248e10932a3c7f30ecebde32315ca.png",
+    portal: "https://shadowverse-wb.com/ja/deck/detail/?hash=1.5.eeNc.eeNc.eeNc.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.fPCm.fPCm.fPCm.fo9U.fo9U.fo9U.foM8.foM8.foM8.gAme.gAme.gAme.gYS6.gYS6.gYS6.gYVE.gYVE.gYks.gYks.gYks.gYxM.gYxM.gYxM.gY-U.gY-U.gZA-.gZA-.gZA-.gZB8.gZB8.gZB8",
+    historical: false,
+    note: "GameWithで「自傷ナイトメア」として掲載されている構築です。SV Match Logでは雪玉の悪童を怪物の復活で繰り返し使う型を「リアニメイトナイトメア」に分類しています。",
+    mulligan: [
+      [10851120,"1ターン目から出せます。次のターンに攻撃できれば、番犬の雪遊びの条件も満たせます。"],
+      [10651110,"相手の小型と相打ちしながら、ラストワードで次の札を引けます。"],
+      [11054120,"速い相手には守護で攻撃を受け、先に出したリリムを守ります。"],
+      [11154120,"2ターン目に出して番犬の左腕・ココを確保し、次の攻めにつなげます。"],
+      [11154110,"1～2コストのフォロワーも一緒に引けた時に残します。序盤に動けない手札なら交換します。"],
+    ],
+    turns: [
+      "キュートな悪魔・リリムの攻撃で自分もダメージを受けてから番犬の雪遊びを使い、ワイルドスノーマンを出します。相手の体力を10まで削れれば、悪童のラストワード2回で決着を狙えます。",
+      "月夜の吸血姫・ヴァンピィでクレストを得たら、自分のターンに受けるダメージで突進を持つバットを出せます。相手の小型はバットで処理し、雪玉の悪童が相打ちできる攻撃力2以上の相手を残します。",
+      "雪玉の悪童が一度破壊されたら、自分の体力が4以上ある時に怪物の復活で呼び戻します。攻撃前に死神払いを使い、悪童と出し直した悪童がそれぞれ突進で破壊されれば、計5PPで相手のリーダーに10点です。",
+    ],
+    counters: [
+      "最初の雪玉の悪童が場に残ったら、消滅や変身で対処します。破壊を避けると、ラストワードの5点と怪物の復活による再登場をまとめて防げます。",
+      "怪物の復活は使う側も3点受けます。守護で攻撃を受け止めるだけでなく、相手の体力を3以下まで削って復活を使いにくくしましょう。",
+    ],
+    refs: [
+      ["GameWith・雪玉の悪童の能力","https://gamewith.jp/shadowverse-wb/596640"],
+      ["GameWith・怪物の復活の能力","https://gamewith.jp/shadowverse-wb/596665"],
+      ["GameWith・死神払いの能力","https://gamewith.jp/shadowverse-wb/573418"],
+    ],
   },
   シャクドウナイトメア: {
     summary: "3コストを18枚、6コストを11枚に寄せた構築です。手札を多く保ち、奥夜花・シャクドウの引き直しで同じコストを4枚以上揃えて大ダメージを狙います。",

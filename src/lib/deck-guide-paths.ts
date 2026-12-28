@@ -17,6 +17,7 @@ export const guideSlugs = {
   フェイスドラゴン: "face-dragon",
   ミッドレンジナイトメア: "midrange-nightmare",
   アグロナイトメア: "aggro-nightmare",
+  リアニメイトナイトメア: "reanimate-nightmare",
   シャクドウナイトメア: "shakudo-nightmare",
   ミルティオナイトメア: "miltio-nightmare",
   兎ビショップ: "rabbit-bishop",

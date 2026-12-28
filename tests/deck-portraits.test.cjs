@@ -11,6 +11,7 @@ const { PublishedTierList } = require("@/components/environment/PublishedTierLis
 const { ReviewMatrixTable } = require("@/components/environment-review/ReviewMatrixTable");
 
 const winterPortraits = [
+  ["リアニメイトナイトメア", "ナイトメア", 11151110],
   ["ほーちゃんドラゴン", "ドラゴン", 11144110],
   ["監獄ビショップ", "ビショップ", 10903210],
   ["エイラビショップ", "ビショップ", 11164110],

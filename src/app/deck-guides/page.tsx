@@ -17,9 +17,12 @@ export const dynamic = "force-dynamic";
 export default async function GuidesPage() {
   const tiers = await currentTiers();
   const historicalCount = guideNames.filter(name => isHistoricalGuide(guides[name])).length;
+  const dates = guideNames.map(name => guides[name].checkedOn ?? checkedOn).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const checkedDates = (first === last ? first : first + "～" + last).replaceAll("-", "/");
   return <PublicEnvironmentPage current="/deck-guides" title="デッキ別攻略" description={description} related="/meta">
     <div className="dg">
-      <div className="dg-sub">第11弾で使用可能 {guideNames.length - historicalCount}件・旧構築 {historicalCount}件　確認日 {checkedOn.replaceAll("-", "/")}{tiers && <span>　Tierは{tiers.environmentName}の公開評価</span>}</div>
+      <div className="dg-sub">第11弾で使用可能 {guideNames.length - historicalCount}件・旧構築 {historicalCount}件　確認日 {checkedDates}{tiers && <span>　Tierは{tiers.environmentName}の公開評価</span>}</div>
       <nav className="dg-tabs" aria-label="クラスを選ぶ">
         {SHADOWVERSE_CLASSES.map((leader, i) => <a key={leader} href={"#class-" + i}>{leader}</a>)}
       </nav>
