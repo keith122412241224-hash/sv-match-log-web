@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
-  CalendarClock, ChartNoAxesCombined, ChevronRight, CircleCheck, Images,
-  Inbox, Layers3, MonitorPlay, Network, Newspaper, PenLine, Trophy, type LucideIcon
+  CalendarClock, ChartNoAxesCombined, ChevronRight, CircleCheck,
+  Inbox, Layers3, MonitorPlay, Newspaper, PenLine, Trophy, type LucideIcon
 } from "lucide-react";
 import { isEnvironmentInputEnabled } from "@/lib/environment-input";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
@@ -18,9 +18,7 @@ const groups: { title: string; items: [string, string, LucideIcon][] }[] = [
     ["週次レポートの管理", "/admin/environment-review?view=reports", Newspaper]
   ] },
   { title: "制作・配信", items: [
-    ["Tier表メーカー", "/admin/creator/tier", Trophy],
-    ["相関図メーカー", "/admin/creator/correlation", Network],
-    ["共通画像ライブラリ", "/admin/creator/images", Images],
+    ["Tier表・相関図", "/admin/creator", Trophy],
     ["OBS表示管理", "/admin/creator/obs-sets", MonitorPlay]
   ] }
 ];
@@ -56,11 +54,11 @@ export function AdminHome({ environments, now, active, total, pending }: {
         </div>{arrow}
       </Link>
     </section>
-    <section aria-label="運用ツール" className="grid gap-4 md:grid-cols-2">
+    <section aria-label="運用ツール" className="grid gap-4 lg:grid-cols-3">
       {groups.map(({ title, items }) => <section key={title}
-        className={"rounded-xl border border-slate-200 bg-white p-4 sm:p-5" + (items.length === 4 ? " md:col-span-2" : "")}>
+        className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h2 className="mb-3 font-bold">{title}</h2>
-        <div className={"grid gap-2" + (items.length === 4 ? " sm:grid-cols-2 lg:grid-cols-4" : "")}>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
           {items.map(([label, href, Icon]) => <Link key={href} href={href} prefetch={false}
             className="group flex min-h-14 items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-emerald-700 hover:bg-emerald-50 focus-visible:outline-emerald-700">
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-800 group-hover:bg-emerald-100">

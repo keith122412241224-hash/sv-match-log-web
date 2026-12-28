@@ -51,7 +51,7 @@ const side = (a: Point, b: Point, c: Point) =>
   (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
 // Separating axes of a segment and an axis-aligned rectangle.
-function intersects(a: Point, b: Point, center: Point, w: number, h: number) {
+export function intersects(a: Point, b: Point, center: Point, w: number, h: number) {
   return center.x + w >= Math.min(a.x, b.x) && center.x - w <= Math.max(a.x, b.x) &&
     center.y + h >= Math.min(a.y, b.y) && center.y - h <= Math.max(a.y, b.y) &&
     Math.abs(side(a,b,center)) <= Math.abs(b.y - a.y) * w + Math.abs(b.x - a.x) * h;
@@ -182,15 +182,15 @@ function selectionLayout(count: number, links: Link[]) {
 }
 
 export function reviewGraph(title: string, decks: { deckId: string; imageId: string; name: string }[],
-  pairs: ReviewPair[], strongOnly: boolean): CorrelationDocument {
+  pairs: ReviewPair[], strongOnly: boolean, makeId: () => string = () => crypto.randomUUID()): CorrelationDocument {
   if (decks.length > 300) throw Error("相関図は300デッキ以内で選択してください。");
   const links = reviewLinks(decks, pairs, strongOnly);
   if (links.length > 600) throw Error("矢印は600本までです。デッキ数か表示する相性を絞ってください。");
   const { size, points } = selectionLayout(decks.length, links);
-  const nodes = decks.map(({imageId}, i) => ({ id: crypto.randomUUID(), imageId, width: size, height: size,
+  const nodes = decks.map(({imageId}, i) => ({ id: makeId(), imageId, width: size, height: size,
     x: points[i].x - size / 2, y: points[i].y - size / 2 }));
   const edges: CorrelationEdge[] = links.map(({from,to,strong,stats}) => ({
-    id: crypto.randomUUID(), sourceNodeId: nodes[from].id, targetNodeId: nodes[to].id,
+    id: makeId(), sourceNodeId: nodes[from].id, targetNodeId: nodes[to].id,
     origin: "manual", type: "forward", label: strong ? reviewStrong : reviewMild, visible: true,
     ...stats
   }));
@@ -229,5 +229,6 @@ export function reviewArrow(source: CorrelationNode, target: CorrelationNode, no
   const rx = tip.uy*head*.52, ry = -tip.ux*head*.52;
   const r = Math.min(48, start.span/2, (tip.span-head)/2);
   return { d: `M${start.x} ${start.y} L${via.x-r*start.ux} ${via.y-r*start.uy} Q${via.x} ${via.y} ${via.x-r*tip.ux} ${via.y-r*tip.uy} L${x} ${y}`,
-    points: `${tip.x},${tip.y} ${x+rx},${y+ry} ${x-rx},${y-ry}`, label: {x:via.x,y:via.y-14} };
+    points: `${tip.x},${tip.y} ${x+rx},${y+ry} ${x-rx},${y-ry}`, label: {x:via.x,y:via.y-14},
+    segments: [{ from: start, to: via }, { from: via, to: tip }] };
 }
