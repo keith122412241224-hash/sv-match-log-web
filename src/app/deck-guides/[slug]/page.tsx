@@ -86,7 +86,7 @@ function Recipe({ name }: { name: GuideName }) {
   const archived = isHistoricalGuide(guide);
   return <section id="recipe" className="dg-box">
     <div className="dg-row"><h2>デッキレシピ</h2><strong>{recipe.length}種・{total}枚</strong></div>
-    <p className="dg-sub">{archived ? "旧構築・掲載時の解説" : "第11弾 ローテーション"}　使用可否の確認日 {checkedOn.replaceAll("-", "/")}</p>
+    <p className="dg-sub">{archived ? "旧構築・掲載時の解説" : "第11弾 ローテーション"}　使用可否の確認日 {(guide.checkedOn ?? checkedOn).replaceAll("-", "/")}</p>
     {guide.note && <p className={guide.historical ? "dg-warning" : "dg-note"}><CardText>{guide.note}</CardText></p>}
     {!!outside.length && <p className="dg-warning">{catalog.asOf.replaceAll("-", "/")}時点のローテーション対象外　{outside.map(card => card.name).join("、")}</p>}
     {name === "連携ロイヤル" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.証拠ロイヤル}>

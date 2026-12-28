@@ -9,9 +9,9 @@ const { deckPortrait } = require("@/lib/deck-portraits");
 const { leaders } = require("@/lib/card-search");
 const { splitCardNames } = require("@/lib/card-mentions");
 
-test("only exact named decks of the correct class lead to the 28 distinct guides", () => {
+test("only exact named decks of the correct class lead to the 29 distinct guides", () => {
   assert.deepEqual(Object.keys(guides).sort(), [...guideNames].sort());
-  assert.equal(new Set(Object.values(guideSlugs)).size, 28);
+  assert.equal(new Set(Object.values(guideSlugs)).size, 29);
   for (const name of guideNames) {
     assert.match(guideHref({ name, className: deckPortrait(name).leader }), /^\/deck-guides\/[a-z-]+$/);
   }
@@ -19,6 +19,21 @@ test("only exact named decks of the correct class lead to the 28 distinct guides
     assert.equal(guideHref({ name }), null);
   }
   assert.equal(guideHref({ name: "兎ビショップ", className: "エルフ" }), null);
+});
+
+test("reanimate keeps its own recipe and canonical name alongside aggro and midrange", () => {
+  const name = "リアニメイトナイトメア";
+  const guide = guides[name];
+  assert.equal(guideHref({ name, className: "ナイトメア" }), "/deck-guides/reanimate-nightmare");
+  assert.equal(guideHref({ name: "自傷ナイトメア" }), null);
+  assert.match(guide.note, /自傷ナイトメア/);
+  assert.equal(guide.checkedOn, "2026-12-28");
+  assert.equal(new Map(guide.recipe).get(deckPortrait(name).card), 3);
+  assert.equal(new Map(guide.recipe).get(11152310), 3);
+  for (const other of ["アグロナイトメア", "ミッドレンジナイトメア"]) {
+    assert.notEqual(guide.portal, guides[other].portal);
+    assert.notEqual(guide.source, guides[other].source);
+  }
 });
 
 test("rotation changes flag old recipes without relabeling eligible decks or replacing editorial notes", () => {
