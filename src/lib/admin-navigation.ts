@@ -7,7 +7,7 @@ export function getAdminNavigation(params: { section?: string; deckSection?: str
   const section: AdminSection = ["environments", "decks", "tools"].includes(params.section ?? "")
     ? params.section as AdminSection
     : notice.startsWith("environment") ? "environments"
-    : notice || params.q !== undefined || params.class !== undefined || params.active !== undefined ? "decks" : "environments";
+    : notice || params.deckSection !== undefined || params.q !== undefined || params.class !== undefined || params.active !== undefined ? "decks" : "tools";
   const deckSection: AdminDeckSection = ["list", "create", "suggestions"].includes(params.deckSection ?? "")
     ? params.deckSection as AdminDeckSection
     : notice.startsWith("suggestion_") ? "suggestions"

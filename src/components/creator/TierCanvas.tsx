@@ -11,23 +11,15 @@ export function TierCanvas({ document: doc, images, transparent, disabled, selec
   onSelect: (drag: ImageDrag) => void; onRow: (id: string) => void; onName: (id: string, name: string) => void;
   onPlace: (drag: ImageDrag, rowId: string, index: number) => void;
 }) {
-  const host = useRef<HTMLDivElement>(null), [width,setWidth] = useState(0), [fitWidth,setFitWidth]=useState<number>();
+  const host = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
-    const element=host.current;
-    if(!element)return;
-    const measure=()=>{
-      setWidth(element.clientWidth);
-      // Reserve the adjacent upload heading + thumbnail strip, including wrapped headers.
-      const top=element.getBoundingClientRect().top+window.scrollY;
-      const board=element.closest('section[aria-label="Tier編集"]');
-      const heading=board?.querySelector<HTMLElement>('[data-library-heading]'), strip=board?.querySelector<HTMLElement>('[data-library-strip]');
-      const reserved=(heading?.offsetHeight??60)+(strip?.offsetHeight??123)+32;
-      setFitWidth(window.innerWidth>900?Math.max(180,window.innerHeight-top-reserved)*16/9:undefined);
-    };
-    const observer=new ResizeObserver(measure);observer.observe(element);observer.observe(element.closest('main')!);
-    window.addEventListener('resize',measure);measure();
-    return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
-  },[]);
+    const element = host.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const resolved = useTierImageLayout(doc, images);
   const { layout, ready } = resolved;
   let top = 0;
@@ -49,7 +41,7 @@ export function TierCanvas({ document: doc, images, transparent, disabled, selec
     if (disabled) return;
     try { onPlace(JSON.parse(event.dataTransfer.getData(DRAG_TYPE)),rowId,index); } catch { /* External files belong to the library. */ }
   }
-  return <div ref={host} data-tier-preview className={`${styles.canvasHost} ${styles.tierFit}`} style={{maxWidth:fitWidth}}>
+  return <div ref={host} data-tier-preview className={styles.canvasHost}>
     <div style={{position:"absolute",inset:0,width:1920,height:1080,transform:`scale(${width/1920})`,transformOrigin:"top left"}}>
       <TierArtworkView document={doc} images={images} transparent={transparent} {...resolved} />
       <div data-tier-edit-overlay style={{position:"absolute",left:48,top:doc.showTitle?120:48,width:1824,transform:`scale(${layout.scale})`,transformOrigin:"top center"}}>

@@ -63,10 +63,40 @@
 .libraryStrip .asset img { width: auto; height: 76px; }
 .libraryStrip .thumbnail { width: max-content; }
 .libraryStrip .thumbnail span { width: 0; min-width: 100%; }
-.tierFit { margin-inline: auto; }
-@media(min-width: 901px) { .tierFit { max-width: calc(max(180px, 100dvh - 410px) * 16 / 9); } }
 .dataFilters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 12px; align-items: end; }
 .candidates { max-height: 300px; overflow: auto; display: grid; gap: 8px; }
 
 .page .primary:hover:not(:disabled) { background: rgb(var(--primary-hover)); }
 .page select[aria-label="表示テーマ"] { width: auto; }
+
+.tierPage { max-width: 1984px; gap: 14px; padding-top: 16px; }
+.tierTitle { flex: 1 1 min(100%, 260px); font-weight: 600; }
+.tierGrid, .librarySide { display: grid; gap: 12px; align-content: start; align-items: start; }
+.tierViewport { background: #0f172a; border-radius: 8px; overflow: auto; overscroll-behavior-x: contain; }
+.tierViewport[data-zoomed=true] { max-height: 78dvh; }
+.tierViewport[data-transparent=true] { background: repeating-conic-gradient(#475569 0% 25%, #334155 0% 50%) 50% / 24px 24px; }
+.boardHeading .check { white-space: nowrap; }
+.boardHeading .check select { width: auto; }
+.tierViewport:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
+.rowTools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.rowTools label { min-width: min(130px,100%); }
+.rowTools label:first-child { max-width: min(220px,100%); }
+.rowTools label:has(input[type=color]) { min-width: 44px; }
+.rowTools button { display: inline-flex; justify-content: center; align-items: center; }
+.page .wideToggle { display: none; }
+.placement { background: rgb(var(--panel)); }
+.librarySide .boardLibrary { align-content: start; }
+.librarySide .libraryHeading { gap: 6px; }
+.librarySide .libraryHeading .drop label { min-width: 110px; }
+@media (min-width: 1024px) {
+  .tierGrid { grid-template-columns: minmax(0, 1fr) clamp(280px, 20vw, 340px); gap: 16px; }
+  .tierGrid .librarySide { max-height: calc(78dvh + 100px); overflow: auto; padding-right: 4px; }
+  .tierGrid .libraryStrip { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; overflow: auto; max-height: 55dvh; }
+  .tierGrid .libraryStrip .thumbnail { width: 100%; padding: 4px; }
+  .tierGrid .libraryStrip .thumbnail span { width: 100%; }
+  .tierGrid .libraryStrip .asset img { width: 100%; max-height: 80px; object-fit: contain; }
+  .tierGrid .libraryStrip .asset { background: rgb(var(--panel)); }
+  .tierGrid .librarySide .toolbar { gap: 6px; }
+  .tierGrid .librarySide button { padding-inline: 7px; }
+  .tierPage .wideToggle { display: inline-flex; align-items: center; gap: 6px; }
+}

@@ -32,7 +32,7 @@ export function CorrelationArtwork({ document: doc, title: legacyTitle, images, 
       const nameStyle = correlationNameStyle(name, node.width, node.height);
       const labelHeight = doc.showNames ? nameStyle.labelHeight : 0;
       return <div key={node.id} data-artwork-node={node.id} style={{ position: "absolute", left: node.x, top: node.y, width: node.width, height: node.height }}>
-        {image ? <img alt={name} src={imageUrl(image)} width={node.width} height={node.height - labelHeight} draggable={false} style={{ display: "block", width: node.width, height: node.height - labelHeight, objectFit: "contain" }} /> : <span>画像なし</span>}
+        {image ? <img alt={name} src={imageUrl(image)} width={node.width} height={node.height - labelHeight} draggable={false} style={{ display: "block", width: node.width, height: node.height - labelHeight, objectFit: "contain" }} /> : <span data-image-missing>画像なし</span>}
         {doc.showNames && <div data-correlation-name style={{ height: labelHeight, padding: "2px 4px", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1.2, fontSize: nameStyle.fontSize, textAlign: "center", whiteSpace: "normal", textWrap: "balance", lineBreak: "strict", overflowWrap: "anywhere", color: "#f8fafc", textShadow: "0 1px 3px #0f172a, 1px 0 3px #0f172a" }}>{name}</div>}
       </div>;
     })}

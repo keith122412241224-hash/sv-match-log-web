@@ -1,0 +1,112 @@
+/* All controls are outside the 1920 × 1080 artwork shared with OBS. */
+.editor { min-width: 0; }
+.bar, .head, .rowActions, .zoom, .tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.bar, .head { justify-content: space-between; }
+.bar { scroll-margin-top: 11rem; }
+.bar > label { flex: 1 1 240px; }
+.head > h2 { flex: 1 1 auto; }
+.editor .zoom button { padding-inline: 10px; font-weight: 600; }
+.editor button[aria-pressed=true]:not([data-node-id]) {
+  color: rgb(var(--text-emerald-800));
+  background: rgb(var(--emerald-50));
+  border-color: rgb(var(--border-emerald-700));
+}
+.badge, .unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.badge { background: rgb(var(--subtle)); color: rgb(var(--ink)); }
+.unsaved { background: rgb(var(--amber-50)); color: rgb(var(--text-amber-900)); }
+.preview {
+  overflow: auto;
+  border-radius: 8px;
+  position: relative;
+  max-width: 100%;
+  background: #0f172a;
+  overscroll-behavior-x: contain;
+}
+.preview[data-zoomed=true] { max-height: 72vh; max-height: 72dvh; }
+.preview[data-transparent=true] {
+  background: repeating-conic-gradient(#475569 0% 25%, #334155 0% 50%) 50% / 24px 24px;
+}
+.editor .empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px dashed #94a3b8;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.editor .empty:hover:not(:disabled) { background: #334155; }
+.board, .group { scroll-margin-top: 11rem; }
+.group:focus-visible, .board:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
+.tools { gap: 5px 12px; }
+.tools > label { min-height: 36px; }
+.tools input[type=checkbox], .check input { width: 17px; height: 17px; accent-color: rgb(var(--focus-success)); }
+.placement { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 14px; }
+.fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: end; }
+.editor .handle:hover, .editor .handle:focus-visible {
+  outline: 4px solid #38bdf8;
+  outline-offset: -4px;
+}
+.editor .danger { color: rgb(var(--text-red-800)); border-color: rgb(var(--border-red-200)); }
+.editor .danger:hover:not(:disabled) { background: rgb(var(--red-50)); }
+.editor .jump { color: rgb(var(--text-emerald-800)); font-weight: 600; }
+.edgeList { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(390px,100%),1fr)); }
+.edge {
+  padding: 14px;
+  border-radius: 8px;
+  background: rgb(var(--subtle));
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.edge strong { flex: 1; }
+.edge input, .edge select { background: rgb(var(--panel)); }
+.edge .rowActions { justify-content: space-between; }
+.rowActions > a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.editor .rowActions .danger { margin-inline-start: auto; }
+.list { max-width: 1120px; margin-inline: auto; }
+.list .bar > label:last-child { flex: 0 1 210px; }
+.saved {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid rgb(var(--border));
+  overflow-wrap: anywhere;
+}
+.saved strong { display: block; margin-bottom: 6px; }
+.saved .rowActions > a { min-width: 78px; }
+@media (max-width: 1023px) {
+  .placement { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .placement > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 675px) {
+  .placement, .saved { grid-template-columns: minmax(0,1fr); }
+  .list .bar > label:last-child { flex: 1 1 180px; }
+  .zoom { width: 100%; gap: 4px; }
+  .editor .zoom button { padding-inline: 5px; flex: 1 0 auto; font-size: 13px; }
+  .edge { padding: 10px; }
+  .tools > label { min-height: 42px; }
+  .editor .rowActions > a { flex: 1 1 auto; }
+}

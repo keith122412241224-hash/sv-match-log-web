@@ -6,15 +6,21 @@ import { AdminArchetypeTable } from "@/components/admin/AdminArchetypeTable";
 import { CreateEnvironmentForm } from "@/components/admin/CreateEnvironmentForm";
 import { CreateArchetypeForm } from "@/components/admin/CreateArchetypeForm";
 import { SuggestionsPanel } from "@/components/admin/SuggestionsPanel";
-import { ObsEnvironmentSettings } from "@/components/admin/ObsEnvironmentSettings";
+import { ChevronDown, Plus } from "lucide-react";
+import { AdminHome } from "@/components/admin/AdminHome";
+import { AdminDeckSearch } from "@/components/admin/AdminDeckSearch";
 import { getAdminNavigation } from "@/lib/admin-navigation";
 import { suggestionWritesEnabled } from "@/lib/suggestion-decision";
-import { selectInitialEnvironmentId } from "@/lib/environment-selection";
-import { ClassIcon } from "@/components/ClassIcon";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { getAdminArchetypes, getDeckSuggestionsForAdmin, getEnvironments, getIsAdmin } from "@/lib/data";
 
+export const metadata = { title: "管理画面", robots: { index: false, follow: false } };
+
 const noticeMessages: Record<string, string> = {
+  create_failed: "標準デッキを追加できませんでした。",
+  environment_create_failed: "環境を追加できませんでした。",
+  batch_update_failed: "標準デッキを一括更新できませんでした。",
+  environments_update_failed: "環境を一括更新できませんでした。",
   created: "標準デッキを追加しました。",
   updated: "標準デッキを更新しました。",
   batch_updated: "標準デッキを一括更新しました。",
@@ -43,7 +49,7 @@ const errorNoticeKeys = new Set([
 export default async function AdminPage({
   searchParams
 }: {
-  searchParams: Promise<{ section?: string; deckSection?: string; q?: string; class?: string; active?: string; notice?: string; error?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const isAdmin = await getIsAdmin();
 
@@ -51,131 +57,78 @@ export default async function AdminPage({
     redirect("/");
   }
 
-  const [params, archetypes, suggestions, environments] = await Promise.all([
-    searchParams,
-    getAdminArchetypes(),
-    getDeckSuggestionsForAdmin(),
-    getEnvironments()
-  ]);
-
-  const query = (params.q ?? "").trim().toLowerCase();
+  const raw = await searchParams;
+  const read = (key: string) => typeof raw[key] === "string" ? raw[key] : undefined;
+  const params = { section: read("section"), deckSection: read("deckSection"), notice: read("notice"),
+    error: read("error"), q: read("q"), class: read("class"), active: read("active") };
   const { section, deckSection } = getAdminNavigation(params);
-  const classFilter = params.class ?? "";
-  const activeFilter = params.active ?? "";
-  const isErrorNotice = params.notice ? errorNoticeKeys.has(params.notice) : false;
-  const notice = params.notice ? noticeMessages[params.notice] ?? "処理に失敗しました。" : null;
-  const filtered = archetypes.filter((archetype) => {
-    const matchesQuery = !query || archetype.name.toLowerCase().includes(query);
-    const matchesClass = !classFilter || archetype.class_name === classFilter;
-    const matchesActive = !activeFilter || (activeFilter === "active" ? archetype.is_active : !archetype.is_active);
-    return matchesQuery && matchesClass && matchesActive;
-  });
+  const [archetypes, suggestions, environments] = await Promise.all([
+    section === "tools" || (section === "decks" && deckSection === "list") ? getAdminArchetypes() : [],
+    section === "tools" || (section === "decks" && deckSection === "suggestions") ? getDeckSuggestionsForAdmin() : [],
+    section === "decks" ? [] : getEnvironments()
+  ]);
+  const now = Date.now();
+  const query = (params.q ?? "").trim().normalize("NFKC").toLowerCase();
+  const classFilter = SHADOWVERSE_CLASSES.find(name => name === params.class) ?? "";
+  const activeFilter = params.active === "active" || params.active === "inactive" ? params.active : "";
+  const noticeKey = params.notice ?? "";
+  const isErrorNotice = errorNoticeKeys.has(noticeKey);
+  const notice = Object.hasOwn(noticeMessages, noticeKey) ? noticeMessages[noticeKey] : isErrorNotice ? "処理に失敗しました。" : null;
+  const filtered = archetypes.filter(deck =>
+    (!query || deck.name.normalize("NFKC").toLowerCase().includes(query)) &&
+    (!classFilter || deck.class_name === classFilter) &&
+    (!activeFilter || deck.is_active === (activeFilter === "active"))
+  );
+  const tab = "inline-flex min-h-11 items-center justify-center rounded-md px-1.5 text-center text-xs font-semibold text-muted hover:bg-slate-100 aria-[current=page]:bg-ink aria-[current=page]:text-white sm:px-5 sm:text-sm";
 
   return (
-    <AdminPageLayout className="min-h-screen bg-surface px-4 py-6">
-      <div className="mx-auto grid max-w-7xl gap-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-ink">管理画面</h1>
-            <p className="mt-1 text-sm text-muted">環境・標準デッキの管理と運用ツール。</p>
-          </div>
+    <AdminPageLayout className="min-h-screen bg-surface px-3 py-4 text-ink sm:px-5 sm:py-6">
+      <div className="mx-auto grid max-w-6xl gap-4">
+        <header className="grid items-center gap-3 sm:flex sm:justify-between">
+          <h1 className="text-xl font-bold sm:text-2xl">管理画面</h1>
+          <nav aria-label="管理機能" className="grid grid-cols-[1fr_1fr_1.3fr] gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:flex">
+            {([["tools", "管理ホーム"], ["environments", "環境管理"], ["decks", "標準デッキ管理"]] as const).map(([value, label]) =>
+              <Link key={value} href={`/admin?section=${value}`} prefetch={false} aria-current={section === value ? "page" : undefined} className={tab}>{label}</Link>)}
+          </nav>
         </header>
+        {notice && <div role={isErrorNotice ? "alert" : "status"} className={"rounded-lg border p-3 text-sm font-semibold [overflow-wrap:anywhere] " + (isErrorNotice
+          ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900")}>
+          {notice}
+          {isErrorNotice && params.error && <span className="mt-1 block text-sm font-medium">{params.error}</span>}
+        </div>}
 
-        <nav aria-label="管理機能" className="flex flex-wrap gap-2">
-          {([["environments", "環境管理"], ["decks", "標準デッキ管理"], ["tools", "運用ツール"]] as const).map(([value, label]) => (
-            <Link key={value} href={`/admin?section=${value}`} prefetch={false} aria-current={section === value ? "page" : undefined}
-              className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-white">{label}</Link>
-          ))}
-        </nav>
-
-        {notice ? (
-          <div className={isErrorNotice ? "rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" : "rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"}>
-            {notice}
-            {isErrorNotice && params.error ? <span className="mt-1 block text-xs font-medium">{params.error}</span> : null}
-          </div>
-        ) : null}
+        {section === "tools" && <AdminHome environments={environments} now={now} active={archetypes.filter(d => d.is_active).length}
+          total={archetypes.length} pending={suggestions.filter(s => s.status === "pending").length} />}
 
         {section === "environments" && <section className="grid gap-3">
-          <div>
-            <h2 className="font-bold text-ink">環境管理</h2>
-            <p className="mt-1 text-sm text-muted">ユーザーが戦績入力・分析で選ぶ環境を管理します。</p>
-          </div>
-          <CreateEnvironmentForm />
-          <AdminEnvironmentTable environments={environments} serverNow={Date.now()} />
+          <details open={noticeKey === "environment_create_failed"} className="group rounded-lg border border-slate-200 bg-white">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-bold text-emerald-800">
+              <Plus size={18} aria-hidden="true" />環境を追加する
+              <ChevronDown className="ml-auto group-open:rotate-180" size={18} aria-hidden="true" />
+            </summary>
+            <div className="border-t border-slate-200 p-4"><CreateEnvironmentForm /></div>
+          </details>
+          <h2 className="font-bold">環境一覧 <span className="ml-1 text-sm font-medium text-muted">全{environments.length}件</span></h2>
+          <AdminEnvironmentTable environments={environments} serverNow={now} />
         </section>}
 
         {section === "decks" && <>
-          <nav aria-label="標準デッキ管理" className="flex flex-wrap gap-2">
-            {([["list", "一覧・更新"], ["create", "新規追加"], ["suggestions", "候補承認"]] as const).map(([value, label]) => (
+          <nav aria-label="標準デッキ管理" className="grid grid-cols-3 gap-1 border-b border-slate-200 sm:flex">
+            {([["list", "一覧・更新"], ["create", "新規追加"], ["suggestions", "候補承認"]] as const).map(([value, label]) =>
               <Link key={value} href={`/admin?section=decks&deckSection=${value}`} prefetch={false} aria-current={deckSection === value ? "page" : undefined}
-                className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold aria-[current=page]:border-sky-700 aria-[current=page]:bg-sky-50 aria-[current=page]:text-sky-900">{label}</Link>
-            ))}
+                className="inline-flex min-h-11 items-center justify-center border-b-2 border-transparent px-1 text-sm font-semibold text-muted hover:bg-slate-100 aria-[current=page]:border-emerald-700 aria-[current=page]:text-emerald-800 sm:px-5">{label}</Link>)}
           </nav>
-
-        {deckSection === "create" && <section>
-          <h2 className="mb-3 font-bold text-ink">標準デッキの追加</h2>
-          <CreateArchetypeForm />
-        </section>}
-
-        {deckSection === "suggestions" && <SuggestionsPanel suggestions={suggestions} paused={!suggestionWritesEnabled()} />}
-
-        {deckSection === "list" && <>
-        <section className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="font-bold text-ink">標準デッキ一覧</h2>
-          <form className="mt-3 grid gap-3 lg:grid-cols-[1fr_220px_160px_auto]" action="/admin">
-            <input type="hidden" name="section" value="decks" />
-            <input className="min-h-11 rounded-md border border-slate-300 px-3" name="q" aria-label="デッキ名で検索" placeholder="検索: デッキ名" defaultValue={params.q ?? ""} />
-            <select className="min-h-11 rounded-md border border-slate-300 px-3" name="class" defaultValue={classFilter}>
-              <option value="">全クラス</option>
-              {SHADOWVERSE_CLASSES.map((className) => (
-                <option key={className} value={className}>
-                  {className}
-                </option>
-              ))}
-            </select>
-            <select className="min-h-11 rounded-md border border-slate-300 px-3" name="active" defaultValue={activeFilter}>
-              <option value="">有効/無効すべて</option>
-              <option value="active">有効のみ</option>
-              <option value="inactive">無効のみ</option>
-            </select>
-            <button className="min-h-11 rounded-md bg-ink px-4 text-sm font-bold text-white" type="submit">
-              絞り込み
-            </button>
-          </form>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {SHADOWVERSE_CLASSES.map((className) => (
-              <a className="rounded-md border border-slate-200 bg-slate-50 p-2" href={`/admin?class=${encodeURIComponent(className)}`} key={className} title={className}>
-                <ClassIcon className={className} size={28} />
-              </a>
-            ))}
-          </div>
-        </section>
-
-        <AdminArchetypeTable key={JSON.stringify([params.q, params.class, params.active])} archetypes={filtered} />
+          {deckSection === "create" && <section>
+            <h2 className="mb-3 font-bold">標準デッキの追加</h2>
+            <CreateArchetypeForm />
+          </section>}
+          {deckSection === "suggestions" && <SuggestionsPanel suggestions={suggestions} paused={!suggestionWritesEnabled()} />}
+          {deckSection === "list" && <>
+            <AdminDeckSearch key={JSON.stringify([params.q, classFilter, activeFilter])} query={params.q ?? ""} classFilter={classFilter}
+              active={activeFilter} count={filtered.length} total={archetypes.length} />
+            <AdminArchetypeTable key={JSON.stringify([query, classFilter, activeFilter])} archetypes={filtered} />
+          </>}
         </>}
-        </>}
-
-        {section === "tools" && <div className="grid items-start gap-3">
-          <div className="grid min-w-0 gap-3 lg:grid-cols-3">
-            {[
-              { title: "環境レポート｜自由記事", description: "文章・画像・YouTubeを自由に並べて記事を作れます。集計表は必要なときだけ追加できます。", href: "/admin/editorial" },
-              { title: "総合環境評価管理", description: "実戦データを出力し、総合評価の取り込み・編集・公開を行います。", href: "/admin/environment-review" },
-              { title: "Tier表メーカー", description: "Tier表を作成・編集し、OBSで表示できます。", href: "/admin/creator/tier" },
-              { title: "相関図メーカー", description: "Tier表を作らずに、相関図を単独で作成・編集できます。", href: "/admin/creator/correlation" },
-              { title: "OBS表示管理", description: "環境データ・Tier表・相関図を自由に組み合わせて表示できます。", href: "/admin/creator/obs-sets" }
-            ].map(({ title, description, href }) => (
-              <section key={href} className="flex min-w-0 flex-col gap-3 rounded-md border border-slate-200 bg-white p-4">
-                <div>
-                  <h2 className="text-lg font-bold">{title}</h2>
-                  <p className="mt-1 text-sm text-muted">{description}</p>
-                </div>
-                <Link className="mt-auto inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 px-4 py-2 text-center text-sm font-semibold" href={href} prefetch={false}>{title}を開く</Link>
-              </section>
-            ))}
-          </div>
-          <ObsEnvironmentSettings environments={environments} initialEnvironment={selectInitialEnvironmentId(environments)} />
-        </div>}
-
       </div>
     </AdminPageLayout>
   );
