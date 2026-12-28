@@ -35,7 +35,7 @@ export function TierArtworkView({ document: doc, images, transparent = false, la
           {row.imageIds.map((id, index) => {
             const image = byId.get(id);
             const frame = tierImagePosition(layout,index,rowIndex);
-            return image ? <img key={`${id}-${index}`} data-tier-row={rowIndex} data-tier-index={index} alt={image.name} src={imageUrl(image)} width={frame.width} height={frame.height} ref={onImageLoad} onLoad={event => onImageLoad(event.currentTarget)} onError={event => onImageLoad(event.currentTarget)} loading="eager" style={{ position: "absolute", ...frame, visibility: ready ? "visible" : "hidden", objectFit: "contain" }} /> : <div key={`${id}-${index}`} style={{ position: "absolute", ...frame, fontSize: 16, padding: 8 }}>画像が見つかりません</div>;
+            return image ? <img key={`${id}-${index}`} data-tier-row={rowIndex} data-tier-index={index} alt={image.name} src={imageUrl(image)} width={frame.width} height={frame.height} ref={onImageLoad} onLoad={event => onImageLoad(event.currentTarget)} onError={event => onImageLoad(event.currentTarget)} loading="eager" style={{ position: "absolute", ...frame, visibility: ready ? "visible" : "hidden", objectFit: "contain" }} /> : <div data-image-missing key={`${id}-${index}`} style={{ position: "absolute", ...frame, fontSize: 16, padding: 8 }}>画像が見つかりません</div>;
           })}
         </div>
       </div>)}

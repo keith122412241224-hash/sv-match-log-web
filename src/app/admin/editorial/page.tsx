@@ -20,9 +20,9 @@ export default async function EditorialPage() {
     <div className="mx-auto grid max-w-6xl gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">環境レポート｜自由記事</h1>
-        <nav className="flex flex-wrap gap-4 text-sm underline">
-          <Link href="/admin/environment-review?view=reports">週次レポートの管理</Link>
-          <Link href="/admin?section=tools">運用ツールへ戻る</Link>
+        <nav className="flex flex-wrap gap-x-4 text-sm font-semibold underline underline-offset-4 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+          <Link prefetch={false} href="/admin/environment-review?view=reports">週次レポートの管理</Link>
+          <Link prefetch={false} href="/admin?section=tools">管理ホームへ戻る</Link>
         </nav>
       </header>
       <EditorialWorkspace sources={sources} />
