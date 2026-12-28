@@ -70,7 +70,7 @@ function GraphOptions({ decks, options, checked, change }: {
         <input type="checkbox" className="size-4 shrink-0 accent-emerald-700" checked={options.strongOnly}
           onChange={event => change({ ...options, strongOnly: event.target.checked })} />「かなり有利」の矢印のみ表示
       </label>
-      <p className="text-xs leading-relaxed text-slate-600">有利な側から矢印を引きます。太線は「かなり有利」、細線は「やや有利」です。五分・評価保留は省きます。</p>
+      <p className="text-xs leading-relaxed text-slate-600">太線は「かなり有利」、細線は「やや有利」です。五分・評価保留は省きます。勝率・対戦数は確定時点の実績を矢印の起点から表示します。</p>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span className="text-xs text-slate-600">チェックで個別に変更できます。</span>
         <button type="button" className="min-h-10 px-2 font-semibold text-emerald-800 underline underline-offset-4"
