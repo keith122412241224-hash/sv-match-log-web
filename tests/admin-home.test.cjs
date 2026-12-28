@@ -15,6 +15,7 @@ const decks = ['AF', 'af', 'ＡＦ', '人形'].map((name, i) => ({
 }));
 let admin = true;
 let environments = [];
+let edition = null;
 const reads = [];
 stub('next/navigation', { redirect: url => { throw Error('redirect ' + url); } });
 stub('../src/components/AppHeader', { AdminPageLayout: ({ children }) => React.createElement('main', null, children) });
@@ -24,6 +25,17 @@ stub('../src/lib/data', {
   getAdminArchetypes: async () => { reads.push('decks'); return decks; },
   getDeckSuggestionsForAdmin: async () => { reads.push('suggestions'); return [{status:'pending'}, {status:'approved'}]; }
 });
+stub('../src/lib/creator/server', {
+  creatorClient: async () => ({ client: {
+    from(table) {
+      assert.equal(table, 'environment_review_member_releases');
+      return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data:null }) };
+    }
+  } })
+});
+stub('../src/lib/environment-review/workflow', { publicationFor: async () => edition, checkDb() {} });
+stub('../src/components/environment-review/ReviewReport', { ReviewReport: () => null });
+stub('../src/components/environment-review/MemberReleaseControls', { MemberReleaseControls: () => null });
 const Home = require('../src/app/admin/page').default;
 const Review = require('../src/app/admin/environment-review/page').default;
 async function render(page, params = {}) {
@@ -48,11 +60,29 @@ test('dashboard keeps environment OBS and direct links to each admin task', asyn
   assert.match(html, /有効 3 /);
   assert.match(html, /全4件/);
   for (const path of ['environment-review','environment-review?view=report','environment-review?view=reports',
-    'editorial','creator/tier','creator/correlation','creator/images','creator/obs-sets']) {
+    'editorial','creator','creator/obs-sets']) {
     assert.ok(html.includes('href="/admin/' + path + '"'), path);
   }
   assert.match(html, /href="\/admin\/obs\/environment\?environment=a&amp;period=/);
-  assert.doesNotMatch(html, /PNG保存/);
+  assert.match(html, /Tier表・相関図/);
+  assert.doesNotMatch(html, /PNG保存|メーカー|画像ライブラリ|creator\/(tier|correlation|images)/);
+});
+
+test('only a confirmed current environment links to automatic views without pinning a stale edition', async () => {
+  environments = [
+    { id:'current', name:'現行', created_at:'2026-12-01', allow_match_input:true },
+    { id:'past', name:'過去', created_at:'2026-11-01', allow_match_input:false }
+  ];
+  const report = environment => render(Review, { view: 'report', environment });
+  assert.doesNotMatch(await report('current'), /\/admin\/creator/);
+  edition = { run_id:'test-run' };
+  const current = await report('current');
+  for (const view of ['tier', 'correlation']) {
+    assert.ok(current.includes('href="/admin/creator?view=' + view + '"'));
+  }
+  assert.doesNotMatch(current, /test-run|確定版から作成/);
+  assert.doesNotMatch(await report('past'), /\/admin\/creator/);
+  edition = null;
 });
 
 test('existing action notices and filtered bookmarks open their own editor', async () => {

@@ -6,7 +6,7 @@ import { useState, type RefObject } from "react";
 // Export the artwork only, never editing controls, the zoom transform or selection handles.
 async function exportArtwork(source: HTMLElement, kind: "tier" | "correlation") {
   if (source.dataset.layoutReady === "false") throw Error("画像の読み込みが完了してから、もう一度お試しください。");
-  if (source.querySelector("[data-image-missing]")) throw Error("見つからない画像があります。配置を確認してください。");
+  if (source.querySelector("[data-image-missing]")) throw Error("画像を取得できませんでした。ページを再読み込みしてください。");
   const snapshot = source.cloneNode(true) as HTMLElement;
   snapshot.style.background = "#0f172a";
   const host = document.createElement("div");
@@ -69,7 +69,7 @@ export function ArtworkPngButton({ preview, kind, busy }: {
   }
   return <div className="flex flex-wrap items-center gap-2">
     <button className="inline-flex items-center gap-2 font-semibold" type="button" disabled={busy || saving}
-      title="編集中の内容を濃紺背景の画像で保存します（1920×1080）。Xへの投稿は行いません。"
+      title="表示中の図を濃紺背景の画像で保存します（1920×1080）。Xへの投稿は行いません。"
       onClick={download}><Download aria-hidden="true" size={16} />{saving ? "画像を作成中…" : "PNG保存（X用）"}</button>
     {error && <span role="alert" className="text-sm text-red-800">{error}</span>}
   </div>;

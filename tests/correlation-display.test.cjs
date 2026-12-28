@@ -12,7 +12,8 @@ test('correlation names resolve only by linked ID; missing/unset IDs use origina
  const before=JSON.stringify(images);
  assert.deepEqual(correlationDisplayNames(images,[{id:'deck-a',name:'ランプドラゴン'}]),{a:'ランプドラゴン',b:'ランプD.png',c:'不明.png'});
  assert.equal(JSON.stringify(images),before);
- const html=render();assert.match(html,/ランプドラゴン/);assert.match(html,/ランプD.png/);assert.match(html,/不明.png/);
+ const html=render();assert.match(html,/ランプドラゴン/);assert.match(html,/ランプD.png/);assert.doesNotMatch(html,/不明.png/);
+ assert.match(render({...doc,edges:[edge,{...edge,id:"e2",sourceNodeId:"1",targetNodeId:"2"}]}),/不明.png/);
 });
 test('correlation render suppresses only the default label and preserves all stored values',()=>{
  for(const label of ['有利',' 有利 '])assert.equal(correlationEdgeLabel(label),'');

@@ -6,7 +6,7 @@ export type TierDocument = { version: 1; title: string; showTitle: boolean; rows
 export type TierWork = { id: string; document: TierDocument; revision: number; updated_at: string };
 export const REVIEW_ICON_PREFIX = "【評価アイコン】";
 export type CreatorImage = {
-  // Only present in a local draft, before the user saves the work.
+  // Live outputs use the current site portrait, legacy OBS work loads stored images.
   reviewIcon?: { card: number | null; className: string };
   id: string; name: string; object_path: string; archetype_id: string | null; revision: number; updated_at: string };
 export const imageUrl = (image: CreatorImage, variant: "trimmed" | "original" = "trimmed") => image.reviewIcon

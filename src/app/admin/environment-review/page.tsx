@@ -65,10 +65,10 @@ export default async function ReviewAdminPage({ searchParams }: { searchParams: 
         ? "選択した環境の確定版です。内容を確認したうえで会員公開を操作してください。"
         : "編集画面で確定した版は、「確定版の確認・会員公開」で承認すると会員に表示されます。"}</p>}
       {report && trial && environment === selectInitialEnvironmentId(environments) &&
-        <nav aria-label="確定版から作成" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-          <strong className="w-full text-sm sm:mr-2 sm:w-auto">この確定版から作成</strong>
-          {([["tier", "Tier表を作成"], ["correlation/new", "相関図を作成"]] as const).map(([path, text]) =>
-            <Link key={path} prefetch={false} href={{ pathname: "/admin/creator/" + path, query: { review: trial.run_id } }}
+        <nav aria-label="最新確定版の出力" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
+          <strong className="w-full text-sm sm:mr-2 sm:w-auto">最新確定版の出力</strong>
+          {([["tier", "Tier表を開く"], ["correlation", "相関図を開く"]] as const).map(([view, text]) =>
+            <Link key={view} prefetch={false} href={{ pathname: "/admin/creator", query: { view } }}
               className="inline-flex min-h-11 items-center rounded-md border border-emerald-700 px-4 text-sm font-bold text-emerald-800 hover:bg-emerald-50">{text}</Link>)}
         </nav>}
       {archive ? <ReportWorkspace initial={entries} key={environment} environment={environment} edition={member?.active ? member.edition : null}/> :

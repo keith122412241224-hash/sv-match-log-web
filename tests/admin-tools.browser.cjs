@@ -22,13 +22,18 @@ const sets=[];
 const { analysisFixture } = require('./analysis-browser-fixture.cjs');
 const tier = { id: fixture.id(201), revision: 1, document: require('../src/lib/creator/model').newTierDocument() };
 const correlation = { id: fixture.id(202), tier_work_id: tier.id, revision: 1, document: require('../src/lib/creator/correlation').newCorrelationDocument() };
+const redirects = [
+  ['/admin/creator/tier', 'tier'], ['/admin/creator/images', 'tier'],
+  ['/admin/creator/correlation', 'correlation'], ['/admin/creator/correlation/new', 'correlation'],
+  ['/admin/creator/correlation/' + correlation.id, 'correlation'],
+  ['/admin/creator/tier/' + tier.id + '/correlation', 'correlation']
+];
+const outputs = ['/admin/creator', '/admin/creator?view=tier', '/admin/creator?view=correlation'];
+const fixedObs = ['/admin/obs/live/tier', '/admin/obs/live/correlation', '/admin/obs/environment'];
 const adminRoutes = [
   '/admin', '/admin?section=tools', '/admin?section=environments', '/admin?section=decks',
   '/admin?section=decks&deckSection=create', '/admin?section=decks&deckSection=suggestions', '/admin/environment-review',
-  '/admin/environment-review?view=report', '/admin/weekly-report', '/admin/creator/tier',
-  '/admin/creator/images', '/admin/creator/correlation', '/admin/creator/correlation/new',
-  '/admin/creator/correlation/' + correlation.id, '/admin/creator/tier/' + tier.id + '/correlation',
-  '/admin/creator/obs-sets'
+  '/admin/environment-review?view=report', '/admin/weekly-report', ...outputs, '/admin/creator/obs-sets'
 ];
 let admin = true;
 let dashboardMode;
@@ -170,9 +175,12 @@ async function main() {
               assert.equal(await adminNav.locator('[aria-current="page"]').innerText(), '管理ホーム');
               await tools.waitFor();
             }
-            const hasPng = url === '/admin/creator/tier' || url.endsWith('/correlation') && url.includes('/tier/') || url.startsWith('/admin/creator/correlation/');
-            assert.equal(await png.count(), hasPng ? 1 : 0, url);
-            if (name === 'chromium' && ['/admin?section=tools', '/admin/creator/correlation/new'].includes(url)) {
+            assert.equal(await png.count(), outputs.includes(url) ? 1 : 0, url);
+            if (outputs.includes(url)) {
+              assert.ok(await png.isDisabled(), 'PNG needs a confirmed edition');
+              assert.equal(await page.locator('[data-tier-artwork], [data-correlation-artwork]').count(), 0);
+            }
+            if (name === 'chromium' && ['/admin?section=tools', '/admin/creator?view=correlation'].includes(url)) {
               const screen = url.includes('tools') ? 'tools' : 'correlation';
               await page.screenshot({ path: path.join(screenshots, screen + '-' + width + '-' + theme + '.png') });
             }
@@ -187,23 +195,14 @@ async function main() {
         assert.equal(await themeSelect.count(), 0, output);
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'light', output);
       }
-      await go('/admin/creator/correlation/new');
+      for (const [legacy, view] of redirects) {
+        await go(legacy);
+        const target = new URL(page.url());
+        assert.equal(target.pathname, '/admin/creator');
+        assert.equal(target.searchParams.get('view'), view);
+        await page.getByRole('heading', {name:'Tier表・相関図', exact:true, level:1}).waitFor();
+      }
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-      const zoom = page.getByRole('group', { name: 'キャンバスの表示倍率' });
-      const preview = page.locator('[data-correlation-preview]');
-      await zoom.getByRole('button', { name: '2倍', exact: true }).click();
-      assert.ok(await preview.evaluate(el => el.scrollWidth > el.clientWidth));
-      await zoom.getByRole('button', { name: '原寸で確認', exact: true }).click();
-      assert.equal((await preview.locator('[data-correlation-canvas]').boundingBox()).width, 1920);
-      await zoom.getByRole('button', { name: '幅に合わせる', exact: true }).click();
-      assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-      await page.getByRole('textbox', {name:'相関図タイトル', exact:true}).fill('未保存の相関図');
-      page.removeAllListeners('dialog');
-      const cancelled = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
-      await nav.getByRole('link', {name:'ホーム', exact:true}).click();
-      await cancelled;
-      assert.equal(new URL(page.url()).pathname, '/admin/creator/correlation/new');
-      page.on('dialog', dialog => dialog.accept());
       for (const href of [...destinations.slice(0, -1), '/guide']) {
         await page.locator('header').locator('a[href="' + href + '"]').last().click();
         const destination = new URL(href, origin);
@@ -221,7 +220,7 @@ async function main() {
         }
       }
       await themeSelect.selectOption('light');
-      report.checks.push(name + ': normal destinations, return navigation, theme persistence and unsaved edit cancellation');
+      report.checks.push(name + ': normal destinations, return navigation, theme persistence and redirects from old editor bookmarks');
       for (const width of [1920, 1440, 1152, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 1080 });
         await go('/admin?section=tools');
@@ -232,7 +231,8 @@ async function main() {
         assert.equal(await overview.getByText('未処理 1件', { exact: true }).count(), 1);
         const groups = tools.locator(':scope > section');
         assert.deepEqual(await groups.getByRole('heading', { level: 2 }).allTextContents(), ['総合環境評価', '環境レポート', '制作・配信']);
-        assert.equal(await tools.getByRole('link').count(), 8);
+        assert.equal(await tools.getByRole('link').count(), 6);
+        assert.equal(await tools.getByRole('link', { name: /メーカー|画像ライブラリ/ }).count(), 0);
         assert.equal(await page.getByText('期間レポート', { exact: true }).count(), 0);
         assert.equal(await page.locator('a[href^="/admin/weekly-report"]').count(), 0);
         assert.equal(await page.getByText('環境データOBS表示', { exact: true }).count(), 0);
@@ -244,9 +244,7 @@ async function main() {
           ['総合環境評価', '確定版の確認・会員公開', '/admin/environment-review?view=report'],
           ['環境レポート', '自由記事を作成・編集', '/admin/editorial'],
           ['環境レポート', '週次レポートの管理', '/admin/environment-review?view=reports'],
-          ['制作・配信', 'Tier表メーカー', '/admin/creator/tier'],
-          ['制作・配信', '相関図メーカー', '/admin/creator/correlation'],
-          ['制作・配信', '共通画像ライブラリ', '/admin/creator/images'],
+          ['制作・配信', 'Tier表・相関図', '/admin/creator'],
           ['制作・配信', 'OBS表示管理', '/admin/creator/obs-sets']
         ]) {
           const groupPanel = groups.filter({ has: page.getByRole('heading', { name: group, exact: true }) });
@@ -262,18 +260,18 @@ async function main() {
           return { x, y, right, bottom };
         });
         const [evaluation, reports, creator] = await groups.evaluateAll(rects);
-        if (width >= 768) {
+        if (width >= 1024) {
           assert.equal(evaluation.y, reports.y);
-          assert.equal(evaluation.bottom, reports.bottom);
-          assert.ok(evaluation.right < reports.x);
+          assert.equal(reports.y, creator.y);
+          assert.equal(evaluation.bottom, creator.bottom);
+          assert.ok(evaluation.right < reports.x && reports.right < creator.x);
         } else {
-          assert.ok(evaluation.bottom < reports.y);
+          assert.ok(evaluation.bottom < reports.y && reports.bottom < creator.y);
+          assert.equal(creator.x, evaluation.x);
+          assert.equal(creator.right, reports.right);
         }
-        assert.ok(reports.bottom < creator.y);
-        assert.equal(creator.x, evaluation.x);
-        assert.equal(creator.right, reports.right);
         const buttons = await groups.last().getByRole('link').evaluateAll(rects);
-        const columns = width >= 1024 ? 4 : width >= 640 ? 2 : 1;
+        const columns = width >= 640 && width < 1024 ? 2 : 1;
         for (let i = 1; i < buttons.length; i++) {
           if (i % columns) {
             assert.equal(buttons[i].y, buttons[i - 1].y);
@@ -285,7 +283,7 @@ async function main() {
         }
         const obsPanel = await section('環境データ').boundingBox();
         assert.ok(creator.bottom < obsPanel.y);
-        assert.equal(creator.x, obsPanel.x);
+        assert.equal(evaluation.x, obsPanel.x);
         assert.equal(creator.right, obsPanel.x + obsPanel.width);
         await page.screenshot({ path: path.join(screenshots, name+'-cards-'+width+'.png'), fullPage:true });
         const direct = section('環境データ');
@@ -301,21 +299,11 @@ async function main() {
         await page.screenshot({ path: path.join(screenshots, `${name}-direct-ranks-${width}.png`), fullPage: true });
         await page.getByRole('button', { name: 'キャンセル', exact: true }).click();
         await page.getByRole('link',{name:'OBS表示管理',exact:true}).click();
-        await page.getByRole('checkbox',{name:'環境データ',exact:true}).check();
-        const details = page.locator('details');
-        assert.equal(await details.getAttribute('open'), null);
-        await page.screenshot({ path: path.join(screenshots, `${name}-tools-${width}.png`), fullPage: true });
-        const summary = page.locator('summary'); await summary.focus(); await page.keyboard.press('Enter');
-        assert.notEqual(await details.getAttribute('open'), null);
-        for (const text of ['1920 × 高さ1080', '管理者ログインが必要', '再読み込み', 'スクロール']) assert.ok((await details.innerText()).includes(text));
+        await page.getByRole('heading', { name:'OBS表示管理', level:1, exact:true }).waitFor();
+        for (const path of fixedObs) await page.locator('main a[href^="' + path + '"]').first().waitFor();
+        assert.equal(await page.getByRole('button',{ name:'セットを保存' }).count(), 0);
         await checkFits();
-        await page.screenshot({ path: path.join(screenshots, `${name}-help-${width}.png`), fullPage: true });
-        await summary.click(); assert.equal(await details.getAttribute('open'), null);
-        await page.getByRole('button', { name: /ランク・レート帯/ }).click();
-        const dialog = page.getByRole('dialog'); await dialog.waitFor();
-        assert.ok(await dialog.evaluate(n => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
-        await page.screenshot({ path: path.join(screenshots, `${name}-ranks-${width}.png`), fullPage: true });
-        await page.getByRole('button', { name: 'キャンセル', exact: true }).click();
+        await page.screenshot({ path: path.join(screenshots, `${name}-tools-${width}.png`), fullPage: true });
         await page.getByRole('link', { name: '管理ホームへ戻る', exact: true }).click();
         await adminNav.getByRole('link', { name: '環境管理', exact: true }).click();
         await page.getByRole('heading', { name: /^環境一覧/ }).waitFor();
@@ -339,17 +327,11 @@ async function main() {
           await checkFits();
         }
         await adminNav.getByRole('link', { name: '管理ホーム', exact: true }).click();
-        await tools.getByRole('link', { name: 'Tier表メーカー', exact: true }).waitFor();
-        report.checks.push(`${name} ${width}px: cards, filters, rank dialog, keyboard disclosure, tabs and deck sub-tabs`);
+        await tools.getByRole('link', { name: 'Tier表・相関図', exact: true }).waitFor();
+        report.checks.push(`${name} ${width}px: cards, filters, rank dialog, fixed OBS links, tabs and deck sub-tabs`);
       }
       await page.setViewportSize({ width: 1440, height: 1080 });
-      const visits = []; page.on('framenavigated', frame => { if (frame === page.mainFrame()) visits.push(new URL(frame.url()).pathname); });
-      await page.getByRole('link', { name: 'Tier表メーカー', exact: true }).click();
-      await page.waitForURL(origin + '/admin/creator/tier');
-      await page.getByRole('heading', { name: 'Tier表メーカー', exact: true, level: 1 }).waitFor();
-      assert.equal(new URL(page.url()).pathname, '/admin/creator/tier'); assert.ok(!visits.includes('/admin/creator'));
-      await page.getByRole('link', { name: '管理ホームへ戻る', exact: true }).click(); await page.waitForURL(origin + '/admin?section=tools');
-      for (const [title, url] of [['相関図メーカー', '/admin/creator/correlation'], ['共通画像ライブラリ', '/admin/creator/images'], ['OBS表示管理', '/admin/creator/obs-sets']]) {
+      for (const [title, url] of [['Tier表・相関図', '/admin/creator'], ['OBS表示管理', '/admin/creator/obs-sets']]) {
         const count = report.mutations.length;
         await page.getByRole('link', { name: title, exact: true }).click();
         await page.waitForURL(origin + url);
@@ -357,16 +339,11 @@ async function main() {
         assert.equal(report.mutations.length, count, 'tool entry does not save a work');
         await page.getByRole('link', { name: '管理ホームへ戻る', exact: true }).click(); await page.waitForURL(origin + '/admin?section=tools');
       }
-      await go('/admin/creator'); assert.equal(page.url(), origin + '/admin?section=tools');
-      await page.getByRole('heading', { name: '管理画面', exact: true }).waitFor();
-      await page.getByRole('link', { name: 'Tier表メーカー', exact: true }).click(); await page.getByRole('heading', { name: 'Tier表メーカー', exact: true, level: 1 }).waitFor();
-      await go('/admin/creator/tier'); await page.getByRole('heading', { name: 'Tier表メーカー', exact: true }).waitFor();
-      await page.getByRole('link', { name: '管理ホームへ戻る', exact: true }).click();
       assert.equal(await page.getByRole('link', { name: 'レポートを開く', exact: true }).count(), 0);
       await go('/admin/weekly-report'); await page.getByRole('heading', { name: '期間環境レポート', exact: true }).waitFor();
       assert.equal(new URL(page.url()).pathname, '/admin/weekly-report');
       await go('/admin/weekly-report?start=2026-10-01&end=2026-10-07&rank=master'); await page.getByRole('heading', { name: '期間環境レポート', exact: true }).waitFor();
-      report.checks.push(`${name}: all four creator entries/returns, existing Creator URLs, report entry hidden while direct/bookmarked report URLs still work`);
+      report.checks.push(`${name}: both automatic output and OBS entries/returns, report entry hidden while direct/bookmarked report URLs still work`);
       await go('/admin?section=tools');
       const directSettings = section('環境データ'), directMutationCount = report.mutations.length, directSets = structuredClone(sets);
       await directSettings.getByRole('combobox', { name: /^環境/ }).selectOption(fixture.id(2));
@@ -407,38 +384,27 @@ async function main() {
       assert.deepEqual(sets, directSets, 'direct OBS never creates or changes a saved set');
       report.checks.push(`${name}: direct environment OBS: environment/all five periods/multiple ranks -> unchanged standalone URL -> exact RPC conditions; new tab, reload, 1152px, empty state, zero writes or saved sets`);
       await page.getByRole('link',{name:'OBS表示管理',exact:true}).click();
-      await page.getByRole('checkbox',{name:'Tier表',exact:true}).uncheck();await page.getByRole('checkbox',{name:'相関図',exact:true}).uncheck();await page.getByRole('checkbox',{name:'環境データ',exact:true}).check();
-      const settings = page.getByRole('region',{name:'セット編集',exact:true});
-      const save=async()=>{await page.getByRole('button',{name:'セットを保存',exact:true}).click();await page.getByRole('status').filter({hasText:'OBSセットを保存しました'}).waitFor();};
-      await settings.getByRole('combobox', { name: /^環境/ }).selectOption(fixture.id(2));
-      for (const period of ['24h', '3d', '7d', '30d', 'all']) {
-        await settings.getByRole('combobox', { name: /^期間/ }).selectOption(period);
-        await save();const saved=sets.find(s=>s.id===new URL(page.url()).searchParams.get('set'));assert.equal(saved.environment_id,fixture.id(2));assert.equal(saved.environment_period,period);
+      await page.getByRole('heading', { name:'OBS表示管理', level:1, exact:true }).waitFor();
+      for (const path of fixedObs) {
+        const link = page.locator('main a[href^="' + path + '"]').first();
+        const href = new URL(await link.getAttribute('href'), origin);
+        assert.equal(href.pathname, path);
+        assert.equal(href.origin, origin);
+        assert.equal(href.searchParams.has('set'), false);
+        const popup = await context.newPage();
+        await popup.goto(href.href, { waitUntil:'networkidle' });
+        assert.equal(popup.url(), href.href);
+        assert.equal(await popup.getByRole('navigation', { name:'グローバルナビゲーション' }).count(), 0);
+        assert.equal(await popup.getByLabel('表示テーマ').count(), 0);
+        await popup.reload({ waitUntil:'networkidle' });
+        assert.equal(popup.url(), href.href);
+        await popup.close();
       }
-      await settings.getByRole('button', { name: /ランク・レート帯/ }).click();
-      await page.getByRole('button', { name: 'Master', exact: true }).click();
-      await page.getByRole('checkbox', { name: 'GrandMaster / EPIC', exact: true }).check();
-      await page.getByRole('button', { name: '適用', exact: true }).click();
-      await save();
-      const link = settings.getByRole('link',{name:'OBS表示を開く',exact:true}), href = new URL(await link.getAttribute('href'), origin);
-      assert.equal(await link.getAttribute('target'), '_blank');
-      const saved=sets.find(s=>s.id===new URL(page.url()).searchParams.get('set'));assert.ok(saved.environment_ranks.some(r=>r.startsWith('master:'))&&saved.environment_ranks.includes('grandmaster:epic'));
-      const popupReady = context.waitForEvent('page'); await link.click(); const popup = await popupReady;
-      await popup.waitForLoadState('networkidle'); assert.equal(popup.url(), href.href);
-      assert.equal(await popup.getByRole('navigation', {name:'グローバルナビゲーション'}).count(), 0);
-      assert.equal(await popup.getByLabel('表示テーマ').count(), 0);
-      assert.match(await popup.locator('main').innerText(), /環境全期間/);
-      const rpc = report.rpc.filter(r => r.name === 'get_environment_dashboard_aggregates_v4').at(-1);
-      assert.equal(rpc.args.p_environment_id, fixture.id(2)); assert.equal(rpc.args.p_period, 'all');
-      assert.deepEqual(rpc.args.p_rank_filters, saved.environment_ranks);
-      await popup.reload({ waitUntil: 'networkidle' }); assert.equal(popup.url(), href.href); await popup.close();
-      await settings.getByRole('combobox', { name: /^期間/ }).selectOption('3d');
-      await save();
-      const fixedReady = context.waitForEvent('page'); await link.click(); const fixed = await fixedReady;
-      await fixed.waitForLoadState('networkidle'); assert.match(await fixed.locator('main').innerText(), /直近3日/); await fixed.close();
+      assert.equal(report.mutations.length, directMutationCount);
+      assert.deepEqual(sets, directSets);
       await page.getByRole('link',{name:'管理ホームへ戻る',exact:true}).click();
       await page.getByRole('navigation', { name: 'グローバルナビゲーション' }).getByRole('link', { name: 'ホーム', exact: true }).click(); await page.waitForURL(origin + '/');
-      report.checks.push(`${name}: all periods, environment, multiple ranks, all-time/fixed OBS new tabs, query persistence/RPC args, normal screen`);
+      report.checks.push(`${name}: three fixed OBS URLs reload without saving a set and return to normal navigation`);
       if (name === browsers.at(-1)) {
         const editName = async (id, value) => {
           const toggle = page.locator('#batch-toggle-' + id);
@@ -495,7 +461,7 @@ async function main() {
         report.checks.push(`${name}: environment create/update; deck create/update/approval through unchanged actions (in-memory writes only)`);
       }
       admin = false;
-      const protectedRoutes = [...adminRoutes, '/admin/editorial', '/admin/environment-review?view=reports', '/admin/creator', '/admin/obs/environment'];
+      const protectedRoutes = [...adminRoutes, '/admin/editorial', '/admin/environment-review?view=reports', ...redirects.map(([path]) => path), ...fixedObs];
       for (const role of ['member', 'guest']) {
         user.is_anonymous = role === 'guest';
         for (const route of protectedRoutes) {
@@ -506,8 +472,8 @@ async function main() {
       const anonymous = await browser.newContext();
       for (const route of protectedRoutes) assert.equal((await anonymous.request.get(origin + route, { maxRedirects: 0 })).status(), 307, 'anonymous denied ' + route);
       await anonymous.close(); admin = true; user.is_anonymous = false;
-      report.checks.push(`${name}: member, Guest and anonymous denied all administrative pages and the direct OBS environment route`);
-      await go('/admin/creator/tier');
+      report.checks.push(`${name}: member, Guest and anonymous denied all administrative pages and fixed OBS routes`);
+      await go('/admin/creator');
       await page.getByRole('button', {name:'ログアウト', exact:true}).click();
       await page.waitForURL(origin + '/login');
       assert.ok(!(await context.cookies()).some(cookie => cookie.name.startsWith('sb-127-auth-token')));
