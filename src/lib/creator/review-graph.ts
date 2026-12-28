@@ -140,9 +140,7 @@ function layout(count: number, links: Link[]) {
   return { size, points: chosen.points };
 }
 
-export function reviewGraph(title: string, decks: { deckId: string; imageId: string; name: string }[],
-  pairs: ReviewPair[], strongOnly: boolean): CorrelationDocument {
-  if (decks.length > 300) throw Error("相関図は300デッキ以内で選択してください。");
+export function reviewLinks(decks: { deckId: string }[], pairs: ReviewPair[], strongOnly: boolean) {
   const indices = new Map(decks.map((deck, i) => [deck.deckId, i]));
   const seen = new Set<string>(), links: Link[] = [];
   for (const pair of pairs) {
@@ -156,8 +154,39 @@ export function reviewGraph(title: string, decks: { deckId: string; imageId: str
     links.push({ from: rating > 0 ? left : right, to: rating > 0 ? right : left, strong: Math.abs(rating) === 2,
       stats: observed(pair, rating > 0 ? a : b) });
   }
+  return links;
+}
+
+// Pack only the connected decks into the initial diagram. Keep editable positions
+// for the others, without moving any existing work when visibility changes.
+function selectionLayout(count: number, links: Link[]) {
+  const active = [...new Set(links.flatMap(link => [link.from, link.to]))].sort((a,b) => a-b);
+  if (!active.length || active.length === count) return layout(count, links);
+  const rank = new Map(active.map((id, index) => [id, index]));
+  const { size, points } = layout(active.length, links.map(link => ({
+    ...link, from: rank.get(link.from)!, to: rank.get(link.to)!
+  })));
+  const spare: Point[] = [];
+  for (let y = 154 + size/2; y <= 1070 - size/2; y += size + 24) {
+    for (let x = 24 + size/2; x <= 1896 - size/2; x += size + 24) {
+      if (points.every(p => Math.abs(p.x-x) > size+12 || Math.abs(p.y-y) > size+12)) spare.push({x,y});
+    }
+  }
+  // Dense selections need smaller slots to let every hidden deck be restored.
+  if (spare.length < count - active.length) return layout(count, links);
+  let unused = 0;
+  return { size, points: Array.from({length: count}, (_, i) => {
+    const index = rank.get(i);
+    return index === undefined ? spare[unused++] : points[index];
+  }) };
+}
+
+export function reviewGraph(title: string, decks: { deckId: string; imageId: string; name: string }[],
+  pairs: ReviewPair[], strongOnly: boolean): CorrelationDocument {
+  if (decks.length > 300) throw Error("相関図は300デッキ以内で選択してください。");
+  const links = reviewLinks(decks, pairs, strongOnly);
   if (links.length > 600) throw Error("矢印は600本までです。デッキ数か表示する相性を絞ってください。");
-  const { size, points } = layout(decks.length, links);
+  const { size, points } = selectionLayout(decks.length, links);
   const nodes = decks.map(({imageId}, i) => ({ id: crypto.randomUUID(), imageId, width: size, height: size,
     x: points[i].x - size / 2, y: points[i].y - size / 2 }));
   const edges: CorrelationEdge[] = links.map(({from,to,strong,stats}) => ({

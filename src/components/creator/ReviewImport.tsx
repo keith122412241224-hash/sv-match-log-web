@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { ListPlus, X } from "lucide-react";
 import { classIconSrc, isShadowverseClass } from "@/components/ClassIcon";
 import { useDeckDialog } from "@/components/DeckSelectDialog";
+import { reviewLinks } from "@/lib/creator/review-graph";
 import { formatJstDateTime, formatPercent } from "@/lib/utils";
 import {
   createReviewDraft, selectedDecks, type ReviewOptions, type ReviewResult, type ReviewSource
@@ -132,12 +133,13 @@ function ReviewContents({ kind, busy, initialReview, onCreate, close }: Props & 
   const decks = selectedDecks(source, options);
   const checked = new Set(decks.map(d => d.deckId));
   const missing = decks.filter(d => !d.card).length;
-  const arrows = graph ? source.pairs.filter(p => checked.has(p.a) && checked.has(p.b) &&
-    p.rating !== null && Math.abs(p.rating) >= (options.strongOnly ? 2 : 1)).length : 0;
+  const links = graph ? reviewLinks(decks, source.pairs, options.strongOnly) : [];
+  const connected = new Set(links.flatMap(link => [link.from, link.to])).size;
   const tooFew = graph && decks.length < 2;
+  const emptyGraph = graph && !links.length;
 
   function create() {
-    if (!source || busy || tooFew) return;
+    if (!source || busy || emptyGraph) return;
     try {
       if (onCreate(createReviewDraft(source, options, kind))) close();
     } catch (e) {
@@ -160,16 +162,18 @@ function ReviewContents({ kind, busy, initialReview, onCreate, close }: Props & 
     </div>
     <footer className="grid max-h-[54dvh] shrink-0 gap-2 overflow-y-auto border-t border-slate-200 p-3 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <strong role="status">{decks.length}デッキ{graph && ` ・ 矢印${arrows}本`}</strong>
+        <strong role="status">{decks.length}デッキ{graph && `選択 ・ ${connected}デッキ表示 ・ 矢印${links.length}本`}</strong>
         <span className="text-xs text-slate-600">新規作品として開きます。自動保存はされません。</span>
       </div>
       {missing > 0 && <p role="status" className="text-xs text-amber-900">デッキアイコンがない{missing}件はクラスアイコンを使います。</p>}
+      {graph && connected > 0 && connected < decks.length && <p className="text-xs text-slate-600">矢印がつながらない{decks.length - connected}デッキは非表示です。作成後に矢印を追加できます。</p>}
+      {emptyGraph && !tooFew && <p role="status" className="text-amber-900">表示できる矢印がありません。対象デッキ{options.strongOnly && "や「かなり有利」の条件"}を変更してください。</p>}
       {tooFew && <p role="status" className="text-amber-900">デッキを2つ以上選んでください。</p>}
       {error && <p role="alert" className="text-red-800">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={button} onClick={close}>キャンセル</button>
         <button type="button" className={button + " border-transparent bg-ink text-white hover:bg-slate-700"}
-          disabled={busy || tooFew} onClick={create}>{graph ? "新規相関図を作成" : "新規Tier表を作成"}</button>
+          disabled={busy || emptyGraph} onClick={create}>{graph ? "新規相関図を作成" : "新規Tier表を作成"}</button>
       </div>
     </footer>
   </>;

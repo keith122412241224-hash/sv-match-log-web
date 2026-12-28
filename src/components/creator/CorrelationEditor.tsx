@@ -7,7 +7,7 @@ import { ArrowUp, ImagePlus } from "lucide-react";
 import { ArtworkPngButton } from "./ArtworkPngButton";
 import ui from "./Correlation.module.css";
 import type { CreatorImage, TierWork } from "@/lib/creator/model";
-import { boundNode, newCorrelationDocument, parseCorrelation, removeNode, type CorrelationDocument, type CorrelationEdge, type CorrelationNode, type CorrelationWork } from "@/lib/creator/correlation";
+import { boundNode, newCorrelationDocument, parseCorrelation, removeNode, visibleCorrelation, type CorrelationDocument, type CorrelationEdge, type CorrelationNode, type CorrelationWork } from "@/lib/creator/correlation";
 import { linkedDeck, matchupCandidates, sameSelection, withAutomaticData, type DataSelection, type MatchupCandidate, type MatchupData } from "@/lib/creator/matchup-data";
 import { DASHBOARD_PERIODS, dashboardPeriodLabel, formatDashboardRange } from "@/lib/environment-dashboard-period";
 import { RANK_ATOMS } from "@/lib/rank-selection";
@@ -70,7 +70,10 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
   const confirmLeave = useUnsavedChanges(dirty);
   const name = (imageId: string) => displayNames[imageId] ?? images.find(i => i.id === imageId)?.name ?? "画像なし";
   const nodeName = (nodeId: string) => { const index = doc.nodes.findIndex(n => n.id === nodeId); return index < 0 ? "削除済み" : `${index + 1}. ${name(doc.nodes[index].imageId)}`; };
+  const visible = visibleCorrelation(doc);
+  const hiddenCount = doc.nodes.length - visible.nodes.length;
   const selectedNode = doc.nodes.find(n => n.id === selected);
+  const selectedVisible = visible.nodes.find(n => n.id === selected);
   const relatedEdges = doc.edges.filter(e => e.sourceNodeId === selected || e.targetNodeId === selected);
   const connected = doc.edges.some(e => (e.sourceNodeId === source && e.targetNodeId === target) ||
     (e.sourceNodeId === target && e.targetNodeId === source));
@@ -90,7 +93,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     setReferences(portraits);
     setReferenceNames(Object.fromEntries(portraits.map(i => [i.id, i.name.slice(REVIEW_ICON_PREFIX.length)])));
     setDirty(true);
-    setSelected(document.nodes[0].id);
+    setSelected(visibleCorrelation(document).nodes[0]?.id ?? document.nodes[0].id);
     setSource(document.nodes[0].id);
     setTarget(document.nodes[1].id);
     setCandidates(null);
@@ -108,8 +111,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
     edit({ ...doc, nodes: [...doc.nodes, node] });
     setSelected(node.id);
     if (!source) setSource(node.id);
-    else if (!target) setTarget(node.id);
-    centerOn(node);
+    else setTarget(node.id);
   }
   function edit(next: CorrelationDocument) {
     const ids = new Set(next.nodes.map(n => n.imageId));
@@ -209,7 +211,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
         if (!work) window.history.replaceState(null, "", `/admin/creator/correlation/${result.correlation.id}`);
         setWork(result.correlation); setDirty(false); setNotice({ error: false, text: "相関図を保存しました。OBSを再読み込みすると反映されます。" });
       })}>{busy ? "処理中…" : "相関図を保存"}</button>
-      <ArtworkPngButton preview={preview} kind="correlation" busy={busy} />
+      <ArtworkPngButton preview={preview} kind="correlation" busy={busy || !visible.nodes.length} />
       {tier && work && <a className={styles.button} href={`/admin/obs/set/${tier.id}${obsQuery}`} target="_blank" rel="noreferrer">セットOBS</a>}
       {work && <a className={styles.button} href={`${tier ? `/admin/obs/correlation/${tier.id}` : `/admin/obs/correlation-work/${work.id}`}${obsQuery}`} target="_blank" rel="noreferrer">相関図OBS</a>}
       </div>
@@ -221,25 +223,31 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
       </div>}
     <section id="correlation-board" tabIndex={-1} className={`${styles.panel} ${ui.board}`} aria-label="相関図キャンバス">
       <div className={ui.head}>
-        <h2>キャンバス <span className={ui.badge}>画像 {doc.nodes.length} 枚　矢印 {doc.edges.length} 本</span></h2>
+        <h2>キャンバス <span className={ui.badge}>画像 {visible.nodes.length} 枚　矢印 {visible.edges.length} 本</span></h2>
         <div className={ui.zoom} role="group" aria-label="キャンバスの表示倍率">
           {zoomLevels.map(level => <button type="button" key={level[0]} aria-pressed={level === zoom}
-            onClick={() => { setZoom(level); centerOn(selectedNode); }}>{level[1]}</button>)}
+            onClick={() => { setZoom(level); centerOn(selectedVisible); }}>{level[1]}</button>)}
         </div>
       </div>
       <div data-correlation-preview ref={preview} className={ui.preview} data-zoomed={zoom[0] !== "fit"} data-transparent={transparent}>
         <div style={{ width: zoom[2], position: "relative" }}>
           <CorrelationCanvas document={doc} images={images} displayNames={displayNames} title={tier?.document.title ?? doc.title ?? ""}
             transparent={transparent} selectedId={selected} onSelect={setSelected} onMove={move} disabled={busy} />
-        {!doc.nodes.length && <button className={ui.empty} type="button" onClick={() => jumpTo("correlation-add")}>
-          <ImagePlus size={18} aria-hidden="true" />画像を追加する
-        </button>}
+          {doc.nodes.length < 2 ? <button className={ui.empty} type="button" onClick={() => jumpTo("correlation-add")}>
+            <ImagePlus size={18} aria-hidden="true" />{doc.nodes.length ? "もう1枚追加する" : "画像を追加する"}
+          </button> : !visible.edges.length && <button className={ui.empty} type="button"
+            onClick={() => { setRelatedOnly(false); jumpTo(doc.edges.length ? "correlation-edges" : "correlation-connect"); }}>
+            {doc.edges.length ? "表示する矢印を選ぶ" : "矢印を追加する"}
+          </button>}
         </div>
       </div>
       <div className={ui.head}>
-        <p className={styles.muted}>ドラッグで移動。矢印キーで1px、Shiftと矢印キーで10pxずつ調整できます。</p>
+        {hiddenCount > 0 ? <p className={styles.muted} role="status">
+          矢印がつながっていない画像{hiddenCount}枚は非表示です。矢印を追加・再表示すると図に戻ります。
+        </p> : <p className={styles.muted}>ドラッグで移動。矢印キーで1px、Shiftと矢印キーで10pxずつ調整できます。</p>}
         <div className={ui.rowActions}>
           <button type="button" className={ui.jump} onClick={() => jumpTo("correlation-add")}>画像を追加</button>
+          {hiddenCount > 0 && doc.nodes.length >= 2 && <button type="button" onClick={() => jumpTo("correlation-connect")}>矢印をつなぐ</button>}
           <button type="button" onClick={() => jumpTo("correlation-edges")}>矢印を編集</button>
           <button type="button" onClick={() => jumpTo("correlation-data")}>集計・候補</button>
         </div>
@@ -264,7 +272,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
         <button className={styles.primary} disabled={busy || !asset || doc.nodes.length >= 300} onClick={addImage}>画像ノードを追加</button>
         <CreatorPager label="画像" index={imageList.index} hasNext={!!imageList.page.nextCursor} busy={busy} loading={imageList.loading} error={imageList.error} onPage={index => void run(async () => { await imageList.load(index); setAsset(""); })} onRetry={() => void run(async () => { await imageList.load(imageList.retryTarget); setAsset(""); })} />
         <a className={styles.button} href="/admin/creator/images" target="_blank" rel="noreferrer">共通画像ライブラリを開く</a>
-        <p className={styles.muted}>ライブラリに追加した画像は「最新の画像」で読み込めます。</p>
+        <p className={styles.muted}>追加した画像は矢印をつなぐと図に表示されます。</p>
       </section>
       <section className={styles.panel} aria-label="ノード設定">
         <h2>画像の位置とサイズ</h2>
@@ -273,6 +281,7 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
           <option value="">選択してください</option>{doc.nodes.map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}
         </select></label>
         {selectedNode ? <>
+          {!selectedVisible && <p className={styles.muted}>この画像は非表示です。接続元か接続先に指定して矢印をつなげます。</p>}
           <div className={ui.fields}>{(["x","y"] as const).map(key => <label key={key}>{key.toUpperCase()}座標<input aria-label={`${key.toUpperCase()}座標`} type="number" min={0} max={(key === "x" ? 1920 - selectedNode.width : 1080 - selectedNode.height)} value={Math.round(selectedNode[key])} disabled={busy} onChange={e => move(boundNode(selectedNode,{ [key]: Number(e.target.value) }))} /></label>)}</div>
           <div className={styles.toolbar}><span>サイズ</span>{([ ["S",96], ["M",160], ["L",240] ] as const).map(([label,size]) => <button key={label} disabled={busy} aria-pressed={selectedNode.width === size} aria-label={`画像サイズ${label}`} onClick={() => move(boundNode(selectedNode,{ width: size, height: Math.round(size * 1.15) }))}>{label}</button>)}</div>
           <div className={ui.rowActions}>
@@ -282,14 +291,14 @@ export function CorrelationEditor({ tier, initial, images: initialImages, librar
           <button className={ui.danger} disabled={busy} onClick={() => { if (!window.confirm("このノードと接続している矢印を削除しますか？画像ライブラリとTier表は残ります。")) return; edit(removeNode(doc,selected)); if (source === selected) setSource(""); if (target === selected) setTarget(""); setSelected(""); }}>ノードを削除</button>
         </> : <p className={styles.muted}>キャンバスの画像を選択してください。</p>}
       </section>
-      <section className={styles.panel} aria-label="矢印の追加">
+      <section id="correlation-connect" tabIndex={-1} className={`${styles.panel} ${ui.group}`} aria-label="矢印の追加">
         <h2>矢印を追加</h2>
       <div className="grid gap-3">
         <label>接続元（有利）<select aria-label="接続元" value={source} disabled={busy} onChange={e => setSource(e.target.value)}><option value="">選択してください</option>{doc.nodes.map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}</select></label>
         <label>接続先<select aria-label="接続先" value={target} disabled={busy} onChange={e => setTarget(e.target.value)}><option value="">選択してください</option>{doc.nodes.map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}</select></label>
         <button className={styles.primary} disabled={busy || !source || !target || source === target || connected || doc.edges.length >= 600} onClick={addEdge}>矢印を追加</button>
       </div>
-        {connected && <p className={styles.muted}>この組み合わせには矢印があります。向きを変えるには「方向を反転」を使います。</p>}
+        {connected && <p className={styles.muted}>この組み合わせには矢印があります。「矢印を編集」で再表示や方向の反転ができます。</p>}
         {source && target === source && <p className={styles.muted}>別の画像を選択してください。</p>}
         {hasDraftIcons ? <p className={styles.muted}>総合評価の矢印には、確定時点の勝率と対戦数を表示します。別の集計期間での自動取得は保存後に利用できます。</p> :
         <p className={styles.muted}>標準デッキが設定された画像同士では、接続元から見た勝率と対戦数を自動で表示します。重なった画像を離すと矢印が見えます。</p>}
