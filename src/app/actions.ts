@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isDeckUuid } from "@/lib/member-decks";
+import { getMemberDeckState, readMatchBuild } from "@/lib/member-decks-server";
 import { MATCH_REQUEST_ID, matchesRequest } from "@/lib/match-request";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -186,13 +188,15 @@ export async function getMatchForEdit(id: string): Promise<{ data?: MatchEditDat
   const { data: match, error } = await supabase.from("matches").select("*")
     .eq("id", id).eq("user_id", user.id).maybeSingle();
   if (error || !match) return { message: "戦績が見つからないか、操作する権限がありません。" };
-  const [decks, archetypes, environments] = await Promise.all([
+  const [decks, archetypes, environments, memberDecks, buildId] = await Promise.all([
     supabase.from("decks").select("*").eq("user_id", user.id).order("sort_order"),
     supabase.from("deck_archetypes").select("*").order("sort_order"),
-    supabase.from("environments").select("*").order("created_at")
+    supabase.from("environments").select("*").order("created_at"),
+    getMemberDeckState(false),
+    readMatchBuild(match.id).catch(() => undefined)
   ]);
-  if (decks.error || archetypes.error || environments.error) return { message: "編集用データを取得できませんでした。" };
-  return { data: { match, decks: decks.data ?? [], environments: environments.data ?? [],
+  if (decks.error || archetypes.error || environments.error || buildId === undefined) return { message: "編集用データを取得できませんでした。" };
+  return { data: { match: { ...match, my_build_id: buildId }, memberDecks, decks: decks.data ?? [], environments: environments.data ?? [],
     archetypes: (archetypes.data ?? []).filter(row => row.is_active || row.id === match.my_archetype_id || row.id === match.opponent_archetype_id) } };
 }
 
@@ -482,14 +486,22 @@ async function saveMatchFromForm(
   });
   if (!rank.ok) return { ok: false, message: rank.message };
 
+  const buildId = String(formData.get("my_build_id") ?? "").toLowerCase();
+  if (buildId && (!myArchetypeId || !isDeckUuid(buildId) || user.is_anonymous !== false)) {
+    return { ok: false, message: "使用デッキと構築を確認してください。" };
+  }
   const requestId = String(formData.get("request_id") ?? "").toLowerCase();
   if (!existing && !MATCH_REQUEST_ID.test(requestId)) {
     return { ok: false, status: "error", message: "登録情報を確認できません。入力内容を控えて、画面を更新してください。" };
   }
   const readRequest = () => supabase.from("matches").select("*")
     .eq("user_id", user.id).eq("request_id", requestId).maybeSingle();
-  const acknowledge = (row: Database["public"]["Tables"]["matches"]["Row"]): CreateMatchResult => {
-    if (!matchesRequest(row, formData, rank.value)) return {
+  const acknowledge = async (row: Database["public"]["Tables"]["matches"]["Row"]): Promise<CreateMatchResult> => {
+    const recordedBuild = await readMatchBuild(row.id).catch(() => undefined);
+    if (recordedBuild === undefined) return {
+      ok: false, status: "error", message: "保存した構築を確認できませんでした。同じ入力で再試行してください。"
+    };
+    if (!matchesRequest({ ...row, my_build_id: recordedBuild }, formData, rank.value)) return {
       ok: false, status: "conflict", message: "この登録は別の内容で保存済みです。保存済みの戦績を確認してください。上書きはしていません。"
     };
     if (revalidate) revalidateMatchDerivedPaths();
@@ -552,16 +564,25 @@ async function saveMatchFromForm(
     turn_order: turnOrder,
     result
   };
-  const response = existing
-    ? await supabase.from("matches").update(values).eq("id", matchId!).eq("user_id", user.id).select("id").maybeSingle()
-    : await supabase.from("matches").upsert(
-      { ...values, user_id: user.id, request_id: requestId, played_at: new Date().toISOString() },
-      { onConflict: "user_id,request_id", ignoreDuplicates: true }
-    ).select("id,created_at").maybeSingle();
+  // Write the private build assignment atomically with its match. A missing
+  // field keeps the existing write path, including older pending requests.
+  const response = formData.has("my_build_id")
+    ? await supabase.rpc("save_member_match", {
+      p_match: values, p_id: matchId ?? null, p_request_id: existing ? null : requestId, p_build_id: buildId || null
+    }).maybeSingle()
+    : existing
+      ? await supabase.from("matches").update(values).eq("id", matchId!).eq("user_id", user.id).select("id").maybeSingle()
+      : await supabase.from("matches").upsert(
+        { ...values, user_id: user.id, request_id: requestId, played_at: new Date().toISOString() },
+        { onConflict: "user_id,request_id", ignoreDuplicates: true }
+      ).select("id,created_at").maybeSingle();
   const { error } = response;
 
   if (error) {
-    return { ok: false, ...(!existing ? { status: "error" as const } : {}), message: error.message };
+    const message = buildId && (error.code === "23503" || error.code === "23514")
+      ? "使用デッキと構築が一致しません。デッキ管理で構築を確認してください。"
+      : error.message;
+    return { ok: false, ...(!existing ? { status: "error" as const } : {}), message };
   }
   if (existing && !response.data) return { ok: false, message: "戦績が見つからないか、操作する権限がありません。" };
   if (!existing && !response.data) {

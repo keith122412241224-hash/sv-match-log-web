@@ -19,6 +19,7 @@ export function readMatchSubmission(userId: string): PendingMatchSubmission | nu
   const value = JSON.parse(raw) as PendingMatchSubmission;
   if (!value || !MATCH_REQUEST_ID.test(value.id) || !value.fields
     || !fields.every(field => typeof value.fields[field] === "string")
+    || (Object.hasOwn(value.fields, "my_build_id") && typeof value.fields.my_build_id !== "string")
     || !["home", "continue"].includes(value.nextAction)) throw Error("保存確認用の入力情報を読み取れません。別の登録を始める前に戦績を確認してください。");
   return value;
 }
@@ -26,6 +27,9 @@ export function readMatchSubmission(userId: string): PendingMatchSubmission | nu
 export function submissionForm(pending: PendingMatchSubmission) {
   const form = new FormData();
   for (const field of fields) form.set(field, pending.fields[field]);
+  // Older pending matches and users with no builds omit this field entirely.
+  // An explicit empty value means the user selected "構築指定なし".
+  if (Object.hasOwn(pending.fields, "my_build_id")) form.set("my_build_id", pending.fields.my_build_id);
   form.set("request_id", pending.id);
   form.set("next_action", pending.nextAction);
   return form;
@@ -35,11 +39,12 @@ export async function submitMatchSubmission<T extends { ok: boolean }>(userId: s
   if (!userId) throw Error("ログインし直してください。");
   if (busy.has(userId)) throw Error("保存処理中です。しばらくお待ちください。");
   const values = Object.fromEntries(fields.map(field => [field, String(form.get(field) ?? "")]));
+  if (form.has("my_build_id")) values.my_build_id = String(form.get("my_build_id"));
   let pending = readMatchSubmission(userId);
   // Only live requests have a phase. After reload, any stored request is
   // unresolved and must remain recoverable with its original ID and payload.
   const phase: SubmissionPhase = pending ? "checking" : "saving";
-  if (pending && fields.some(field => pending?.fields[field] !== values[field])) {
+  if (pending && (pending.fields.my_build_id !== values.my_build_id || fields.some(field => pending?.fields[field] !== values[field]))) {
     throw Error("未確認の保存があります。先に「保存状態を確認して再試行」を押してください。元の入力内容は保持しています。");
   }
   if (!pending) {

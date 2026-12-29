@@ -232,6 +232,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      deck_builds: {
+        Row: { id: string; user_id: string; archetype_id: string; name: string; archived: boolean;
+          cards: Json; recipe_image: string | null; has_image: boolean; created_at: string };
+        Insert: { archetype_id: string; name: string; cards?: Json; recipe_image?: string | null };
+        Update: { name?: string; cards?: Json; recipe_image?: string | null; archived?: boolean };
+        Relationships: [];
+      };
+      member_deck_settings: {
+        Row: { user_id: string; archetype_id: string; favorite: boolean; active_build_id: string | null };
+        Insert: { archetype_id: string; favorite?: boolean; active_build_id?: string | null };
+        Update: { favorite?: boolean; active_build_id?: string | null };
+        Relationships: [];
+      };
+      match_builds: {
+        Row: { match_id: string; user_id: string; archetype_id: string; build_id: string };
+        Insert: { match_id: string; archetype_id: string; build_id: string };
+        Update: never;
+        Relationships: [];
+      };
       matches: {
         Row: MatchRank & {
           id: string;
@@ -307,6 +326,20 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      set_member_deck: {
+        Args: { p_deck: string; p_favorite: boolean | null; p_build: string | null };
+        Returns: undefined;
+      };
+      save_member_match: {
+        Args: { p_match: Json; p_id: string | null; p_request_id: string | null; p_build_id: string | null };
+        Returns: { id: string; created_at: string }[];
+      };
+      get_my_build_stats: {
+        Args: { p_environment_id: string | null; p_my_deck_ids: string[] | null; p_opponent_deck_ids: string[] | null;
+          p_result: MatchResult | null; p_turn_order: TurnOrder | null; p_played_from: string | null;
+          p_played_to: string | null; p_rank_filters: string[] };
+        Returns: Json;
+      };
       get_home_dashboard: {
         Args: {
           p_environment_id?: string | null;

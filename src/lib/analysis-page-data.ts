@@ -2,6 +2,7 @@ import { parseDeckSelection } from '@/lib/analysis-deck-selection';
 import { selectInitialEnvironmentId } from '@/lib/environment-selection';
 import { parseRankSelection } from '@/lib/rank-selection';
 import { isMatchResult, isTurnOrder } from '@/components/analysis/AnalysisFilters';
+import { checkedBuildStats, getMyBuildStats } from '@/lib/analysis-builds';
 import { getAnalysisAggregates } from '@/lib/analysis-data';
 import { getActiveArchetypes, getDecks, getEnvironments, getIsAdmin } from '@/lib/data';
 import { resolveWinRateMode } from '@/lib/match-perspectives';
@@ -43,24 +44,26 @@ export async function getAnalysisPageData(params: AnalysisSearchParams) {
   const selectedResult = params.result && isMatchResult(params.result) ? params.result : "";
   const { playedFrom: selectedPlayedFrom, playedTo: selectedPlayedTo } = dates.value;
   const deckIdField = archetypes.length > 0 ? "archetype" : "deck";
-  const directionalFilters = {
+  const filters = {
     myDeckIds: selectedMyDeckIds,
     opponentDeckIds: selectedOpponentDeckIds,
     turnOrder: selectedTurnOrder || undefined,
     result: selectedResult || undefined,
-    deckIdField
-  } as const;
-  const aggregates = await getAnalysisAggregates(selectedEnvironmentId, winRateMode, {
-    ...directionalFilters,
     playedAtFrom: dates.value.playedAtFrom,
     playedAtTo: dates.value.playedAtTo,
     deckIdField,
     includeAllUsers: selectedScope === "all"
-  }, matrixDecks.map(deck => deck.id), selectedRanks);
+  } as const;
+  const [aggregates, buildRows] = await Promise.all([
+    getAnalysisAggregates(selectedEnvironmentId, winRateMode, filters, matrixDecks.map(deck => deck.id), selectedRanks),
+    selectedScope === "mine" && winRateMode === "direct"
+      ? getMyBuildStats(selectedEnvironmentId, filters, selectedRanks) : undefined
+  ]);
+  const buildStats = checkedBuildStats(buildRows, aggregates);
 
   const deckLabels = (items: typeof matrixDecks) => items.map(({ id, name, class_name }) => ({ id, name, class_name }));
   return { environments: environments.map(({ id, name }) => ({ id, name })), isAdmin, selectedRanks, selectedScope, winRateMode, selectedEnvironmentId,
     decks: deckLabels(decks), archetypes: deckLabels(archetypes), selectedEnvironmentName, matrixDecks: deckLabels(matrixDecks),
-    selectedMyDeckIds, selectedOpponentDeckIds, selectedMyDeckId, selectedOpponentDeckId, selectedTurnOrder, selectedResult, selectedPlayedFrom, selectedPlayedTo, aggregates };
+    selectedMyDeckIds, selectedOpponentDeckIds, selectedMyDeckId, selectedOpponentDeckId, selectedTurnOrder, selectedResult, selectedPlayedFrom, selectedPlayedTo, aggregates, buildStats };
 }
 export type AnalysisPageData = Awaited<ReturnType<typeof getAnalysisPageData>>;

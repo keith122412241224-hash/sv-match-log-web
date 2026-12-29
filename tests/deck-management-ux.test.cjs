@@ -4,12 +4,16 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { SHADOWVERSE_CLASSES } = require('../src/lib/constants');
+let inventory;
 let decks = [], reads = 0, user = { id: 'member' }, writes = [], invalidations = [];
 function mock(name, exports) {
   const id = require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 }
 mock('../src/components/AppShell', { AppShell: ({ children }) => React.createElement('main', null, children) });
+mock('../src/lib/member-decks-server', {
+  getMemberDeckState: async () => inventory ?? { active: {}, builds: [], favorites: [] }
+});
 mock('../src/lib/data', { getActiveArchetypes: async () => { reads++; return decks; } });
 mock('../src/lib/supabase/server', { createSupabaseServerClient: async () => ({
   auth: { getUser: async () => ({ data: { user } }) },
@@ -60,6 +64,30 @@ test('deck management: zero decks retains guidance and proposal; empty classes a
   assert.match(html, /標準デッキ一覧（4デッキ）/);
   assert.ok(html.indexOf('unknown1') < html.indexOf('unknown2'));
   assert.match(html, /blank/);
+});
+
+test('my decks: favorites, saved builds and past decks render without eagerly displaying recipes', async t => {
+  t.after(() => { inventory = undefined; });
+  const rows = [deck('a', 'エルフ', 'テンポエルフ'), deck('b', 'ウィッチ', '秘術ウィッチ'), deck('c', 'ロイヤル', '海賊ロイヤル')];
+  inventory = { favorites: ['b'], inactiveDecks: [deck('old', 'エルフ', '旧エルフ')], active: { a: 'example' }, builds: [
+    { id: 'example', name: '調整版', archetype_id: 'a', archived: false, has_image: true, cards: [{ id: 10134310, count: 2 }] }
+  ] };
+  const html = await render(rows);
+  const mine = html.split('デッキ候補を申請')[0];
+  assert.match(mine, /マイデッキ/);
+  assert.match(mine, /テンポエルフ/);
+  assert.match(mine, /使用中　調整版/);
+  assert.match(mine, /秘術ウィッチ/);
+  assert.match(mine, /過去のデッキ（1）/);
+  assert.match(mine, /旧エルフ/);
+  assert.doesNotMatch(mine, /海賊ロイヤル/);
+  assert.doesNotMatch(html, /my-deck-image|10134310/);
+  inventory = { favorites: [], active: {}, builds: [], unavailable: true };
+  const fallback = await render(rows);
+  assert.match(fallback, /マイデッキを読み込めません/);
+  assert.match(fallback, /デッキ候補を申請/);
+  assert.match(fallback, /標準デッキ一覧（3デッキ）/);
+  assert.doesNotMatch(fallback, /aria-pressed|調整版/);
 });
 
 test('deck management: actual suggestion action preserves trimmed INSERT, member ID, pending status and invalidation', async () => {

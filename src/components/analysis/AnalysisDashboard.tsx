@@ -139,6 +139,8 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
   const { environments, isAdmin, selectedRanks, selectedScope, winRateMode, selectedEnvironmentId, decks, archetypes, selectedEnvironmentName, matrixDecks, selectedMyDeckId, selectedOpponentDeckId, selectedTurnOrder, selectedResult, selectedPlayedFrom, selectedPlayedTo, aggregates } = data;
   const { registeredMatches, matrix, summaries } = useMemo(() => buildAnalysisFromAggregates(aggregates, decks, archetypes), [aggregates, decks, archetypes]);
   const visibleSummaries = useMemo(() => selectAnalysisSummaries(summaries, summarySort, minimumCount), [summaries, summarySort, minimumCount]);
+  const buildStats = selectedScope === "mine" && winRateMode === "direct" ? data.buildStats : undefined;
+  const selectedDeck = matrixDecks.find(deck => deck.id === selectedMyDeckId);
   const showMatrix = selectedScope === "mine" && matrixOpen;
   useEffect(() => {
     const restoreView = () => setMatrixOpen(selectedScope === "mine" && window.location.hash === "#personal-matrix");
@@ -217,8 +219,9 @@ export function AnalysisDashboard({ initialData, initialQuery }: { initialData: 
             </div></fieldset>
           </div>
           <div className="p-4">
+            {buildStats === null && <p role="status" className="mb-2 text-sm text-amber-900">構築別戦績を取得できませんでした。デッキの合計は確認できます。</p>}
             {minimumCount > 0 && visibleSummaries.length === 0 ? <p className="text-sm text-muted">{winRateMode === "combined" ? "対象件数が10件" : "10戦"}以上のデッキはありません。</p>
-              : <AnalysisSummaryList onMatchups={deckId => { selectView(false); setMatchupRequest({ deckId }); }} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
+              : <AnalysisSummaryList buildStats={buildStats} selectedDeck={selectedDeck} onMatchups={deckId => { selectView(false); setMatchupRequest({ deckId }); }} summaries={visibleSummaries} combined={winRateMode === "combined"} showStreak={selectedScope === "mine" && winRateMode === "direct"} />}
           </div>
         </AnalysisBlock>
 

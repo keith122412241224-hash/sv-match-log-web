@@ -7,6 +7,9 @@ import { useFormStatus } from "react-dom";
 import type { FormEvent, ReactNode } from "react";
 import { createMatch, createMatchInline } from "@/app/actions";
 import { MATCH_SUBMISSION_EVENT, isMatchSubmitting, readMatchSubmission, submitMatchSubmission } from "@/lib/match-submission";
+import type { MemberDeckState } from "@/lib/member-decks";
+import { matchBuildChoice } from "@/lib/match-build";
+import { MatchBuildField } from "@/components/matches/MatchBuildField";
 import { RankFields } from "@/components/matches/RankFields";
 import { SaveToast, type SaveNotification } from "@/components/SaveToast";
 import { lastRankKey, readLastRank, rememberLastRank } from "@/lib/match-rank-preference";
@@ -50,6 +53,9 @@ export function QuickMatchForm({
   guest = false,
   recovering = false,
   userId,
+  defaultDeckId,
+  memberDecks,
+  onBuildCreated,
   onGuestSubmit,
   onSaveStart,
   onSaved,
@@ -67,6 +73,9 @@ export function QuickMatchForm({
   guest?: boolean;
   recovering?: boolean;
   userId?: string;
+  defaultDeckId?: string;
+  memberDecks?: MemberDeckState;
+  onBuildCreated?: (state: MemberDeckState) => void;
   onGuestSubmit?: (match: GuestMatchDraft) => { ok: boolean; message?: string };
   onSaveStart?: () => void;
   onSaved?: (id: string, form: FormData, continuing: boolean, savedAt?: string) => Promise<void>;
@@ -101,7 +110,8 @@ export function QuickMatchForm({
     return choices;
   }, [archetypes, decks, initialMatch]);
 
-  const [myChoiceId, setMyChoiceId] = useState(initialMatch ? initialMatch.my_archetype_id ?? initialMatch.my_deck_id : myChoices[0]?.id ?? "");
+  const [myChoiceId, setMyChoiceId] = useState(initialMatch ? initialMatch.my_archetype_id ?? initialMatch.my_deck_id : defaultDeckId ?? myChoices[0]?.id ?? "");
+  const [buildDrafts, setBuildDrafts] = useState<Record<string, string>>({});
   const [opponentDeckId, setOpponentDeckId] = useState(initialMatch?.opponent_deck_id ?? decks[0]?.id ?? "");
   const [opponentArchetypeId, setOpponentArchetypeId] = useState(initialMatch ? initialMatch.opponent_archetype_id ?? "" : archetypes[0]?.id ?? "");
   const [opponentClass, setOpponentClass] = useState((initialMatch ? archetypes.find(row => row.id === initialMatch.opponent_archetype_id)?.class_name : archetypes[0]?.class_name) ?? SHADOWVERSE_CLASSES[0]);
@@ -142,15 +152,19 @@ export function QuickMatchForm({
     setNotification({ id: ++notificationId.current, kind });
   }
 
+  const restoredChoice = useRef(false);
   useEffect(() => {
     if (initialMatch) return;
-    const stored = safeGetItem(LAST_MY_CHOICE_KEY);
+    // A link from My Decks selects once. Refreshes (including after a build
+    // was created) must not reset the user's subsequent deck choice.
+    const stored = (!restoredChoice.current && defaultDeckId) || safeGetItem(LAST_MY_CHOICE_KEY);
+    restoredChoice.current = true;
     if (stored && myChoices.some((choice) => choice.id === stored)) {
       setMyChoiceId(stored);
     } else if (myChoices[0]) {
       setMyChoiceId(myChoices[0].id);
     }
-  }, [myChoices, initialMatch]);
+  }, [myChoices, initialMatch, defaultDeckId]);
 
   useEffect(() => {
     if (myChoiceId && !initialMatch) {
@@ -159,6 +173,9 @@ export function QuickMatchForm({
   }, [myChoiceId, initialMatch]);
 
   const selectedMyChoice = useMemo(() => myChoices.find((choice) => choice.id === myChoiceId), [myChoices, myChoiceId]);
+  const builds = !guest && selectedMyChoice?.source === "archetype" && memberDecks && !memberDecks.unavailable
+    ? matchBuildChoice(memberDecks, myChoiceId, buildDrafts[myChoiceId], initialMatch)
+    : null;
   const classArchetypes = useMemo(
     () => archetypes.filter((archetype) => archetype.class_name === opponentClass),
     [archetypes, opponentClass]
@@ -202,6 +219,7 @@ export function QuickMatchForm({
       if (!pending) return;
       const f = pending.fields;
       setMyChoiceId(f.my_archetype_id || f.my_deck_id);
+      if (f.my_archetype_id) setBuildDrafts({ [f.my_archetype_id]: f.my_build_id ?? "" });
       setOpponentDeckId(f.opponent_deck_id);
       setOpponentArchetypeId(f.opponent_archetype_id);
       const opponent = archetypes.find(row => row.id === f.opponent_archetype_id);
@@ -215,6 +233,7 @@ export function QuickMatchForm({
   }, [archetypes, guest, initialMatch, userId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (event.currentTarget.querySelector("dialog[open]")) { event.preventDefault(); return; }
     if (initialMatch) {
       event.preventDefault();
       if (saving.current) return;
@@ -386,7 +405,16 @@ export function QuickMatchForm({
       </div>
 
       <DeckSelectDialog label="使用デッキ" decks={myChoices} value={myChoiceId} onChange={setMyChoiceId}
+        favoriteIds={!guest ? memberDecks?.favorites : undefined}
         getRecentIds={!initialMatch && historyKey ? () => recentDeckIds(historyKey) : undefined} />
+      {!guest && memberDecks?.unavailable && <p role="status" className="text-sm text-amber-900">
+        構築を取得できませんでした。{initialMatch && myChoiceId === initialMatch.my_archetype_id
+          ? "当時の構築を維持します。" : "このまま保存すると構築指定なしになります。"}
+      </p>}
+      {builds && selectedMyChoice && <MatchBuildField key={myChoiceId} deckId={myChoiceId} deckName={selectedMyChoice.name}
+        disabled={isSaving || isNavigating || recovering} choice={builds}
+        onChange={id => setBuildDrafts(current => ({ ...current, [myChoiceId]: id }))}
+        onCreated={initialMatch ? undefined : onBuildCreated} />}
 
       {usesArchetypes ? <>
         <input name="opponent_archetype_id" type="hidden" value={opponentArchetypeId} />
