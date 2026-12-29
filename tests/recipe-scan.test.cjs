@@ -39,7 +39,7 @@ test("invalid visual detections never populate the editor", () => {
   }
 });
 
-test("local reference contains each non-token exactly once, including reprints", async t => {
+test("local reference includes all regular cards plus styles mapped to their original IDs", async t => {
   const fs = require("node:fs"), path = require("node:path");
   const prepareImages = require("../scripts/prepare-card-images.cjs");
   const prepareReference = require("../scripts/prepare-recipe-art.cjs");
@@ -51,5 +51,18 @@ test("local reference contains each non-token exactly once, including reprints",
   assert.equal(data.subarray(0, 4).toString(), "ART1");
   const ids = [];
   for (let offset = 4; offset < data.length; offset += 220) ids.push(data.readUInt32LE(offset));
-  assert.deepEqual(ids, catalog.cards.filter(c => !c.token).map(c => c.id));
+  const originals = catalog.cards.filter(c => !c.token).map(c => c.id);
+  const styles = require("../assets/recipe-styles.json");
+  assert.deepEqual(ids, [...originals, ...styles.map(s => s.id)]);
+  assert.ok(styles.some(s => s.id === 10031310 && s.hash === "67e55ce3c84f429e99a67e4c6b671cc0"));
+  assert.ok(new Set(styles.map(s => s.id)).size < styles.length);
+  for (const [i, style] of styles.entries()) {
+    assert.ok(originals.includes(style.id));
+    const offset = 8 + 220 * (originals.length + i);
+    assert.equal(data.subarray(offset, offset + 216).toString("base64"), style.rgb);
+  }
+  // A pre-style cache can have a newer timestamp than the installed assets.
+  fs.truncateSync(path.join(root, "recipe-art.bin"), 4 + 220 * originals.length);
+  await prepareReference(root);
+  assert.deepEqual(fs.readFileSync(path.join(root, "recipe-art.bin")), data);
 });

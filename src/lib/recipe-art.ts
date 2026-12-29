@@ -114,11 +114,14 @@ function identify(rgb: Uint8Array, index: Uint8Array) {
     }
     // Animated cards can have brighter artwork than the catalog.
     const distance = squared / colors - .8 * (sum / colors) ** 2;
+    // Multiple styles share a card ID. Only a *different* card can be
+    // the runner-up, even if an earlier style had the best score so far.
+    const candidate = view.getUint32(offset, true);
     if (distance < best) {
-      next = best;
+      if (candidate !== id) next = best;
       best = distance;
-      id = view.getUint32(offset, true);
-    } else if (distance < next) next = distance;
+      id = candidate;
+    } else if (candidate !== id && distance < next) next = distance;
   }
   return best < 28 ** 2 && best < next * .49 ? id : null;
 }

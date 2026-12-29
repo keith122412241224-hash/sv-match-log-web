@@ -26,15 +26,16 @@ function reference() {
   return buffer.buffer;
 }
 
-async function grid(width = 1060) {
+async function grid(width = 1060, firstIsSingle = false) {
   const cards = palette.map((rgb, i) => {
     const x = 130 + (i % 4) * 180;
     const y = 121 + Math.floor(i / 4) * 250;
+    const digit = firstIsSingle && i === 0 ? "M147 3L151 1V15" : "M147 4Q147 1 151 1C161 1 148 10 147 14H155";
     return `<g transform="translate(${x} ${y})">
       <circle cx="21" cy="32" r="18" fill="#418B26"/>
       <rect x="20" y="48" width="74" height="154" fill="rgb(${rgb.join(",")})"/>
       <rect x="94" y="48" width="70" height="154" fill="rgb(185,155,225)"/>
-      <path d="M128 2L140 14M140 2L128 14M147 4Q147 1 151 1C161 1 148 10 147 14H155"
+      <path d="M128 2L140 14M140 2L128 14${digit}"
         fill="none" stroke="white" stroke-width="1.8"/>
     </g>`;
   });
@@ -52,6 +53,26 @@ test("finds a grid inside margins and a shorter last row at different scales", a
     assert.deepEqual(result, [...valid].map(id => ({ id, count: 2 })), "width " + width);
     assert.deepEqual(missed, []);
   }
+});
+
+test("two equally good illustrations of one ID are not ambiguous, but a different ID still is", async () => {
+  const base = new Uint8Array(reference());
+  const index = new Uint8Array(base.length + 220);
+  index.set(base);
+  index.set(base.subarray(4, 224), base.length);
+  const image = await grid();
+  assert.deepEqual(scanRecipeArt(image, index.buffer, valid), [...valid].map(id => ({ id, count: 2 })));
+  new DataView(index.buffer).setUint32(base.length, 7, true);
+  const missed = [];
+  assert.deepEqual(scanRecipeArt(image, index.buffer, valid, missed).map(c => c.id), [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(missed, [{ row: 1, column: 1, count: 2 }]);
+});
+
+test("merges a single regular copy and two alternate copies into one entry", async () => {
+  const index = reference();
+  new DataView(index).setUint32(4 + 220, 1, true);
+  const result = scanRecipeArt(await grid(1060, true), index, valid);
+  assert.deepEqual(result, [{ id: 1, count: 3 }, ...[3, 4, 5, 6, 7].map(id => ({ id, count: 2 }))]);
 });
 
 test("omits an ambiguous illustration and reports the location and readable count", async () => {
