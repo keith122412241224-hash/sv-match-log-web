@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { ImagePlus, Minus, Plus } from "lucide-react";
-import { useEffect, useState, type RefObject } from "react";
+import { ImagePlus, Minus, Plus, ScanLine } from "lucide-react";
+import { useEffect, useState, useRef, type RefObject } from "react";
 import { Button } from "@/components/Button";
+import { useRecipeScan } from "./RecipeScan";
 import { Input } from "@/components/Field";
 import type { SelectableDeck } from "@/components/DeckSelectDialog";
 import type { BuildCard, MemberBuild } from "@/lib/member-decks";
@@ -51,9 +52,19 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
   const [photo, setPhoto] = useState<File | null>();
   const [preview, setPreview] = useState("");
   const [preparing, setPreparing] = useState(false);
+  const pending = useRef<File | null>(null);
   const [warning, setWarning] = useState("");
   const count = cards.reduce((n, c) => n + c.count, 0);
   const image = photo === undefined && build?.has_image ? "/api/my-deck-image/" + build.id + "?rev=" + imageVersion : preview;
+
+  const scan = useRecipeScan(deck.class_name, cards, next => {
+    dirty.current = true;
+    setCards(next);
+    setShowCards(true);
+  });
+  const locked = busy || preparing || scan.reading || scan.confirming;
+
+  useEffect(() => () => { pending.current = null; }, []);
 
   useEffect(() => {
     if (!photo) return;
@@ -64,19 +75,23 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
 
   async function choose(file: File) {
     dirty.current = true;
+    scan.reset();
+    pending.current = file;
     setPreparing(true);
     setWarning("");
     try {
       const prepared = await prepareImage(file);
+      if (pending.current !== file) return;
       setPhoto(prepared);
+      void scan.read(file);
     } catch (e) {
       setWarning(e instanceof Error && e.name === "Error" ? e.message : "画像を読み込めませんでした。別の画像を選択してください。");
-    } finally { setPreparing(false); }
+    } finally { pending.current = null; setPreparing(false); }
   }
 
   return <form className="flex min-h-0 flex-col" onSubmit={event => {
     event.preventDefault();
-    if (busy || preparing || !name.trim()) return;
+    if (locked || !name.trim()) return;
     const data = new FormData();
     data.set("archetype_id", deck.id);
     if (build) data.set("id", build.id);
@@ -87,7 +102,7 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
     onSubmit(data);
   }}>
     <div className="overflow-y-auto px-4 py-3">
-      <fieldset disabled={busy} className="grid gap-4">
+      <fieldset disabled={busy || preparing} className="grid gap-4">
         <legend className="mb-3 font-bold">{build ? "レシピ・編集" : "構築を追加"}</legend>
         <label className="grid gap-1.5 text-sm font-bold">構築名
           <Input required maxLength={40} value={name} placeholder="例：アリス採用型"
@@ -96,9 +111,10 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
         </label>
         <div className="grid gap-2 border-t border-slate-200 pt-3">
           <h4 className="text-sm font-bold">レシピ画像 <span className="font-normal text-muted">任意・1枚</span></h4>
+          {!image && <p className="text-xs leading-relaxed text-muted">ゲームのデッキ画像を選ぶと、カード名と枚数を自動で読み取ります。QRコード付きの元画像がおすすめです。</p>}
           {image && <a href={image} target="_blank" rel="noopener noreferrer" aria-label="レシピ画像を別のタブで開く">
             <Image unoptimized src={image} alt="レシピ画像" width={600} height={360}
-              className="max-h-64 w-full rounded-lg bg-slate-50 object-contain" />
+              className="max-h-44 w-full sm:max-h-64 rounded-lg bg-slate-50 object-contain" />
           </a>}
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative flex min-h-11 cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-slate-300 px-3 text-sm font-semibold focus-within:ring-2">
@@ -110,13 +126,16 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
                   if (file) void choose(file);
                 }} />
             </label>
+            {image && scan.canRead && <Button variant="secondary" type="button" disabled={preparing}
+              onClick={() => void scan.read(photo || image)}><ScanLine size={17} aria-hidden />画像から読み取る</Button>}
             {image && <Button variant="ghost" type="button" disabled={preparing} onClick={() => {
-              dirty.current = true; setPhoto(null); setPreview(""); setWarning("");
+              scan.reset(); dirty.current = true; setPhoto(null); setPreview(""); setWarning("");
             }}>画像を外す</Button>}
             {build?.has_image && photo !== undefined && <Button variant="ghost" type="button" disabled={preparing}
-              onClick={() => { setPhoto(undefined); setPreview(""); setWarning(""); }}>元の画像に戻す</Button>}
+              onClick={() => { scan.reset(); setPhoto(undefined); setPreview(""); setWarning(""); }}>元の画像に戻す</Button>}
           </div>
-          <p className="text-xs text-muted">PNG・JPEG・WebP（12MBまで）。大きい画像は自動縮小します。画像付きの構築は10件までです。</p>
+          {!image && <p className="text-xs text-muted">PNG・JPEG・WebP（12MBまで）。画像付きの構築は10件まで。</p>}
+          {scan.feedback}
           {warning && <p className="text-sm text-red-800" role="alert">{warning}</p>}
         </div>
         <div className="border-t border-slate-200">
@@ -128,7 +147,7 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
             </span>
           </button>
           {showCards && <RecipeCards className={deck.class_name} cards={cards} total={count}
-            onChange={items => { dirty.current = true; setCards(items); }} />}
+            onChange={items => { scan.reset(); dirty.current = true; setCards(items); }} />}
         </div>
       </fieldset>
     </div>
@@ -136,7 +155,7 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
       {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>戻る</Button>
-        <Button type="submit" disabled={busy || preparing || !name.trim()}>{busy ? "保存中…" : build ? "変更を保存" : "構築を登録"}</Button>
+        <Button type="submit" disabled={locked || !name.trim()}>{busy ? "保存中…" : build ? "変更を保存" : "構築を登録"}</Button>
       </div>
     </div>
   </form>;
