@@ -1,3 +1,4 @@
+import { getMemberDeckState } from "@/lib/member-decks-server";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/EmptyState";
 import { ScheduledMatchForm } from "@/components/matches/ScheduledMatchForm";
@@ -7,15 +8,17 @@ import { getActiveArchetypes, getCurrentUser, getDecks, getEnvironments } from "
 export default async function MatchesPage({
   searchParams
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; deck?: string }>;
 }) {
-  const [decks, archetypes, allEnvironments, params, user] = await Promise.all([
+  const [decks, archetypes, allEnvironments, params, user, memberDecks] = await Promise.all([
     getDecks(),
     getActiveArchetypes(),
     getEnvironments(),
     searchParams,
-    getCurrentUser()
+    getCurrentUser(),
+    getMemberDeckState(false)
   ]);
+  const selectedDeck = archetypes.find(deck => deck.id === params.deck)?.id;
   const serverNow = Date.now();
   const hasDecks = decks.length > 0 || archetypes.length > 0;
   const hasEnvironments = allEnvironments.length > 0;
@@ -43,7 +46,9 @@ export default async function MatchesPage({
           />
         ) : (
           <ScheduledMatchForm
-            key={user?.id}
+            key={user?.id + ":" + (selectedDeck ?? "")}
+            defaultDeckId={selectedDeck}
+            memberDecks={memberDecks}
             userId={user?.id}
             archetypes={archetypes}
             decks={decks}

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createMatchInline } from "@/app/actions";
+import type { MemberDeckState } from "@/lib/member-decks";
+import { matchBuildLabel } from "@/lib/match-build";
 import { Button } from "@/components/Button";
 import { MATCH_SUBMISSION_EVENT, matchSubmissionPhase, readMatchSubmission, submissionForm, submitMatchSubmission, type PendingMatchSubmission } from "@/lib/match-submission";
 import { RESULT_LABELS, TURN_ORDER_LABELS } from "@/lib/constants";
@@ -12,7 +14,8 @@ import type { Deck, DeckArchetype, Environment, MatchResult, TurnOrder } from "@
 
 // Mounted outside the scheduled form so a saved request can still be recovered
 // when no environment accepts new matches.
-export function PendingMatchRecovery({ userId, environments, decks, archetypes, onSaved, recovering, startRecovery }: {
+export function PendingMatchRecovery({ userId, memberDecks, environments, decks, archetypes, onSaved, recovering, startRecovery }: {
+  memberDecks?: MemberDeckState;
   userId?: string; environments: Environment[]; decks: Deck[]; archetypes: DeckArchetype[];
   onSaved: (id: string, form: FormData, continuing: boolean, savedAt?: string) => Promise<void>;
   recovering: boolean;
@@ -65,7 +68,7 @@ export function PendingMatchRecovery({ userId, environments, decks, archetypes, 
     {pending ? <>
       <p role="status" className="font-semibold">{busy ? "保存状態を確認中..." : "保存結果を確認できませんでした"}</p>
       <p>入力内容を保持しています。保存状態を確認してから次の戦績を登録してください。</p>
-      <p className="break-words">{environments.find(row => row.id === pending.fields.environment_id)?.name ?? "選択済み環境"}：{name("my")} 対 {name("opponent")}／{TURN_ORDER_LABELS[pending.fields.turn_order as TurnOrder]}／{RESULT_LABELS[pending.fields.result as MatchResult]}</p>
+      <p className="break-words">{environments.find(row => row.id === pending.fields.environment_id)?.name ?? "選択済み環境"}：{name("my")}{matchBuildLabel(memberDecks, pending.fields.my_build_id ?? null)} 対 {name("opponent")}／{TURN_ORDER_LABELS[pending.fields.turn_order as TurnOrder]}／{RESULT_LABELS[pending.fields.result as MatchResult]}</p>
       <Button type="button" disabled={busy} onClick={() => startRecovery(retry)}>{busy ? "保存状態を確認中..." : "保存状態を確認して再試行"}</Button>
     </> : null}
     {message ? <p role="status" className="break-words">{message}</p> : null}
