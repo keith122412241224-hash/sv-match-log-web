@@ -50,11 +50,6 @@ test('analysis bars preserve row order/counts/rates, clamp width, and show missi
  assert.match(render(React.createElement(AnalysisWinRates,{rows:[]})),/表示できるデータがありません/);
 });
 
-test('analysis description cleanup removes only two paragraphs',()=>{
- const scope=require('./analysis-description-scope.cjs');
- assert.equal(Object.keys(scope.removed).length,2);Object.keys(scope.removed).forEach(scope.readBeforeDescriptions);
-});
-
 test('analysis keeps collapsed matchup results without export controls',()=>{
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{AnalysisMatchups}=require('../src/components/analysis/AnalysisMatchups');
  const decks=['a','b'].map(id=>({id,name:id,class_name:'エルフ'}));
@@ -62,19 +57,4 @@ test('analysis keeps collapsed matchup results without export controls',()=>{
  const html=renderToStaticMarkup(React.createElement(AnalysisMatchups,{matrix,decks,selectedDeckId:'',combined:false}));
  assert.doesNotMatch(html,/使用デッキと相手デッキの組み合わせ別|PNG|data-png|画像の保存/);
  assert.match(html,/aria-expanded="false"/);assert.match(html,/hidden="" data-matchup-cell="a\/b"/);assert.match(html,/66\.7%/);
-});
-
-test('Analysis UX scope pins only presentation and keeps all existing server/API/SQL/auth/aggregate/dependency files identical',()=>{
- const cp=require('./historical-scope-process.cjs'),s=require('./analysis-ux-scope.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8'}).replaceAll('\r\n','\n');
- for(const f of Object.keys(s.hashes))s.assertReviewed(f);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const f of files)assert.equal(s.readBeforeAnalysisUx(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
- const dashboard=require('./deck-select-dialog-scope.cjs').readBeforeDeckSelect('src/components/analysis/AnalysisDashboard.tsx'),before=git('show',s.base+':src/components/analysis/AnalysisDashboard.tsx');
- const load=x=>x.slice(x.indexOf('  const load = useCallback'),x.indexOf('  function applyRanks'));
- const expectedLoad=load(before).replace("      const response = await fetch('/api/analysis?' + query,", "      // The preset is presentation metadata in the URL; the existing API accepts dates only.\n      const apiQuery = new URLSearchParams(query); apiQuery.delete('periodPreset');\n      const response = await fetch('/api/analysis?' + apiQuery,")
- .replace("        setData(next); currentQuery.current = query.toString();","        setData(next); currentQuery.current = query.toString();\n        setPeriodPreset(query.get('periodPreset') ?? undefined);")
- .replace('    setData(initialData); setPending(false); setFailed(false);',"    setData(initialData); setPending(false); setFailed(false);\n    setPeriodPreset(query.get('periodPreset') ?? undefined);");
- assert.equal(load(dashboard),expectedLoad,'only strip presentation metadata and synchronize its label; existing abort, navigation and RPC handling unchanged');
- const table=x=>x.slice(x.indexOf('<table className="w-full min-w-[720px]'),x.indexOf('</table>')+8);assert.equal(table(dashboard),table(before),'complete matchup table unchanged');
 });

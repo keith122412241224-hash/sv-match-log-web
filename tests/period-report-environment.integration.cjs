@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const f=require('./period-report-environment-db.cjs');
-const old=require('./fixtures/weekly-report-e430a56');
+const old=require('./period-report-oracle.cjs');
 const report=require('../src/lib/weekly-report');
 const {ANALYSIS_RANK_FILTERS}=require('../src/lib/analysis-rank-filter');
 const {RANK_ATOMS}=require('../src/lib/rank-selection');

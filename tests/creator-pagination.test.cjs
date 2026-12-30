@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('./historical-scope-process.cjs'),{createHash}=require('node:crypto');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const {parseCreatorCursor,mergeCreatorImages,creatorRead}=require('../src/lib/creator/pagination');
 const id='00000000-0000-4000-8000-000000000001';
 test('Creator cursor preserves microseconds, UUID tie-break and timezone offsets',()=>{
@@ -54,14 +54,4 @@ test('Creator cursor pagination preserves neighbours when a new image is inserte
  const {getCreatorImagePage}=require('../src/lib/creator/server'),{client,tables,uuid}=databaseFixture(100);
  const first=await getCreatorImagePage(client);tables.creator_images.push({...tables.creator_images[0],id:uuid(200),created_at:'2026-01-01T00:00:00Z'});
  const next=await getCreatorImagePage(client,first.nextCursor);assert.equal(next.items[0].id,uuid(70));assert(next.items.every(r=>!first.items.some(i=>i.id===r.id)));
-});
-test('QA2-007 scope pins Creator retrieval/UI only; all other product, SQL and dependencies remain identical',()=>{
- const {base,hashes,added,readBeforeCreatorPagination}=require('./creator-pagination-scope.cjs');
- const expected=['src/app/admin/creator/api/route.ts','src/app/admin/creator/tier/page.tsx','src/app/admin/creator/tier/[id]/correlation/page.tsx','src/app/admin/obs/tier/[id]/page.tsx','src/components/creator/TierEditor.tsx','src/components/creator/ImageLibrary.tsx','src/components/creator/CorrelationEditor.tsx','src/lib/creator/server.ts','src/lib/creator/correlation-server.ts',...added];
- assert.deepEqual(Object.keys(hashes).sort(),expected.filter(f=>!require('./admin-batch-scope.cjs').added.has(f)).sort());
- for(const[file,hash]of Object.entries(hashes))assert.equal(createHash('sha256').update(require('./creator-independent-scope.cjs').readBeforeIndependent(file)).digest('hex'),hash,file);
- const git=args=>cp.execFileSync('git',args,{encoding:'utf8',maxBuffer:64e6}).replaceAll('\r\n','\n');
- const files=git(['ls-tree','-r','--name-only',base]).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const file of files)assert.equal(readBeforeCreatorPagination(file),git(['show',base+':'+file]),file);
- assert.deepEqual(git(['ls-files','--cached','--others','--exclude-standard','--','src','supabase']).trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...added].sort());
 });

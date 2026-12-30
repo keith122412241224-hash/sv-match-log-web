@@ -25,13 +25,14 @@ test("every public page links to all five free destinations, including card sear
   }
 });
 
-test("report navigation respects member and admin visibility and preserves the personal matrix", () => {
+test("report and admin links follow access flags; the personal matrix is reached through analysis", () => {
   for (const [showEnvironment, showAdmin] of [[false, false], [true, false], [true, true]]) {
     const html = renderToStaticMarkup(React.createElement(AppHeader, { showEnvironment, showAdmin }));
-    const nav = html.slice(html.indexOf("<nav"));
+    const nav = html.match(/<nav\b[^>]*aria-label="グローバルナビゲーション"[^>]*>(.*?)<\/nav>/s)?.[1];
+    assert.ok(nav);
     assert.deepEqual(links(nav), [
-      "/", "/matches", "/decks", "/analysis", ...(showEnvironment ? ["/environment"] : []),
-      "/matrix", ...(showEnvironment ? ["/environment/reports"] : []), ...(showAdmin ? ["/admin"] : [])
+      "/", "/matches", "/decks", "/analysis",
+      ...(showEnvironment ? ["/environment", "/environment/reports"] : []), ...(showAdmin ? ["/admin"] : [])
     ]);
   }
 });

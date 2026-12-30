@@ -16,7 +16,7 @@ function reset() {
       { id: 'b', name: 'Beta', class_name: 'ロイヤル', is_active: true },
       { id: 'inactive', name: 'Old', class_name: 'ウィッチ', is_active: false }
     ],
-    decks: []
+    decks: [], match_builds: []
   };
   calls = []; saved = []; invalidations = [];
   tables.matches = saved;
@@ -60,15 +60,20 @@ class Query {
         return { data: null, error: null };
       }
       if (failRead === this.table) return { data: null, error: { message: 'read failed' } };
-      const rows = tables[this.table].filter(row => this.filters.every(filter => filter(row)));
+      // Keep the submitted payload untouched. The database supplies the ID and
+      // timestamp that a replay uses to read its private build assignment.
+      const records = this.table === 'matches' ? saved.map((row, i) => ({
+        id: 'match-' + (i + 1), created_at: row.played_at, ...row
+      })) : tables[this.table];
+      const rows = records.filter(row => this.filters.every(filter => filter(row)));
       return { data: this.single ? rows[0] ?? null : rows, error: null };
     }).then(resolve, reject);
   }
 }
-const client = { auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) }, from: table => new Query(table) };
+const client = { auth: { getUser: async () => ({ data: { user: { id: 'u', is_anonymous: false } } }) }, from: table => new Query(table) };
 const originalLoad = Module._load;
 Module._load = function(request, ...args) {
-  if (request === '@/lib/supabase/server') return { createSupabaseServerClient: async () => client };
+  if (request === '@/lib/supabase/server' || request === './supabase/server') return { createSupabaseServerClient: async () => client };
   if (request === 'next/cache') return { revalidatePath: path => invalidations.push(path) };
   if (request === 'next/navigation') return { redirect: path => { throw new Error(`redirect:${path}`); } };
   return originalLoad.call(this, request, ...args);
@@ -360,4 +365,20 @@ test('identity read failure does not acknowledge or insert', async () => {
   assert.equal(result.ok, false);
   assert.deepEqual(result.importedIds, []);
   assert.deepEqual(saved, []);
+});
+
+test('a failed build read on retry cannot turn a saved request into an unassigned match', async () => {
+  const form = normalForm();
+  for (const [key, value] of Object.entries(draft('retry'))) if (value !== null) form.set(key, value);
+  assert.equal((await createMatchInline(form)).status, 'inserted');
+  failRead = 'match_builds';
+  const failed = await createMatchInline(form);
+  assert.equal(failed.ok, false);
+  assert.match(failed.message, /構築を確認/);
+  failRead = null;
+  tables.match_builds.push({ match_id: 'match-1', build_id: '00000000-0000-4000-8000-000000000021' });
+  assert.equal((await createMatchInline(form)).status, 'conflict');
+  form.set('my_build_id', tables.match_builds[0].build_id);
+  assert.equal((await createMatchInline(form)).status, 'replayed');
+  assert.equal(saved.length, 1);
 });

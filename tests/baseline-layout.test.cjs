@@ -1,11 +1,45 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
-test('fresh installs discover the baseline and ordered migrations through the public encounter ranking; legacy SQL is outside migrations',()=>{
- const files=fs.readdirSync('supabase/migrations').filter(n=>/\.sql$/i.test(n)).sort();
- assert.deepEqual(files,['20260928010000_production_baseline.sql','20260928060000_environment_match_input_schedule.sql','20260929053719_analysis_rank_tiers.sql','20260930004618_environment_dashboard_aggregates_v1.sql','20260930040027_environment_dashboard_rank_filters.sql','20260930071612_multi_rank_aggregates.sql','20261001080455_environment_dashboard_aggregates_v3.sql','20261002111149_period_report_environment_filter.sql','20261004022333_analysis_aggregates_v3_exclusive.sql','20261006025457_creator_tier_tools.sql','20261006032427_creator_correlations.sql','20261006045006_creator_ux.sql','20261010042525_environment_dashboard_v4.sql','20261012052435_guest_match_import_identity.sql','20261012075121_environment_admin_write_policies.sql','20261012090650_normal_match_request_identity.sql','20261014005220_atomic_suggestion_approval.sql','20261021053918_member_matchup_aggregates_v1.sql','20261022050000_analysis_deck_sets.sql','20261022101117_creator_independent_correlation.sql','20261023104351_obs_unified_composition.sql','20261026111607_phase2a_minimize_database_privileges.sql','20261114104651_environment_trends.sql','20261114212352_environment_trends_rpc.sql','20261124014618_environment_review_snapshot.sql','20261124014639_environment_review.sql','20261124025218_environment_review_v2_publication.sql','20261124025343_environment_review_source_v2.sql','20261124045000_environment_review_v3_manual.sql','20261126015443_environment_review_member_release.sql','20261126105932_public_encounter_top3.sql','20261201070537_effective_environment_periods.sql','20261202070254_public_environment_tiers.sql','20261205051143_public_meta_rankings.sql','20261205062239_public_environment_matchups.sql','20261205111514_environment_reports.sql','20261215062754_editorial_articles.sql']);
- assert.equal(crypto.createHash('sha256').update(fs.readFileSync('supabase/migrations/'+files[0])).digest('hex'),'013fe4297dd057efcf2762cbcbf7071bb3b318bd5f9a02f836617707369ab20b');
- assert.equal(crypto.createHash('sha256').update(fs.readFileSync('supabase/migrations/20261126105932_public_encounter_top3.sql')).digest('hex'),'1767b111d6589f0ede6a2fc9c0cae769219fa0d3b8ca4f815fe439f7df71dabc');
- const manifest=JSON.parse(fs.readFileSync('supabase/legacy-migrations/pre-baseline/manifest.json','utf8'));
- assert.equal(manifest.length,16);
- for(const item of manifest)assert.equal(crypto.createHash('sha256').update(fs.readFileSync('supabase/legacy-migrations/pre-baseline/'+item.name)).digest('hex'),item.sha256,item.name);
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { createHash } = require('node:crypto');
+
+// Compare raw SQL bytes, including line endings, as checked out via .gitattributes.
+// Add a new entry only after reviewing a new migration. Never refresh old hashes.
+const hashes = require('./fixtures/migration-sha256.json');
+const migrations = 'supabase/migrations';
+const archive = 'supabase/legacy-migrations/pre-baseline';
+const sqlFiles = directory => fs.readdirSync(directory).filter(n => /\.sql$/i.test(n)).sort();
+const digest = data => createHash('sha256').update(data).digest('hex');
+
+test('fresh installs discover every reviewed migration once, in timestamp order', () => {
+  const files = sqlFiles(migrations);
+  assert.deepEqual(files, Object.keys(hashes));
+  assert.equal(files[0], '20260928010000_production_baseline.sql');
+  assert.equal(new Set(files.map(name => name.slice(0, 14))).size, files.length);
+  for (const file of files) assert.match(file, /^\d{14}_[a-z0-9_]+\.sql$/);
+});
+
+for (const [file, expected] of Object.entries(hashes)) {
+  test('applied migration is immutable: ' + file, () => {
+    assert.equal(digest(fs.readFileSync(migrations + '/' + file)), expected);
+  });
+}
+
+test('the 16 archived migrations are complete and separate from the fresh install', () => {
+  const manifest = require('../supabase/legacy-migrations/pre-baseline/manifest.json');
+  assert.equal(manifest.length, 16);
+  assert.deepEqual(sqlFiles(archive), manifest.map(item => item.name).sort());
+  for (const { name, sha256 } of manifest) {
+    assert.equal(digest(fs.readFileSync(archive + '/' + name)), sha256, name);
+    assert.ok(!Object.hasOwn(hashes, name));
+  }
+});
+
+test('the original weekly report comparison remains independent of the current implementation', () => {
+  const reference = fs.readFileSync('tests/fixtures/weekly-report-e430a56.ts', 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(digest(reference), '92bb5b07dbcf2a131b2674e5bed86efe4fcfc60c09c011afeb4370677817a6fb');
+  const migration = fs.readFileSync(archive + '/014_period_report_aggregates_v1.sql','utf8').replace(/--[^\n]*/g,'');
+  assert.doesNotMatch(migration, /\b(create\s+(?:table|index|policy|type)|alter\s+(?:table|policy)|drop|insert|update|delete|truncate)\b/i);
+  assert.equal((migration.match(/create or replace function/g) || []).length, 1);
 });

@@ -87,11 +87,38 @@ test('Tier table hides only the held legacy Rally Royal when the current ID is d
   evaluation.decks = evaluation.decks.filter(row => row.deckId !== current);
   assert.deepEqual(table(), [[], [], [], ['別のTier 4'], ['別のTier 5', '別の保留', name]]);
 });
-test('late report retains original successful publication time',()=>{
-  const pub=fixture();
-  pub.payload.snapshot.asOf = new Date(now - 48*3600000).toISOString();
-  assert.match(renderToStaticMarkup(createElement(ReviewReport,{publication:pub})),/更新遅延/);
-  assert.equal(pub.published_at,source.asOf);
+test('report status lasts through 36 hours from the snapshot while the original JST times remain visible', t => {
+  const asOf = '2026-12-30T14:34:00.000Z';
+  const published = '2026-12-30T15:08:00.000Z';
+  const pub = fixture();
+  const { snapshot, evaluation } = pub.payload;
+  pub.as_of = snapshot.asOf = asOf;
+  snapshot.periodStart = '2026-12-23T14:34:00.000Z';
+  pub.published_at = published;
+  const cutoff = Date.parse(asOf) + 36 * 3600000;
+  let clock = cutoff;
+  t.mock.method(Date, 'now', () => clock);
+  function header(preview = false) {
+    const html = renderToStaticMarkup(createElement(ReviewReport, { publication: pub, preview }));
+    const section = html.match(/<header\b[^>]*>(.*?)<\/header>/s)?.[1];
+    assert.ok(section);
+    return section.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  for (const [tier, status] of [[2, '更新済み'], [null, '評価保留']]) {
+    evaluation.decks[0].tier = tier;
+    for (clock of [cutoff - 1, cutoff, cutoff + 1]) {
+      const text = header();
+      assert.ok(text.includes('集計 2026/12/23 23:34 ～ 2026/12/30 23:34 JST'));
+      assert.ok(text.includes('2026/12/31 0:08 JST'));
+      assert.deepEqual(text.match(/更新済み|評価保留|更新遅延/g) ?? [], clock <= cutoff ? [status] : []);
+    }
+    clock = cutoff;
+    const preview = header(true);
+    assert.match(preview, /公開前プレビュー/);
+    assert.doesNotMatch(preview, /更新済み|評価保留|更新遅延|2026\/12\/31 0:08/);
+    assert.equal(pub.published_at, published);
+    assert.equal(snapshot.asOf, asOf);
+  }
 });
 
 test('matrix glyphs distinguish the stored judgment from a measured trend in both directions', () => {

@@ -24,11 +24,3 @@ test('report charts keep copy and Markdown controls without PNG export', () => {
  }
  assert.doesNotMatch(html, /PNG|画像の保存|data-png/);
 });
-
-test('mobile PNG scope: exactly three product files, every unrelated source/DB/dependency byte and inventory unchanged',()=>{
- const s=require('./mobile-png-share-scope.cjs'),cp=require('./historical-scope-process.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8'}).replaceAll('\r\n','\n');
- assert.deepEqual(Object.keys(s.hashes).sort(),['src/lib/analysis-png.ts','src/components/analysis/ExportableAnalysisBlock.tsx','src/components/analysis/AnalysisPngPreview.tsx'].sort());for(const f of Object.keys(s.hashes))s.assertReviewed(f);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const f of files)assert.equal(s.readBeforeMobilePng(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
-});

@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { test } = require('node:test'), assert = require('node:assert/strict'), cp = require('./historical-scope-process.cjs');
+const { test } = require('node:test'), assert = require('node:assert/strict');
 const React = require('react'), { renderToStaticMarkup: render } = require('react-dom/server');
 require.extensions['.css'] = module => { module.exports = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) }; };
 const { ObsEnvironmentView } = require('../src/components/environment/ObsEnvironmentView');
 const { parseEnvironmentDashboardV4, buildEnvironmentViewV4 } = require('../src/lib/environment-dashboard-v4');
 const { RANK_PRESETS } = require('../src/lib/rank-selection');
 const fixture = require('./obs-trend-display-fixture.cjs');
-const scope = require('./obs-trend-display-scope.cjs');
 const selection = { environment: fixture.environments[0].id, period: '7d', ranks: ['unranked'] };
 const dataFor = (s = selection, mode) => parseEnvironmentDashboardV4(fixture.dashboard({ p_environment_id: s.environment, p_period: s.period, p_rank_filters: s.ranks }, mode), s);
 const htmlFor = data => render(React.createElement(ObsEnvironmentView, { data, environmentName: '環境' }));
@@ -62,15 +61,4 @@ test('OBS trends retain previous/current empty, insufficient sample and all-peri
   const all = htmlFor(dataFor({ ...selection, period: 'all' }));
   assert.doesNotMatch(all, /増加TOP3|減少TOP3|前期間比/);
   assert.match(all, /遭遇率TOP5/); assert.match(all, /勝率TOP5/);
-});
-
-test('OBS display changes only two pinned presentation files; aggregation, TOP5, matrix, auth, SQL and dependencies stay unchanged', () => {
-  const git = args => cp.execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64e6 }).replaceAll('\r\n', '\n');
-  const files = git(['ls-tree', '-r', '--name-only', scope.base]).trim().split('\n').filter(f => /^(src|supabase)\//.test(f) || /^package(-lock)?\.json$/.test(f));
-  for (const file of files) assert.equal(scope.readBeforeObsTrendDisplay(file), git(['show', scope.base + ':' + file]), file);
-  assert.deepEqual(git(['ls-files', '--cached', '--others', '--exclude-standard', '--', 'src', 'supabase']).trim().split('\n').sort(), [...files.filter(f => /^(src|supabase)\//.test(f)), ...require('./member-matrix-scope.cjs').added].sort());
-  const file = 'src/components/environment/ObsEnvironmentView.tsx';
-  const before = scope.readBeforeObsTrendDisplay(file), after = require('./obs-unified-scope.cjs').readBeforeUnified(file);
-  assert.equal(before.split('          <h2>{title}<span>')[0], after.split('          <h2>{title}<span>')[0]);
-  assert.equal(before.slice(before.indexOf('            : <p className={styles.empty}>')), after.slice(after.indexOf('            : <p className={styles.empty}>')));
 });

@@ -102,12 +102,28 @@ async function run() {
     await verifyMatchActionsRefresh(context, origin);
     for (const width of [390, 1365]) {
       await page.setViewportSize({ width, height: 844 });
+      stage = 'home periods and unpublished review at ' + width;
+      await page.goto(origin + '/');
+      const periods = page.getByRole('region', { name: '自分の戦績' });
+      await periods.getByRole('button', { name: '環境全体', exact: true }).click();
+      await periods.getByRole('heading', { name: /この環境の戦績.*1戦/ }).waitFor();
+      assert.match((await periods.innerText()).replace(/\s/g, ''), /0勝1敗/);
+      await page.getByRole('link', { name: '対面ごとに比較する' }).click();
+      await page.locator('#personal-review').getByText(/まだ公開されていません/).waitFor();
+      assert.equal(new URL(page.url()).hash, '#personal-review');
+      await checkWidth(page);
       stage = 'analysis at ' + width;
       await page.goto(origin + '/analysis');
       await page.getByText(/対象登録戦績: 1件/).waitFor();
       await checkWidth(page);
       stage = 'directional matrix at ' + width;
       await page.goto(origin + '/matrix?scope=mine');
+      await page.getByRole('heading', { name: '自分の対面勝率表', exact: true }).waitFor();
+      const destination = new URL(page.url());
+      assert.equal(destination.pathname, '/analysis');
+      assert.equal(destination.hash, '#personal-matrix');
+      assert.equal(destination.searchParams.get('scope'), 'mine');
+      assert.equal(await page.getByRole('button', { name: /PNG/ }).count(), 0);
       const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /T05 A/ }) });
       await row.getByRole('cell', { name: /0%.*0勝\s*\/\s*1戦/ }).waitFor();
       const reverse = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /T05 B/ }) });
@@ -130,11 +146,14 @@ async function run() {
     await match.getByRole('button', { name: '戦績の操作', exact: true }).click();
     await dialog.getByRole('button', { name: '削除', exact: true }).click();
     await dialog.getByRole('button', { name: '削除する', exact: true }).click();
-    const empty = page.getByText('この環境の戦績はまだありません。', { exact: true });
+    // The period card and the recent list each show the empty message.
+    const empty = page.getByRole('region', { name: '自分の戦績' })
+      .getByText('この環境の戦績はまだありません。', { exact: true });
     await empty.waitFor();
     await page.reload();
     await empty.waitFor();
     assert.equal(await actions.count(), 0);
+    assert.equal(await page.getByRole('link', { name: '対面ごとに比較する' }).count(), 0);
     await page.goto(origin + '/analysis');
     await page.getByText(/対象登録戦績: 0件/).waitFor();
     stage = 'logout';

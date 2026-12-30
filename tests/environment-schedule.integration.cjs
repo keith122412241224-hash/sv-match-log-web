@@ -5,9 +5,8 @@ const {test}=require('node:test');
 const {randomUUID}=require('node:crypto');
 const {setup}=require('./match-mutations-db.cjs');
 require('./register.cjs');
-const {Client,types}=require(process.env.PG_MODULE||'pg');
-types.setTypeParser(1184,v=>new Date(v).toISOString());
-const db=new Client({host:'127.0.0.1',port:56322,user:'postgres',password:'postgres',database:'postgres',connectionTimeoutMillis:5000});
+// Load node-postgres only for the native test. The historical case runs offline.
+let db;
 const uuid=n=>'99999999-9999-4999-8999-'+String(n).padStart(12,'0');
 const user=uuid(1),deck=uuid(2),old=uuid(3),fresh=uuid(4),open=uuid(5),stopped=uuid(6),future=uuid(7);
 const result={localOnly:true,actions:[],dbWrites:[],admin:[]};
@@ -50,8 +49,11 @@ class Query{
  then(a,b){return this.execute().then(a,b);}
 }
 function loadActions(){
+ // The action imports the server by alias, the replay check by relative path.
+ const server=require.resolve('../src/lib/supabase/server');
+ const createSupabaseServerClient=async()=>({auth:{getUser:async()=>({data:{user:{id:user}}})},from:t=>new Query(t)});
+ require.cache[server]={id:server,filename:server,loaded:true,exports:{createSupabaseServerClient}};
  const load=Module._load;Module._load=function(name,...args){
- if(name==='@/lib/supabase/server')return {createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user:{id:user}}})},from:t=>new Query(t)})};
  if(name==='next/navigation')return {redirect:p=>{throw Error('REDIRECT:'+p);}};
  if(name==='next/cache')return {revalidatePath:()=>{}};
  return load.call(this,name,...args);
@@ -97,6 +99,9 @@ test('initial two migrations: 21 SQL period boundaries, JST switch, defaults and
 });
 
 test('current schema: native period enforcement, request replay, guest import and admin JST save',async()=>{
+ const {Client,types}=require(process.env.PG_MODULE||'pg');
+ types.setTypeParser(1184,v=>new Date(v).toISOString());
+ db=new Client({host:'127.0.0.1',port:56322,user:'postgres',password:'postgres',database:'postgres',connectionTimeoutMillis:5000});
  const {actions,admin}=loadActions();
  await db.connect();try{
   const versions=fs.readdirSync('supabase/migrations').filter(file=>file.endsWith('.sql')).sort().map(file=>file.split('_')[0]);

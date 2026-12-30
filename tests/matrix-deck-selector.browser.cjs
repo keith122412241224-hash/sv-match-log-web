@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Called by the actual Next -> localhost -> isolated PostgreSQL browser suite.
+// Legacy SQL suite and current /analysis share the selector controls. Scope current tables to the visible personal matrix.
 const assert=require('node:assert/strict'),path=require('node:path');
-const {SHADOWVERSE_CLASSES}=require('../src/lib/constants');
 const selector=page=>page.getByRole('region',{name:'表示するデッキ',exact:true});
 const outer=page=>selector(page).getByRole('button',{name:/^表示するデッキ/});
 // SSR and client remounts can reorder attributes and text markers without changing the DOM semantics.
@@ -15,6 +14,7 @@ function selectorDecks(h){
  return [...h.decks,...extra.map(([name,class_name],i)=>({id:h.uuid(900+i),name,class_name,is_active:true}))];
 }
 async function checkSelection(page,decks,ids){
+ const {SHADOWVERSE_CLASSES}=require('../src/lib/constants');
  const selected=new Set(ids),visible=decks.filter(d=>selected.has(d.id));
  assert.match(await outer(page).innerText(),new RegExp(`${visible.length} / ${decks.length}デッキを表示中`));
  const buttons=selector(page).locator('button[aria-pressed]');assert.equal(await buttons.count(),decks.length);
@@ -30,6 +30,7 @@ async function checkSelection(page,decks,ids){
  for(const name of classes){const members=decks.filter(d=>(SHADOWVERSE_CLASSES.includes(d.class_name)?d.class_name:'その他')===name);if(!members.length)continue;const region=selector(page).getByRole('region',{name:name+'のデッキ',exact:true,includeHidden:true});const count=members.filter(d=>selected.has(d.id)).length;assert.match(await region.locator('h3 button').textContent(),new RegExp(`（${count} / ${members.length}）`));assert.equal(await region.getByRole('button',{name:name+'を'+(count===members.length?'全解除':'全選択'),exact:true,includeHidden:true}).count(),1);}
 }
 async function exerciseSelector({page,decks,report,out,label,exportMatrix}){
+ const {SHADOWVERSE_CLASSES}=require('../src/lib/constants');
  const record=name=>(report.deckSelectorChecks??=[]).push(label+': '+name),all=decks.map(d=>d.id),calls=report.calls.length;
  const region=selector(page),toggle=outer(page);await page.setViewportSize({width:1152,height:1000});
  assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.equal(await region.getByRole('button',{name:'全表示',exact:true}).count(),0);await checkSelection(page,decks,all);
@@ -87,3 +88,45 @@ async function exerciseDeckUpdates({page,decks,report,h,setDecks,origin}){
  await page.reload({waitUntil:'networkidle'});assert.equal(await outer(page).getAttribute('aria-expanded'),'false');await checkSelection(page,next,next.map(d=>d.id));record('reload closes selector and retains initial all-selected behavior');
 }
 module.exports={openSelector,selectorDecks,exerciseSelector,exerciseDeckUpdates};
+
+// The current analysis page also mounts the hidden matchup list. Exercise
+// both axes of the visible table and ensure all of these operations are local.
+module.exports.exercisePersonalSelector = async function (page, decks, calls) {
+  const region = selector(page), toggle = outer(page), area = page.locator('#personal-matrix');
+  const table = area.locator('table:visible');
+  const count = () => calls.filter(name => name.startsWith('get_analysis_aggregates')).length;
+  const initial = count();
+  async function axes(expected) {
+    const labels = expected.map(d => d.name);
+    assert.ok((await toggle.innerText()).includes(labels.length + ' / ' + decks.length + 'デッキを表示中'));
+    assert.equal(await area.getByRole('button', { name: /PNG/ }).count(), 0);
+    if (!labels.length) {
+      await area.getByText('表示するデッキが選択されていません。').waitFor();
+      assert.equal(await table.count(), 0);
+      return;
+    }
+    assert.deepEqual((await table.locator('thead th').allTextContents()).slice(1), labels);
+    assert.deepEqual(await table.locator('tbody th').allTextContents(), labels);
+    assert.equal(await table.locator('tbody td').count(), labels.length ** 2);
+  }
+  await axes(decks);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await toggle.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await toggle.press('Space');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await openSelector(page);
+  const target = decks.find(d => d.class_name === 'ウィッチ');
+  await region.locator('button[aria-pressed]').filter({ hasText: target.name }).click();
+  await axes(decks.filter(d => d.id !== target.id));
+  await region.getByRole('button', { name: 'ウィッチを全選択' }).click();
+  await axes(decks);
+  await region.getByRole('button', { name: '全非表示', exact: true }).click();
+  await axes([]);
+  await region.getByRole('button', { name: 'ウィッチを全選択' }).click();
+  await axes(decks.filter(d => d.class_name === 'ウィッチ'));
+  await region.getByRole('button', { name: '全表示', exact: true }).click();
+  await toggle.click();
+  await axes(decks);
+  assert.equal(count(), initial, 'no extra aggregates for local display selection');
+};

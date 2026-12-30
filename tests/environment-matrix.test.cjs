@@ -4,14 +4,6 @@ const React = require('react'), { renderToStaticMarkup: render } = require('reac
 const { buildEnvironmentMatrix: build } = require('../src/lib/environment-matrix');
 const { buildWinRateMatrixFromAggregates: personal } = require('../src/lib/matchup-aggregates');
 const { MatchupMatrix } = require('../src/components/MatchupMatrix');
-// The two historical snapshots predate the site rename and had a PNG download button.
-// Keep every other byte of the guest table and its controls under comparison.
-const guestBaseline = html => html.replace('>SV Match Log Web</div>', '>SV Match Log</div>')
-  .replace(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?PNG保存<\/button>/, '');
-// The old renderer imports modules removed with the export feature. Its static
-// rendering never calls into them. Strip only these imports from the fixture.
-const guestSource = source => source.replace(/^import [^\n]+ from "@\/(?:components\/PngSharePreview|lib\/matrix-png)";$/gm, '');
-const { beforeDensity } = require('./matrix-density-render.cjs');
 const decks = ['a','b','c'].map(id => ({ id, name: id.toUpperCase(), class_name: 'エルフ' }));
 const group = (a,b,total,wins) => ({ myDeckId:a, opponentDeckId:b, total,wins });
 const payload = groups => ({ version:1, totalMatches:groups.reduce((sum,g)=>sum+g.total,0), groups });
@@ -73,29 +65,39 @@ test('personal and guest tables keep deck selection, empty cells and mirror coun
   }
 });
 
-test('guest controls and mirror cells match the historical table except for export and branding',()=>{
-  const cp=require('node:child_process'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
-  const file='src/components/MatchupMatrix.tsx',filename=path.resolve(file),baseline=new Module(filename,module);
-  baseline.filename=filename;baseline.paths=module.paths;
-  baseline._compile(ts.transpileModule(guestSource(cp.execFileSync('git',['show','bdbeafc:'+file],{encoding:'utf8'})),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
-  for(const title of ['対面勝率表','ゲスト対面勝率表'])for(const wins of [0,4,5,9,10,11,12,13,20]) {
-    const props={rows:personal(payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]),decks,decks),opponentDecks:decks,title,createdAtLabel:'2026/11/16'};
-    assert.equal(beforeDensity(render(React.createElement(MatchupMatrix,props))),guestBaseline(render(React.createElement(baseline.exports.MatchupMatrix,props))));
+test('guest controls preserve the full grid, directional totals, mirror rates and legend boundaries', () => {
+  const colors = [
+    [0,'red-700'], [4,'red-700'], [5,'red-700'], [7,'red-700'], [8,'amber-100'],
+    [9,'slate-100'], [10,'emerald-100'], [11,'emerald-100'], [12,'emerald-700'], [13,'emerald-700'], [20,'emerald-700']
+  ];
+  for (const title of ['対面勝率表','ゲスト対面勝率表']) for (const [wins,color] of colors) {
+    const data = payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]);
+    const props = {rows:personal(data,decks,decks),opponentDecks:decks,title,createdAtLabel:'2026/11/16'};
+    const html = render(React.createElement(MatchupMatrix,props));
+    const text = html.replace(/<[^>]*>/g,'');
+    for (const label of [title,'SV Match Log','3 / 3デッキを表示中','全表示','全非表示','60%以上 有利',
+      '50-59% 微有利','45-49% 五分','40-44% 微不利','39%以下 不利']) assert.ok(text.includes(label),label);
+    assert.doesNotMatch(html,/PNG保存|download=|参考値|SV Match Log Web/);
+    assert.equal((html.match(/<button[^>]*aria-pressed="true"/g) ?? []).length,3);
+    const cells = [...html.matchAll(/<td class="([^"]+)"[^>]*>(.*?)<\/td>/gs)];
+    const label = `${wins * 5}%${wins}勝 / 20戦`;
+    assert.deepEqual(cells.map(cell => cell[2].replace(/<[^>]*>/g,'')), [
+      label,label,'未対戦','100%1勝 / 1戦','未対戦','未対戦','未対戦','未対戦','未対戦'
+    ]);
+    for (const index of [0,1]) assert.ok(cells[index][1].split(' ').includes('bg-' + color),color);
+    assert.match(cells[3][1],/bg-emerald-700/);
   }
 });
 
-test('optional header stays hidden without changing legacy guest values',()=>{
-  const cp=require('node:child_process'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
-  const file='src/components/MatchupMatrix.tsx',filename=path.resolve(file),baseline=new Module(filename,module);
-  baseline.filename=filename;baseline.paths=module.paths;
-  baseline._compile(ts.transpileModule(guestSource(cp.execFileSync('git',['show','d2421c0:'+file],{encoding:'utf8'})),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
-  for(const wins of [0,4,5,9,10,11,12,13,20]) {
-    const data=payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]);
-    const props={rows:personal(data,decks,decks),opponentDecks:decks,environmentName:'変動する環境名',createdAtLabel:'2030/12/31',populationLabel:`対象登録戦績: ${data.totalMatches}件`};
-    const before=guestBaseline(render(React.createElement(baseline.exports.MatchupMatrix,props)));
-    const after=render(React.createElement(MatchupMatrix,{...props,showSupplementaryInfo:false}));
-    const expected=before.replace(/<header\b[\s\S]*?<\/header>/,header=>header.replace(/<p\b[^>]*>[\s\S]*?<\/p>/g,''));
-    assert.equal(beforeDensity(after),expected,'legacy controls and display remain exact');
+test('hiding supplementary guest metadata changes only the header and leaves all matrix values intact', () => {
+  for (const wins of [0,4,5,9,10,11,12,13,20]) {
+    const data = payload([group('a','a',20,wins),group('a','b',20,wins),group('b','a',1,1)]);
+    const props = {rows:personal(data,decks,decks),opponentDecks:decks,environmentName:'変動する環境名',createdAtLabel:'2030/12/31',populationLabel:`対象登録戦績: ${data.totalMatches}件`};
+    const before = render(React.createElement(MatchupMatrix,props));
+    const after = render(React.createElement(MatchupMatrix,{...props,showSupplementaryInfo:false}));
+    assert.match(before,/対象登録戦績: 41件.*変動する環境名 \/ 作成日 2030\/12\/31/s);
+    const expected = before.replace(/<header\b[\s\S]*?<\/header>/,header=>header.replace(/<p\b[^>]*>[\s\S]*?<\/p>/g,''));
+    assert.equal(after,expected);
     assert.doesNotMatch(after,/変動する環境名|2030\/12\/31|対象登録戦績|登録戦績ベース|作成日/);
     assert.match(after,/>対面勝率表<\/h2>/);
   }

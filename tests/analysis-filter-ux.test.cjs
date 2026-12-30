@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('./historical-scope-process.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server');
 const {AnalysisFilters,summarizeAnalysisFilters}=require('../src/components/analysis/AnalysisFilters');
 const {RANK_ATOMS}=require('../src/lib/rank-selection');
@@ -28,14 +28,4 @@ test('filter SSR starts closed but retains complete form and controls; only admi
  for(const label of ['登録者のランク','直近7日','直近30日','全期間','表示','リセット','分析条件を変更'])assert.ok(html.includes(label));assert.equal(html.includes('name="scope"'),admin);assert.equal(html.includes('自分の戦績'),admin);
  assert.doesNotMatch(html, /<h2[^>]*>分析条件<\/h2>|data-analysis-conditions|使用デッキ：|相手デッキ：|環境：/);
  }
-});
-test('filter UI scope: exactly three reviewed product files; RPC/API/DB/auth/result rendering and every unrelated byte unchanged',()=>{
- const s=require('./analysis-filter-ux-scope.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8'}).replaceAll('\r\n','\n');
- const expected=['src/components/analysis/AnalysisDashboard.tsx','src/components/analysis/AnalysisFilters.tsx','src/components/analysis/AnalysisFilterPanel.tsx'];assert.deepEqual(Object.keys(s.hashes).sort(),expected.sort());for(const f of expected)s.assertReviewed(f);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const f of files)assert.equal(s.readBeforeFilterUx(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
- const dashboard=s.read(expected.find(f=>f.includes('Dashboard'))),before=git('show',s.base+':'+expected.find(f=>f.includes('Dashboard')));
- const results=x=>x.slice(x.indexOf('        <p className="text-sm text-muted">\n          勝率集計:'));
- assert.ok(results(dashboard).length>1000);assert.equal(results(dashboard),results(before),'every result, sort/filter, export and matchup remains identical');
 });

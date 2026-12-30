@@ -29,10 +29,18 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await sleep
  await admin.query('set role postgres');global.normalTestDb={query:(...a)=>admin.query(...a),exec:s=>admin.query(s),close:async()=>{}};
  const adapter=path.join(out,'pg-adapter.cjs');fs.writeFileSync(adapter,'exports.PGlite={create:async()=>global.normalTestDb};');process.env.PGLITE_MODULE=adapter;
  const {setup,ids}=require('./match-mutations-db.cjs');
- let securityBefore;
+ let securityBefore,securityAfter;
  const security=async()=> (await admin.query("select c.relname,c.relacl::text,c.relrowsecurity,(select jsonb_agg(to_jsonb(p) order by policyname) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) policies from pg_class c where c.oid in ('public.matches'::regclass,'public.environments'::regclass) order by c.relname")).rows;
- await setup({beforeMigration:async(_,f)=>{if(f===migration)securityBefore=await security();}});
- assert.deepEqual(await security(),securityBefore);report.checks.push('new migration preserves matches/environment RLS and GRANT');
+ // Compare the request-ID migration at its own boundary. Subsequent hardening
+ // intentionally revokes TRUNCATE and must still be in force on the final schema.
+ await setup({
+  beforeMigration:async(_,f)=>{if(f===migration)securityBefore=await security();},
+  afterMigration:async(_,f)=>{if(f===migration)securityAfter=await security();}
+ });
+ assert.equal(securityBefore.length,2);
+ assert.deepEqual(securityAfter,securityBefore);
+ assert.equal((await admin.query("select has_table_privilege('authenticated','public.matches','truncate') as allowed")).rows[0].allowed,false);
+ report.checks.push('request-ID migration preserves matches/environment RLS and GRANT; final schema denies TRUNCATE');
  await admin.query("create role authenticator login noinherit; grant anon,authenticated to authenticator; grant usage on schema public to anon,authenticated;");
  await admin.query("create or replace function auth.uid() returns uuid language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$");
  const assume=async(c,u=ids.a)=>{await c.query('reset role');await c.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[u||'',JSON.stringify(u?{sub:u,is_anonymous:false}:{})]);await c.query('set role '+(u?'authenticated':'anon'));};
@@ -64,7 +72,10 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await sleep
   if(!isWrite&&fault.read)return new Response(JSON.stringify({message:'injected read error'}),{status:400});
   const response=await nativeFetch(target,options);if(isWrite&&fault.lost){fault.lost=false;throw Error('response lost after COMMIT');}return response;
  }}});c.auth.getUser=async()=>({data:{user:u?{id:u,is_anonymous:false}:null}});return c;};
- Module._load=function(name,...args){if(name==='@/lib/supabase/server')return{createSupabaseServerClient:async()=>sessions.getStore()};if(name==='next/cache')return{revalidatePath:p=>invalidated.push(p)};if(name==='next/navigation')return{redirect:p=>{throw Error('redirect:'+p);}};return load.call(this,name,...args);};
+ // Use the same loopback session for action and replay lookups via either import path.
+ const server=require.resolve('../src/lib/supabase/server');
+ require.cache[server]={id:server,filename:server,loaded:true,exports:{createSupabaseServerClient:async()=>sessions.getStore()}};
+ Module._load=function(name,...args){if(name==='next/cache')return{revalidatePath:p=>invalidated.push(p)};if(name==='next/navigation')return{redirect:p=>{throw Error('redirect:'+p);}};return load.call(this,name,...args);};
  const actions=require('../src/app/actions.ts'),a=sdk(),b=sdk(ids.b);
  const form=(id,extra={})=>{const f=new FormData();for(const[k,v]of Object.entries({request_id:id,environment_id:ids.env,my_archetype_id:ids.arch,opponent_archetype_id:ids.arch,result:'lose',turn_order:'first',...extra}))f.set(k,v);return f;};
  const save=(f,client=a)=>sessions.run(client,()=>actions.createMatchInline(f));

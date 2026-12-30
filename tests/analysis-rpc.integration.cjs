@@ -26,7 +26,7 @@ async function identity(id=OWNER, role='authenticated') {
   await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[id||'',JSON.stringify({sub:id,is_anonymous:false})]); await db.exec(`set role ${role}`); user=id;
 }
 async function seed(records) {
-  await db.exec('reset role; truncate public.matches');
+  await db.exec('reset role; truncate public.match_builds, public.matches');
   await db.query(`insert into public.matches (id,user_id,environment_id,my_deck_id,opponent_deck_id,my_archetype_id,opponent_archetype_id,turn_order,result,played_at)
     select id,user_id,environment_id,my_deck_id,opponent_deck_id,my_archetype_id,opponent_archetype_id,turn_order,result,played_at
     from jsonb_to_recordset($1::jsonb) as r(id uuid,user_id uuid,environment_id uuid,my_deck_id uuid,opponent_deck_id uuid,
@@ -212,7 +212,7 @@ test('current Analysis page props match independent row oracle, scope and query 
   await db.exec('reset role;begin;update public.deck_archetypes set is_active=false');
   try{await comparePage('no-active-archetypes-legacy-fallback',{myDeck:LA},OWNER);}
   finally{await db.exec('reset role;rollback');}
-  await db.exec('reset role;begin;truncate public.matches;delete from public.environments');
+  await db.exec('reset role;begin;truncate public.match_builds, public.matches;delete from public.environments');
   try{await comparePage('no-environments',{},OWNER);}finally{await db.exec('reset role;rollback');}
 });
 test('real RLS, grants, no identity, forged all scope, admin revocation and stricter policy',async()=>{

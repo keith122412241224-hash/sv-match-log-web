@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const legacy=require('./fixtures/weekly-report-e430a56');
+const legacy=require('./period-report-oracle.cjs');
 const current=require('../src/lib/weekly-report');
 const {parsePeriodReportAggregates}=require('../src/lib/period-report-aggregates');
 const {periodCounts}=require('./period-report-fixture.cjs');
