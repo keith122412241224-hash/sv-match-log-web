@@ -9,7 +9,7 @@ exports.verifyFixedEnvironment = async ({ page, origin, output, db, ids, until, 
   const go = () => page.goto(origin + '/matches', { waitUntil: 'networkidle' });
   const value = () => page.locator('input[name=environment_id]').inputValue();
   const save = () => page.getByRole('button', { name: '保存して続ける', exact: true }).click();
-  const recover = async () => { await page.getByRole('button', { name: '保存状態を確認して再試行', exact: true }).click(); await until(async () => !await pending()); };
+  const recover = async () => { await page.getByRole('button', { name: '保存状態を確認', exact: true }).click(); await until(async () => !await pending()); };
   const shots = path.join(output, 'fixed-environment'); fs.mkdirSync(shots, { recursive: true });
   await go();
   await page.evaluate(({ env2, arch2, a }) => {
@@ -70,8 +70,7 @@ exports.verifyFixedEnvironment = async ({ page, origin, output, db, ids, until, 
   const beforeClosed = await rows(); await save();
   await page.getByRole('alert').filter({ hasText: 'この環境は戦績入力を停止しています' }).waitFor();
   assert.deepEqual(await rows(), beforeClosed);
-  // No row was committed for this injected rejection; only the test tab's pending fixture is cleared.
-  await page.evaluate(k => sessionStorage.removeItem(k), pendingKey);
+  assert.equal(await pending(), null);
   await go(); assert.equal(await page.locator('input[name=environment_id]').count(), 0);
   await page.getByText('入力できる環境がありません', { exact: true }).waitFor();
   // A known scheduled boundary updates automatically, with no page refresh or extra RPC.
@@ -84,7 +83,8 @@ exports.verifyFixedEnvironment = async ({ page, origin, output, db, ids, until, 
   assert.equal(calls.length, beforeBoundary, 'known schedule changes do not fetch again');
   await sql('update public.environments set allow_match_input=true,match_input_start_at=null,match_input_end_at=null');
   environmentFault.read = true; await go();
-  await page.getByText('環境がまだありません', { exact: true }).waitFor();
+  await page.getByRole('alert').filter({ hasText: '環境一覧を取得できませんでした' }).waitFor();
+  await page.getByRole('button', { name: '再読み込み', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=environment_id]').count(), 0);
   assert.equal(await page.getByRole('button', { name: '保存して続ける', exact: true }).count(), 0);
   environmentFault.read = false;

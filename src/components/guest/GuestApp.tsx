@@ -15,7 +15,7 @@ import { QuickMatchForm } from "@/components/matches/QuickMatchForm";
 import type { GuestMatchDraft } from "@/components/matches/QuickMatchForm";
 import { StatCard } from "@/components/StatCard";
 import { buildDeckAnalysisSummaries, buildWinRateMatrix, summarizeMatches } from "@/lib/analytics";
-import { type StoredGuestMatch } from "@/lib/guest-storage";
+import { withGuestWrite, type StoredGuestMatch } from "@/lib/guest-storage";
 import { formatPercent } from "@/lib/utils";
 import type { Deck, DeckArchetype, Environment, Match } from "@/types/database";
 
@@ -38,11 +38,13 @@ export function GuestApp({
   const [storageError, setStorageError] = useState("");
 
   useEffect(() => {
-    try {
-      setMatches(loadIdentifiedGuestMatches(window.localStorage).map(toGuestMatch));
-    } catch {
-      setStorageError("端末の戦績を読み込めません。既存データは削除していません。保存設定とデータ形式を確認してください。");
-    }
+    let active = true;
+    withGuestWrite(() => loadIdentifiedGuestMatches(window.localStorage))
+      .then(rows => { if (active) setMatches(rows.map(toGuestMatch)); })
+      .catch(() => {
+        if (active) setStorageError("端末の戦績を読み込めません。既存データは削除していません。保存設定とデータ形式を確認してください。");
+      });
+    return () => { active = false; };
   }, []);
 
   const guestDecks = useMemo<Deck[]>(
@@ -64,7 +66,7 @@ export function GuestApp({
   const deckSummaries = useMemo(() => buildDeckAnalysisSummaries(matches, guestDecks), [guestDecks, matches]);
   const canInput = archetypes.length > 0 && environments.length > 0;
 
-  function addGuestMatch(draft: GuestMatchDraft) {
+  async function addGuestMatch(draft: GuestMatchDraft) {
     try {
       const createdAt = new Date().toISOString();
       const nextMatch: Match = {
@@ -73,7 +75,7 @@ export function GuestApp({
       };
       // Read immediately before saving so another tab's additions and unknown
       // fields survive. Update React state only after persistence succeeds.
-      const next = appendGuestMatch(window.localStorage, toStoredGuestMatch(nextMatch));
+      const next = await withGuestWrite(() => appendGuestMatch(window.localStorage, toStoredGuestMatch(nextMatch)));
       setMatches(next.map(toGuestMatch));
       setSavedCount(count => count + 1);
       setStorageError("");
@@ -85,13 +87,13 @@ export function GuestApp({
     }
   }
 
-  function changeGuestMatch(id: string, draft?: GuestMatchDraft) {
+  async function changeGuestMatch(id: string, draft?: GuestMatchDraft) {
     try {
       // ScheduledGuestApp has already filtered these with server-derived time.
       if (draft && !environments.some(row => row.id === draft.environment_id)) {
         return { ok: false, message: "この環境は現在戦績を入力できません。" };
       }
-      const next = mutateGuestMatch(window.localStorage, id, draft);
+      const next = await withGuestWrite(() => mutateGuestMatch(window.localStorage, id, draft));
       setMatches(next.map(toGuestMatch));
       setStorageError("");
       return { ok: true };

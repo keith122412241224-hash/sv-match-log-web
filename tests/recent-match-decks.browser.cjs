@@ -52,13 +52,15 @@ exports.verifyRecentDecks = async ({ page, origin, output, db, ids, checks, idle
   await choose(page,'使用デッキ','デッキC','ドラゴン');
   normalFault.failWrite = true;
   await button('保存して続ける').click();
-  const retry = button('保存状態を確認して再試行');
+  const retry = button('保存状態を確認');
   await retry.waitFor();
   assert.deepEqual((await history()).ids,[ids.arch2]);
   normalFault.failWrite = false;
   normalFault.loseReply = true;
-  const lostReply = page.waitForResponse(r => r.request().headers()['next-action'] && r.request().method() === 'POST');
   await retry.click();
+  await button('この内容で再送').waitFor();
+  const lostReply = page.waitForResponse(r => r.request().headers()['next-action'] && r.request().method() === 'POST');
+  await button('この内容で再送').click();
   await lostReply;
   await retry.waitFor();
   assert.deepEqual((await history()).ids,[ids.arch2]);
@@ -128,7 +130,7 @@ exports.verifyRecentDecks = async ({ page, origin, output, db, ids, checks, idle
     await tab.goto(origin+'/matches',{waitUntil:'networkidle'});
     await tab.evaluate(([k,v])=>sessionStorage.setItem(k,v),[pendingKey,pending]);
     await tab.reload({waitUntil:'networkidle'});
-    await tab.getByRole('button',{name:'保存状態を確認して再試行'}).click();
+    await tab.getByRole('button',{name:'保存状態を確認'}).click();
     await tab.getByRole('button',{name:'修正する'}).waitFor();
     assert.deepEqual((await history()).ids,[ids.arch]);
     await choose(tab,'使用デッキ','デッキB','ロイヤル');

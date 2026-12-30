@@ -3,6 +3,13 @@ import type { Match } from "@/types/database";
 
 export const GUEST_MATCHES_STORAGE_KEY = "svml:guest-matches:v1";
 
+// All tabs serialize read-modify-write operations. Never hold this lock over a
+// network request or confirmation dialog: guests can still record another game.
+export async function withGuestWrite<T>(change: () => T): Promise<T> {
+  const locks = window.navigator?.locks;
+  return locks ? locks.request(GUEST_MATCHES_STORAGE_KEY, change) : change();
+}
+
 export type StoredGuestMatch = Pick<
   Match,
   | "environment_id"

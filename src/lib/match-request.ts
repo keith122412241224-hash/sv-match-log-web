@@ -1,6 +1,9 @@
 import type { Database } from "@/types/database";
 import type { MatchRank } from "@/lib/match-rank";
 
+// This is a guard against an account change in a different tab, never a source of ownership.
+export type MatchSubmissionIntent = { expectedUserId: string; mode: "save" | "check" };
+
 export const MATCH_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Compare submitted fields, not server timestamps or compatibility deck IDs

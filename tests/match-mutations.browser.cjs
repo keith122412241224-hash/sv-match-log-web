@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const { spawn } = require('node:child_process'), assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { setup, ids, quote } = require('./match-mutations-db.cjs');
-const origin = 'http://localhost:3268', output = path.resolve(process.env.MATCH_MUTATIONS_OUTPUT || 'build/match-mutations');
+const origin = 'http://127.0.0.1:3268', output = path.resolve(process.env.MATCH_MUTATIONS_OUTPUT || 'build/match-mutations');
 const apiPort = Number(process.env.MATCH_API_PORT || 54329), apiOrigin = 'http://127.0.0.1:' + apiPort;
 const user = { id: ids.a, aud: 'authenticated', role: 'authenticated', is_anonymous: false, email: 'local@example.test', app_metadata: {}, user_metadata: {} };
 const errors = [], warnings = [], pageerrors = [], calls = [], checks = [];
@@ -88,7 +88,7 @@ async function until(fn) { for (let i = 0; i < 100; i++) { if (await fn()) retur
   });
   await new Promise(r => api.listen(apiPort, '127.0.0.1', r));
   const log = fs.openSync(path.join(output, 'server.log'), 'w');
-  const app = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-p', '3268'], { windowsHide: true, stdio: ['ignore', log, log], env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: apiOrigin, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-public-key', OPENAI_API_KEY: '' } });
+  const app = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', '3268'], { windowsHide: true, stdio: ['ignore', log, log], env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: apiOrigin, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-public-key', OPENAI_API_KEY: '' } });
   let browser;
   try {
     await until(async () => { try { return (await fetch(origin + '/privacy')).ok; } catch { return false; } });

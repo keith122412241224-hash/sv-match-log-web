@@ -1,3 +1,4 @@
+import { MatchEnvironmentNotice } from "@/components/MatchEnvironmentNotice";
 import { getMemberDeckState } from "@/lib/member-decks-server";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/EmptyState";
@@ -13,11 +14,14 @@ export default async function MatchesPage({
   const [decks, archetypes, allEnvironments, params, user, memberDecks] = await Promise.all([
     getDecks(),
     getActiveArchetypes(),
-    getEnvironments(),
+    getEnvironments("strict"),
     searchParams,
     getCurrentUser(),
     getMemberDeckState(false)
   ]);
+  if (!allEnvironments) {
+    return <AppShell navigationPrefetch={false}><MatchEnvironmentNotice title="戦績入力" /></AppShell>;
+  }
   const selectedDeck = archetypes.find(deck => deck.id === params.deck)?.id;
   const serverNow = Date.now();
   const hasDecks = decks.length > 0 || archetypes.length > 0;

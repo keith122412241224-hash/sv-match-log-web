@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isDeckUuid } from "@/lib/member-decks";
 import { getMemberDeckState, readMatchBuild } from "@/lib/member-decks-server";
-import { MATCH_REQUEST_ID, matchesRequest } from "@/lib/match-request";
+import { MATCH_REQUEST_ID, matchesRequest, type MatchSubmissionIntent } from "@/lib/match-request";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { authSiteOrigin } from "@/lib/auth-config";
@@ -18,7 +18,7 @@ type CreateMatchResult = {
   matchId?: string;
   savedAt?: string;
   message?: string;
-  status?: "inserted" | "replayed" | "conflict" | "error";
+  status?: "inserted" | "replayed" | "conflict" | "error" | "rejected" | "missing";
 };
 
 export async function signInWithPassword(formData: FormData) {
@@ -175,9 +175,9 @@ export async function createMatch(formData: FormData) {
   redirect("/");
 }
 
-export async function createMatchInline(formData: FormData): Promise<CreateMatchResult> {
+export async function createMatchInline(formData: FormData, intent?: MatchSubmissionIntent): Promise<CreateMatchResult> {
   // Preserve the existing home-save cache invalidation before client navigation.
-  return saveMatchFromForm(formData, { revalidate: formData.get("next_action") === "home" });
+  return saveMatchFromForm(formData, { revalidate: formData.get("next_action") === "home", intent });
 }
 
 export async function getMatchForEdit(id: string): Promise<{ data?: MatchEditData; message?: string }> {
@@ -448,7 +448,7 @@ async function requireAdminClient() {
 
 async function saveMatchFromForm(
   formData: FormData,
-  { revalidate, matchId }: { revalidate: boolean; matchId?: string }
+  { revalidate, matchId, intent }: { revalidate: boolean; matchId?: string; intent?: MatchSubmissionIntent }
 ): Promise<CreateMatchResult> {
   const supabase = await createSupabaseServerClient();
   const {
@@ -467,6 +467,15 @@ async function saveMatchFromForm(
     redirect("/login");
   }
 
+  if (intent && intent.expectedUserId !== user.id) {
+    return { ok: false, status: "error", message: "ログイン中のアカウントが変わりました。元のアカウントで保存状態を確認してください。" };
+  }
+  // A rejected new entry can be corrected in the form. Unknown outcomes
+  // (including reads during recovery) must retain the original request ID.
+  const rejectEntry = (message: string): CreateMatchResult => matchId !== undefined
+    ? { ok: false, message }
+    : { ok: false, status: "rejected", message };
+
   // Read through the user's session and restrict explicitly, including admins.
   // Never accept ownership, creation time or other system fields from the form.
   const existing = matchId !== undefined ? await supabase.from("matches").select("*")
@@ -476,7 +485,7 @@ async function saveMatchFromForm(
   }
 
   if (!environmentId || !["first", "second"].includes(turnOrder) || !["win", "lose"].includes(result)) {
-    return { ok: false, message: "入力内容を確認してください。" };
+    return rejectEntry("入力内容を確認してください。");
   }
 
   const rank = validateMatchRank({
@@ -484,11 +493,11 @@ async function saveMatchFromForm(
     master_group: formData.get("master_group"),
     grandmaster_rating: formData.get("grandmaster_rating")
   });
-  if (!rank.ok) return { ok: false, message: rank.message };
+  if (!rank.ok) return rejectEntry(rank.message);
 
   const buildId = String(formData.get("my_build_id") ?? "").toLowerCase();
   if (buildId && (!myArchetypeId || !isDeckUuid(buildId) || user.is_anonymous !== false)) {
-    return { ok: false, message: "使用デッキと構築を確認してください。" };
+    return rejectEntry("使用デッキと構築を確認してください。");
   }
   const requestId = String(formData.get("request_id") ?? "").toLowerCase();
   if (!existing && !MATCH_REQUEST_ID.test(requestId)) {
@@ -513,11 +522,17 @@ async function saveMatchFromForm(
     const prior = await readRequest();
     if (prior.error) return { ok: false, status: "error", message: "保存状態を確認できませんでした。同じ入力で再試行してください。" };
     if (prior.data) return acknowledge(prior.data);
+    // Deleted and never committed are indistinguishable. A check must not
+    // even create compatibility decks. Only a separate explicit save may write.
+    if (intent && intent.mode !== "save") return {
+      ok: false, status: "missing", message: "登録が見つかりません。未保存か、保存後に削除された可能性があります。"
+    };
   }
 
-  if (!(await isEnvironmentInputEnabled(supabase, environmentId))) {
-    return { ok: false, message: "この環境は戦績入力を停止しています。" };
-  }
+  const unavailable = { ok: false, status: "error" as const, message: "入力可能な環境を確認できませんでした。保存状態を確認してください。" };
+  const open = await isEnvironmentInputEnabled(supabase, environmentId);
+  if (open == null) return unavailable;
+  if (!open) return rejectEntry("この環境は戦績入力を停止しています。");
 
   const archetypeDecks = await ensureCompatDecksForSelectedArchetypes(
     supabase,
@@ -525,6 +540,8 @@ async function saveMatchFromForm(
     [myArchetypeId, opponentArchetypeId].filter(id => Boolean(id)
       && id !== existing?.data?.my_archetype_id && id !== existing?.data?.opponent_archetype_id)
   );
+
+  if (!archetypeDecks) return { ok: false, status: "error", message: "デッキ情報を取得できませんでした。保存状態を確認してください。" };
 
   // Previously selected inactive archetypes can be retained, without creating decks.
   for (const [archetypeId, deckId] of [[existing?.data?.my_archetype_id, existing?.data?.my_deck_id],
@@ -547,12 +564,12 @@ async function saveMatchFromForm(
   }
 
   if (!myDeckId || !opponentDeckId) {
-    return { ok: false, message: "デッキ情報を保存できませんでした。" };
+    return rejectEntry("デッキ情報を保存できませんでした。");
   }
 
-  if (!(await isEnvironmentInputEnabled(supabase, environmentId))) {
-    return { ok: false, message: "この環境は現在戦績を入力できません。入力画面を更新してください。" };
-  }
+  const stillOpen = await isEnvironmentInputEnabled(supabase, environmentId);
+  if (stillOpen == null) return unavailable;
+  if (!stillOpen) return rejectEntry("この環境は現在戦績を入力できません。入力画面を更新してください。");
 
   const values = {
     ...rank.value,
@@ -582,6 +599,9 @@ async function saveMatchFromForm(
     const message = buildId && (error.code === "23503" || error.code === "23514")
       ? "使用デッキと構築が一致しません。デッキ管理で構築を確認してください。"
       : error.message;
+    // A constraint violation or a trigger exception (e.g. input closed
+    // during INSERT) rolls back the transaction. Transport errors may follow COMMIT.
+    if (["23503", "23514", "P0001"].includes(error.code)) return rejectEntry(message);
     return { ok: false, ...(!existing ? { status: "error" as const } : {}), message };
   }
   if (existing && !response.data) return { ok: false, message: "戦績が見つからないか、操作する権限がありません。" };
@@ -618,12 +638,13 @@ async function ensureCompatDecksForSelectedArchetypes(
     return deckIdsByArchetypeId;
   }
 
-  const { data: archetypes } = await supabase
+  const { data: archetypes, error: archetypesError } = await supabase
     .from("deck_archetypes")
     .select("id, name, class_name")
     .in("id", uniqueArchetypeIds)
     .eq("is_active", true);
 
+  if (archetypesError) return null;
   if (!archetypes || archetypes.length !== uniqueArchetypeIds.length) {
     return deckIdsByArchetypeId;
   }
@@ -641,7 +662,7 @@ async function ensureCompatDecksForSelectedArchetypes(
     { onConflict: "user_id,deck_type,name", ignoreDuplicates: true }
   );
 
-  const { data: decks } = await supabase
+  const { data: decks, error: decksError } = await supabase
     .from("decks")
     .select("id, name, class_name")
     .eq("user_id", userId)
@@ -651,6 +672,7 @@ async function ensureCompatDecksForSelectedArchetypes(
       archetypes.map((archetype) => archetype.name)
     );
 
+  if (decksError) return null;
   const decksByName = new Map((decks ?? []).map((deck) => [deck.name, deck]));
 
   for (const archetype of archetypes) {
@@ -667,13 +689,13 @@ async function isEnvironmentInputEnabled(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   environmentId: string
 ) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("environments")
     .select("allow_match_input, match_input_start_at, match_input_end_at")
     .eq("id", environmentId)
     .maybeSingle();
 
-  return data != null && isInputOpen(data);
+  return error ? null : data != null && isInputOpen(data);
 }
 
 function revalidateMatchDerivedPaths() {

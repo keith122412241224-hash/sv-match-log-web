@@ -126,3 +126,82 @@ test('member match actions persist and replay private builds while keeping histo
   const count = await db.query('select count(*)::int as n from public.matches where user_id=$1', [ids.a]);
   assert.equal(count.rows[0].n, 3); // Seed + unassigned + legacy; all rejected writes rolled back.
 });
+
+test('member recovery checks never recreate deleted matches or overwrite edits, and rejections unlock correction', async t => {
+  const { db, claim, Query } = await setup();
+  t.after(() => db.close());
+  const client = memberClient(db, Query);
+  t.mock.method(require('../src/lib/supabase/server'), 'createSupabaseServerClient', async () => client);
+  t.mock.method(require('next/cache'), 'revalidatePath', () => {});
+  const { createMatchInline, updateMatchInline, deleteMatchInline } = require('../src/app/actions');
+  const { submitMatchSubmission, releaseMatchSubmission, readMatchSubmission, submissionForm } = require('../src/lib/match-submission');
+  const records = new Map();
+  global.window = new EventTarget();
+  global.sessionStorage = {
+    getItem: k => records.get(k) ?? null, setItem: (k,v) => records.set(k,v), removeItem: k => records.delete(k)
+  };
+  t.after(() => { delete global.window; delete global.sessionStorage; });
+  await claim();
+  const matches = async () => (await db.query(
+    'select id, request_id, result from public.matches where user_id=$1 and request_id is not null', [ids.a]
+  )).rows;
+  const submit = (draft, save = createMatchInline) => submitMatchSubmission(ids.a, draft, save);
+  const pending = () => readMatchSubmission(ids.a);
+  const check = () => submit(submissionForm(pending()));
+  const build = (await db.query(
+    "insert into public.deck_builds(archetype_id,name) values ($1,'A') returning id", [ids.arch]
+  )).rows[0].id;
+  await db.query('update public.deck_builds set archived=true where id=$1', [build]);
+  assert.equal((await submit(form('',build))).status, 'rejected');
+  assert.equal(pending(), null);
+  assert.deepEqual(await matches(), []);
+
+  let matchId;
+  await assert.rejects(submit(form('', ''), async request => {
+    const saved = await createMatchInline(request);
+    assert.equal(saved.ok, true);
+    matchId = saved.matchId;
+    throw Error('lost response');
+  }), /保存結果/);
+  const original = pending();
+  const edit = form('', '');
+  edit.set('result', 'lose');
+  assert.equal((await updateMatchInline(matchId, edit)).ok, true);
+  assert.equal((await check()).status, 'conflict');
+  assert.deepEqual(await matches(), [{ id: matchId, request_id: original.id, result: 'lose' }]);
+  assert.deepEqual(pending(), original);
+  releaseMatchSubmission(ids.a, original.id);
+  assert.equal(pending(), null);
+
+  await assert.rejects(submit(form('', undefined), async request => {
+    matchId = (await createMatchInline(request)).matchId;
+    throw Error('lost response');
+  }), /保存結果/);
+  assert.equal((await deleteMatchInline(matchId)).ok, true);
+  const lost = pending();
+  const from = client.from;
+  const reads = [];
+  client.from = table => { reads.push(table); return from(table); };
+  assert.equal((await check()).status, 'missing');
+  assert.equal((await submit(form('', undefined))).status, 'missing');
+  assert.deepEqual(reads, ['matches', 'matches']);
+  assert.deepEqual(pending(), lost);
+  assert.equal((await matches()).length, 1);
+  releaseMatchSubmission(ids.a, lost.id);
+  assert.equal(pending(), null);
+  await assert.rejects(submit(submissionForm(lost)), /確認情報/);
+  assert.equal((await matches()).length, 1);
+
+  await assert.rejects(submit(form('', ''), async () => { throw Error('offline'); }), /保存結果/);
+  const offline = pending();
+  assert.equal((await check()).status, 'missing');
+  const changedUser = t.mock.method(client.auth, 'getUser', async () => ({ data: { user: {id: ids.b, is_anonymous: false} } }));
+  assert.equal((await check()).status, 'error');
+  assert.equal((await submitMatchSubmission(ids.a, submissionForm(offline), createMatchInline, offline.id)).status, 'error');
+  assert.deepEqual(pending(), offline);
+  changedUser.mock.restore();
+  const resent = await submitMatchSubmission(ids.a, submissionForm(offline), createMatchInline, offline.id);
+  assert.equal(resent.status, 'inserted');
+  assert.equal(pending(), null);
+  assert.equal((await matches()).filter(row => row.request_id === offline.id).length, 1);
+});

@@ -116,7 +116,7 @@ exports.verifySavedEdit = async ({ page, origin, output, db, ids, checks, calls,
   await recovery.waitFor();
   assert.equal(await edit.count(), 0);
   const lost = getNew(await rows(), [...afterEdit, second]);
-  await recovery.getByRole('button', { name: '保存状態を確認して再試行' }).click();
+  await recovery.getByRole('button', { name: '保存状態を確認' }).click();
   await edit.waitFor();
   await edit.click();
   await dialog.getByRole('button', { name: '負け', exact: true }).click();

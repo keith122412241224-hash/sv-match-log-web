@@ -213,7 +213,11 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
 
         {pending && <p role="status" className="text-sm text-muted">分析条件を適用中…</p>}
         {inputError && <p role="alert" className="text-sm text-red-700">{inputError} 表示中の集計は前回の条件です。</p>}
-        {failed && <p role="alert" className="text-sm text-red-700">分析データを取得できませんでした。表示中の集計は前回の条件です。もう一度条件を適用してください。</p>}
+        {failed && <div role="alert" className="text-sm text-red-700">
+          <p>分析データを取得できませんでした。表示中の集計は前回の条件です。</p>
+          <button type="button" className="mt-2 min-h-11 rounded-md border border-slate-300 bg-white px-4 font-bold text-ink"
+            onClick={() => void load(new URLSearchParams(currentQuery.current), true)}>同じ条件で再試行</button>
+        </div>}
         <p className="text-sm text-muted">
           勝率集計: {winRateMode === "combined" ? "対戦相手反転込み" : "使用者側のみ"} / 対象登録戦績: {registeredMatches}件。
           {winRateMode === "combined" ? "デッキ・先後・勝敗の条件は集計する側の視点に適用します。各デッキの対象件数は視点数で、同デッキ対戦は両側を含みます。" : ""}

@@ -23,13 +23,20 @@ export type AnalysisSearchParams = {
   ranks?: string;
 };
 
+export class AnalysisEnvironmentError extends Error {
+  constructor(readonly empty: boolean) {
+    super(empty ? "環境がまだありません。" : "環境一覧を取得できませんでした。");
+  }
+}
+
 export async function getAnalysisPageData(params: AnalysisSearchParams) {
   parseDeckSelection(params.myDeck, params.myDeckIds);
   parseDeckSelection(params.opponentDeck, params.opponentDeckIds);
   const selectedRanks = parseRankSelection(params);
   const dates = validateAnalysisDates(params);
   if (!dates.ok) throw new Error(dates.error.message);
-  const [environments, isAdmin] = await Promise.all([getEnvironments(), getIsAdmin()]);
+  const [environments, isAdmin] = await Promise.all([getEnvironments("strict"), getIsAdmin()]);
+  if (!environments?.length) throw new AnalysisEnvironmentError(environments !== null);
   const selectedScope = isAdmin && params.scope === "all" ? "all" : "mine";
   const winRateMode = resolveWinRateMode(params.winRateMode, selectedScope);
   const selectedEnvironmentId = selectInitialEnvironmentId(environments, params.environment);
