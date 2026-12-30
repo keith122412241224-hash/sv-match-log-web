@@ -45,10 +45,13 @@ export async function getPersonalReview(environmentId: string, myDeckId?: string
         !(Date.parse(periodStart) < Date.parse(asOf)) || Date.parse(asOf) !== Date.parse(data.as_of) ||
         !Array.isArray(pairs)) return unavailable;
 
-    // Reviews cover every rank. Read current personal results by played_at
-    // in the identical half-open interval, including sub-second boundaries.
+    // Keep the published judgment as of its snapshot. Only the personal
+    // results advance, using one server timestamp for the query and display.
+    const now = Date.now();
+    if (Date.parse(asOf) > now) return unavailable;
+    const personalAsOf = new Date(now).toISOString();
     const result = await client.rpc("get_analysis_aggregates_v3_exclusive", {
-      p_environment_id: environmentId, p_played_from: periodStart, p_played_to: asOf,
+      p_environment_id: environmentId, p_played_from: periodStart, p_played_to: personalAsOf,
       p_rank_filters: RANK_ATOMS, p_include_all_users: false, p_include_reversed: false,
       p_use_archetype: true, p_my_deck_id: myDeckId ?? null, p_opponent_deck_id: null,
       p_result: null, p_turn_order: null, p_recent_deck_ids: []
@@ -57,7 +60,7 @@ export async function getPersonalReview(environmentId: string, myDeckId?: string
     const stats = parseAnalysisAggregates(result.data, []);
     if (stats.registeredMatches !== stats.perspectives ||
         (myDeckId && stats.groups.some(group => group.myDeckId !== myDeckId))) return unavailable;
-    return { status: "ready", periodStart, asOf, rows: personalReviewRows(stats.groups, pairs) };
+    return { status: "ready", periodStart, asOf, personalAsOf, rows: personalReviewRows(stats.groups, pairs) };
   } catch {
     return unavailable;
   }

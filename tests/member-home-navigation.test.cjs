@@ -39,6 +39,7 @@ function setup(t) {
   t.mock.method(require("../src/lib/analysis-builds"), "getMyBuildStats", async () => []);
   const stats = t.mock.method(require("../src/lib/analysis-data"), "getAnalysisAggregates", async () => emptyAnalysisAggregates());
   const review = t.mock.method(require("../src/lib/personal-review-server"), "getPersonalReview", async () => ({
+    periodStart: "2026-12-24T08:00:00.000Z", asOf: "2026-12-30T00:49:41.803Z", personalAsOf: "2026-12-30T10:26:00.000Z",
     status: "ready", rows: [{ opponentDeckId: opponent.id, highlight: true, rating: 2, wins: 4, total: 10 }]
   }));
   const filters = {};
@@ -66,6 +67,10 @@ test("the last match opens the same environment and active deck under personal d
   assert.match(html, /aria-label="戦績の期間"/);
   assert.match(html, /対戦時の構築/);
   assert.match(html.replace(/<[^>]*>/g, ""), /振り返り候補.*検証ロイヤル.*4勝6敗.*◎ 有利.*40%/s);
+  const times = html.replace(/<[^>]*>/g, "");
+  assert.ok(times.includes("環境開始2026/12/24 17:00（日本時間）"));
+  assert.ok(times.includes("環境評価2026/12/30 09:49時点"));
+  assert.ok(times.includes("自分の勝率2026/12/30 19:26まで"));
   const links = [...html.matchAll(/href="(\/analysis\?[^"]*#personal-review)"/g)];
   assert.equal(links.length, 1);
   const url = new URL(links[0][1].replaceAll("&amp;", "&"), "https://example.test");

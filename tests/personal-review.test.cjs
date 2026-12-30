@@ -41,7 +41,8 @@ test("highlight requires a positive judgment and a losing record over at least t
   assert.throws(() => personalReviewRows([], [{ a, b, rating: 3 }]));
 });
 
-const periodStart = "2026-12-24T17:00:00.000+09:00", asOf = "2026-12-30T02:00:00.123Z";
+const periodStart = "2026-12-24T17:00:00.000+09:00", asOf = "2026-12-30T00:49:41.803Z";
+const personalAsOf = "2026-12-30T10:26:00.000Z";
 const release = { environmentId: env, periodStart, asOf, as_of: asOf,
   pairs: [{ a, b, rating: 2, reason: "private test marker" }] };
 const stats = { version: 1, registeredMatches: 10, perspectives: 10, totalWins: 4,
@@ -49,7 +50,8 @@ const stats = { version: 1, registeredMatches: 10, perspectives: 10, totalWins: 
 
 // Use the real query builder but never open a connection.
 function mock(t) {
-  const fixture = { user: { id: id(5), is_anonymous: false }, admin: [], edition: [release], stats, calls: [] };
+  const fixture = { user: { id: id(5), is_anonymous: false }, admin: [], edition: [release], stats, calls: [], now: Date.parse(personalAsOf) };
+  t.mock.method(Date, "now", () => fixture.now);
   const client = createClient("https://example.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { fetch: async (url, init) => {
@@ -73,6 +75,9 @@ test("active member and admin editions use separate access paths and the same di
     fixture.calls.length = 0;
     const review = await getPersonalReview(env, admin ? a : undefined);
     assert.equal(review.status, "ready");
+    assert.equal(review.periodStart, periodStart);
+    assert.equal(review.asOf, asOf);
+    assert.equal(review.personalAsOf, personalAsOf);
     assert.equal(review.rows[0].highlight, true);
     assert.doesNotMatch(JSON.stringify(review), /private test marker/);
     const [, query, rpc] = fixture.calls;
@@ -84,10 +89,30 @@ test("active member and admin editions use separate access paths and the same di
     assert.deepEqual(rpc.body, {
       p_environment_id: env, p_my_deck_id: admin ? a : null, p_opponent_deck_id: null,
       p_include_all_users: false, p_include_reversed: false, p_use_archetype: true,
-      p_rank_filters: RANK_ATOMS, p_recent_deck_ids: [], p_played_from: periodStart, p_played_to: asOf,
+      p_rank_filters: RANK_ATOMS, p_recent_deck_ids: [], p_played_from: periodStart, p_played_to: personalAsOf,
       p_result: null, p_turn_order: null
     });
   }
+});
+
+test("refresh advances personal results independently and picks up a new assessment only when published", async t => {
+  const fixture = mock(t);
+  const first = await getPersonalReview(env);
+  fixture.now += 60000;
+  fixture.stats = { ...stats, registeredMatches: 11, perspectives: 11, totalWins: 5, groups: [group(a, b, 5, 11)] };
+  const second = await getPersonalReview(env);
+  assert.equal(second.asOf, first.asOf);
+  assert.equal(second.rows[0].rating, first.rows[0].rating);
+  assert.equal(second.rows[0].total, 11);
+  assert.equal(second.personalAsOf, "2026-12-30T10:27:00.000Z");
+  assert.equal(fixture.calls.at(-1).body.p_played_to, second.personalAsOf);
+  const nextEdition = "2026-12-30T10:10:00.500Z";
+  fixture.edition = [{ ...release, asOf: nextEdition, as_of: nextEdition, pairs: [{ a, b, rating: 0 }] }];
+  const third = await getPersonalReview(env);
+  assert.equal(third.asOf, nextEdition);
+  assert.equal(third.rows[0].rating, 0);
+  assert.equal(third.personalAsOf, second.personalAsOf);
+  assert.equal(third.rows[0].total, second.rows[0].total);
 });
 
 test("failed role lookup never selects either review edition or grants admin access", async t => {
@@ -135,7 +160,9 @@ test("no guest queries, no cross-environment joins, and no missing, invalid or r
   assert.equal(fixture.calls.length, 0);
   fixture.edition = [];
   assert.equal((await getPersonalReview(env)).status, "unpublished");
-  for (const patch of [{ environmentId: id(99) }, { asOf: periodStart }, { as_of: periodStart }, { pairs: null }]) {
+  const future = new Date(fixture.now + 1).toISOString();
+  for (const patch of [{ environmentId: id(99) }, { asOf: periodStart }, { as_of: periodStart }, { pairs: null },
+    { asOf: future, as_of: future }]) {
     fixture.edition = [{ ...release, ...patch }];
     assert.equal((await getPersonalReview(env)).status, "unavailable");
   }
@@ -147,7 +174,7 @@ test("no guest queries, no cross-environment joins, and no missing, invalid or r
   fixture.stats = { ...stats, groups: [] };
   assert.equal((await getPersonalReview(env)).status, "unavailable");
   fixture.stats = { ...stats, groups: [], registeredMatches: 0, totalWins: 0, perspectives: 0 };
-  assert.deepEqual(await getPersonalReview(env), { status: "ready", periodStart, asOf, rows: [] });
+  assert.deepEqual(await getPersonalReview(env), { status: "ready", periodStart, asOf, personalAsOf, rows: [] });
 });
 
 test("comparison endpoint only accepts member requests for a single environment and optional deck", async t => {
@@ -167,12 +194,15 @@ test("comparison endpoint only accepts member requests for a single environment 
     await request(query, 401);
   }
   fixture.user = member;
-  for (const value of ["", "environment=bad", query + "&" + query, query + "&scope=all", query + "&myDeck=", query + "&user_id=" + a]) {
+  for (const value of ["", "environment=bad", query + "&" + query, query + "&scope=all", query + "&myDeck=", query + "&user_id=" + a,
+    query + "&personalAsOf=" + personalAsOf, query + "&playedTo=" + asOf]) {
     await request(value, 400);
   }
   assert.equal(fixture.calls.length, 0);
   const body = await request(query + "&myDeck=" + a, 200);
-  assert.deepEqual(Object.keys(body).sort(), ["asOf", "periodStart", "rows", "status"]);
+  assert.deepEqual(Object.keys(body).sort(), ["asOf", "periodStart", "personalAsOf", "rows", "status"]);
+  assert.equal(body.personalAsOf, personalAsOf);
+  assert.equal(body.asOf, asOf);
   assert.doesNotMatch(JSON.stringify(body), /private test marker/);
   fixture.edition = [];
   assert.deepEqual(await request(query, 200), { status: "unpublished" });

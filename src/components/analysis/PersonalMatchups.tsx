@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { AnalysisBlock } from "@/components/analysis/AnalysisBlock";
+import { PersonalReviewTimes } from "@/components/analysis/PersonalReviewTimes";
 import { DeckIcon, DeckLabel } from "@/components/ClassIcon";
 import type { AnalysisPageData } from "@/lib/analysis-page-data";
 import { guideHref } from "@/lib/deck-guide-paths";
 import { reviewRatingLabel, type PersonalReview, type PersonalReviewRow } from "@/lib/personal-review";
-import { cn, formatJstDateTime, formatPercent } from "@/lib/utils";
+import { cn, formatPercent } from "@/lib/utils";
 
 type Selection = Pick<AnalysisPageData, "matrixDecks" | "selectedMyDeckIds" | "selectedOpponentDeckIds" | "selectedMyDeckId" | "selectedEnvironmentId">;
 type Deck = Selection["matrixDecks"][number];
@@ -16,6 +17,11 @@ type Deck = Selection["matrixDecks"][number];
 export function PersonalMatchups({ selection }: { selection: Selection }) {
   const [review, setReview] = useState<PersonalReview | null>(null);
   const [attempt, retry] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  function refresh() {
+    setRefreshing(true);
+    retry(n => n + 1);
+  }
   const { selectedEnvironmentId, selectedMyDeckId } = selection;
   useEffect(() => {
     const controller = new AbortController();
@@ -27,24 +33,32 @@ export function PersonalMatchups({ selection }: { selection: Selection }) {
         return response.json() as Promise<PersonalReview>;
       })
       .then(data => { if (!controller.signal.aborted) setReview(data); })
-      .catch(() => { if (!controller.signal.aborted) setReview({ status: "unavailable" }); });
+      .catch(() => { if (!controller.signal.aborted) setReview({ status: "unavailable" }); })
+      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
     return () => controller.abort();
   }, [selectedEnvironmentId, selectedMyDeckId, attempt]);
 
   return <div id="personal-review" className="scroll-mt-44">
     <AnalysisBlock title="総合環境評価と比較">
-      {!review ? <p role="status" className="min-h-96 p-4 text-sm text-muted">公開評価と同じ期間の戦績を集計中…</p>
-        : review.status === "ready" ? <Comparison review={review} selection={selection} />
+      {!review ? <p role="status" className="min-h-96 p-4 text-sm text-muted">最新の公開評価と自分の戦績を取得中…</p>
+        : review.status === "ready" ? <Comparison review={review} selection={selection} refreshing={refreshing} refresh={refresh} />
         : review.status === "unpublished" ? <p className="p-4 text-sm text-muted">この環境の総合環境評価はまだ公開されていません。</p>
         : <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
           環境評価との比較を取得できませんでした。
-          <button type="button" className="min-h-11 rounded-md border border-slate-300 px-3 font-semibold" onClick={() => { setReview(null); retry(n => n + 1); }}>再読み込み</button>
+          <button type="button" className="min-h-11 rounded-md border border-slate-300 px-3 font-semibold" disabled={refreshing} onClick={refresh}>
+            {refreshing ? "再読み込み中…" : "再読み込み"}
+          </button>
         </div>}
     </AnalysisBlock>
   </div>;
 }
 
-function Comparison({ review, selection }: { review: Extract<PersonalReview, { status: "ready" }>; selection: Selection }) {
+function Comparison({ review, selection, refreshing, refresh }: {
+  review: Extract<PersonalReview, { status: "ready" }>;
+  selection: Selection;
+  refreshing: boolean;
+  refresh: () => void;
+}) {
   const [chosen, choose] = useState("");
   const { matrixDecks, selectedMyDeckIds, selectedOpponentDeckIds } = selection;
   const catalog = new Map(matrixDecks.map(deck => [deck.id, deck]));
@@ -73,11 +87,18 @@ function Comparison({ review, selection }: { review: Extract<PersonalReview, { s
         </div>}
         {guide && <Link prefetch={false} className="inline-flex min-h-10 items-center text-sm font-semibold text-emerald-700 hover:underline" href={guide}>使用デッキの攻略を見る</Link>}
       </div>
-      <p className="text-sm font-semibold">自分の使用時のみ・全構築</p>
-      <div className="text-xs leading-5 text-muted sm:text-sm">
-        <p>評価期間　{formatJstDateTime(review.periodStart)} 〜 {formatJstDateTime(review.asOf)}（日本時間）</p>
-        <p>上の条件から環境とデッキを反映します。期間は公開評価に合わせ、ランク・先後・勝敗を問わず集計します。</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <p className="text-sm font-semibold">自分の使用時のみ・全構築</p>
+        <button type="button" aria-label="比較を更新" onClick={refresh} disabled={refreshing}
+          className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-emerald-700 disabled:opacity-60">
+          <RefreshCw className={cn("size-4", refreshing && "motion-safe:animate-spin")} aria-hidden="true" />
+          {refreshing ? "更新中" : "更新"}
+        </button>
       </div>
+      <div aria-live="polite" aria-busy={refreshing}><PersonalReviewTimes review={review} /></div>
+      <p className="text-xs leading-5 text-muted sm:text-sm">
+        最新の公開評価と、環境開始から更新時点までの自分の勝率を比較します。上の条件からは環境とデッキだけを反映します。
+      </p>
     </div>
     {!active ? <p className="p-4 text-sm text-muted">この期間に、選択したデッキで比較できる対戦はありません。</p>
       : <>
