@@ -82,7 +82,7 @@ export const groups: { title: string; topics: GuideTopic[] }[] = [
           "会員は「保存して続ける」で次の試合を入力できます。終わるときは「保存してホームへ」を押します。対戦日時は保存時に自動で記録されます。"
         ],
         image: ["input", 851, 818, "会員の入力画面で先攻・勝ちを選んだ例"],
-        publicLink: ["/guest", "ゲストで戦績入力を試す"],
+        publicLink: ["/guest?tab=input", "ゲストで戦績入力を試す"],
         memberLink: ["/matches", "戦績入力へ"]
       },
       {
@@ -122,7 +122,7 @@ export const groups: { title: string; topics: GuideTopic[] }[] = [
           "自分の戦績を「使用者側のみ」で表示し、デッキ名を押すと、構築ごとの対戦数・勝利数・勝率と、構築指定なしを含む合計を確認できます。",
           "「対戦相手反転込み」は、相手として登場したデッキにも勝敗を逆にして集計します。例えば、こちらの勝ちは相手デッキの1敗としても数えます。"
         ],
-        publicLink: ["/guest", "ゲストで分析を試す"],
+        publicLink: ["/guest?tab=analysis", "ゲストで分析を試す"],
         memberLink: ["/analysis", "戦績分析へ"]
       },
       {
@@ -142,7 +142,7 @@ export const groups: { title: string; topics: GuideTopic[] }[] = [
           "ゲストは「対面勝率表」を開くと、このブラウザに記録した戦績を確認できます。左の使用デッキと上の相手デッキが交わるマスに勝率が表示されます。",
           "「表示するデッキ」で比べたいデッキを選ぶと、表の行と列を絞り込めます。"
         ],
-        publicLink: ["/guest", "ゲストで対面勝率表を試す"],
+        publicLink: ["/guest?tab=matrix", "ゲストで対面勝率表を試す"],
         memberLink: ["/analysis?scope=mine#personal-matrix", "自分の対面勝率表へ"]
       },
       {

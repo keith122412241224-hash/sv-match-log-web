@@ -23,9 +23,9 @@ export function LegalDocument({ title, intro, sections, dateLabel }: {
     <main className="min-h-screen bg-surface text-ink">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link className="flex items-center gap-2 font-bold" href="/"><BrandMark className="size-10" />SV Match Log</Link>
+          <Link prefetch={false} className="flex items-center gap-2 font-bold" href="/"><BrandMark className="size-10" />SV Match Log</Link>
           <ThemeSelect />
-          <Link className="rounded-md px-3 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink" href="/">トップへ</Link>
+          <Link prefetch={false} className="rounded-md px-3 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink" href="/">トップへ</Link>
         </div>
       </header>
       <div className="mx-auto grid max-w-5xl gap-5 px-4 py-8 sm:py-10">

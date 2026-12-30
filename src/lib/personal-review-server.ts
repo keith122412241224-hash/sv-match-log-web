@@ -1,9 +1,25 @@
 import { parseAnalysisAggregates } from "@/lib/analysis-aggregates";
-import { getCurrentUser } from "@/lib/data";
+import { getAdminStatus, getCurrentUser } from "@/lib/data";
 import { isDeckUuid } from "@/lib/member-decks";
 import { personalReviewRows, type PersonalReview } from "@/lib/personal-review";
 import { RANK_ATOMS } from "@/lib/rank-selection";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// Bound only this optional comparison. Cancelling the shared role lookup
+// would also affect the navigation and any other consumer in this render.
+async function reviewAdminStatus(userId: string, signal: AbortSignal) {
+  if (signal.aborted) return null;
+  let onAbort: () => void;
+  const timeout = new Promise<null>(resolve => {
+    onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([getAdminStatus(userId), timeout]);
+  } finally {
+    signal.removeEventListener("abort", onAbort!);
+  }
+}
 
 // Use the same audience-specific edition as /api/environment/review. Never
 // fall back to an admin edition for a member or return the release payload.
@@ -13,12 +29,12 @@ export async function getPersonalReview(environmentId: string, myDeckId?: string
   try {
     const user = await getCurrentUser();
     if (user?.is_anonymous !== false) return unavailable;
-    const client = await createSupabaseServerClient();
     const signal = AbortSignal.timeout(6000);
-    const admin = await client.from("admin_users").select("id").eq("user_id", user.id).abortSignal(signal).maybeSingle();
-    if (admin.error) return unavailable;
+    const admin = await reviewAdminStatus(user.id, signal);
+    if (admin === null) return unavailable;
+    const client = await createSupabaseServerClient();
     const fields = "as_of,environmentId:payload->snapshot->>environmentId,periodStart:payload->snapshot->>periodStart,asOf:payload->snapshot->>asOf,pairs:payload->evaluation->pairs";
-    const query = admin.data
+    const query = admin
       ? client.from("environment_review_publications").select(fields)
       : client.from("environment_review_member_releases").select(fields).eq("active", true);
     const { data, error } = await query.eq("environment_id", environmentId).abortSignal(signal).maybeSingle();

@@ -6,6 +6,7 @@ import { appendGuestMatch, loadIdentifiedGuestMatches, mutateGuestMatch } from "
 import { MatchActions, MatchActionsProvider } from "@/components/matches/MatchActions";
 import Link from "next/link";
 import { FirstUseTerms, LegalLinks } from "@/components/LegalLinks";
+import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { useEffect, useMemo, useState } from "react";
 import { DeckAnalysisCards } from "@/components/analysis/DeckAnalysisCards";
 import { EmptyState } from "@/components/EmptyState";
@@ -19,20 +20,22 @@ import { withGuestWrite, type StoredGuestMatch } from "@/lib/guest-storage";
 import { formatPercent } from "@/lib/utils";
 import type { Deck, DeckArchetype, Environment, Match } from "@/types/database";
 
-type Tab = "home" | "input" | "analysis" | "matrix";
+export type GuestTab = "home" | "input" | "analysis" | "matrix";
 
 export function GuestApp({
   archetypes,
   environments,
   allEnvironments = environments,
+  matrixDate,
   initialTab = "home"
 }: {
   archetypes: DeckArchetype[];
   environments: Environment[];
   allEnvironments?: Environment[];
-  initialTab?: "home" | "input";
+  matrixDate?: string;
+  initialTab?: GuestTab;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<GuestTab>(initialTab);
   const [matches, setMatches] = useState<Match[]>([]);
   const [savedCount, setSavedCount] = useState(0);
   const [storageError, setStorageError] = useState("");
@@ -197,9 +200,12 @@ export function GuestApp({
         ) : null}
 
         {tab === "analysis" ? <DeckAnalysisCards summaries={deckSummaries} /> : null}
-        {tab === "matrix" ? <MatchupMatrix rows={matrix} opponentDecks={guestDecks} title="ゲスト対面勝率表" environmentName="ゲスト入力" /> : null}
+        {tab === "matrix" ? <MatchupMatrix rows={matrix} opponentDecks={guestDecks} title="ゲスト対面勝率表" environmentName="ゲスト入力" createdAtLabel={matrixDate} /> : null}
       </main>
-      <footer className="px-3 py-4"><LegalLinks /></footer>
+      <footer className="px-3 py-4">
+        <LegalLinks />
+        <GameRightsNotice />
+      </footer>
     </div>
   );
 }

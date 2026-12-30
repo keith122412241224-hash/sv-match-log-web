@@ -52,3 +52,24 @@ test("the logo and sign-in screens use the same site name and current features",
     assert.match(html, />SV Match Log<\/span>/);
   }
 });
+
+test("only member home preloads match entry, including when the deck and guide links are visible", t => {
+  const Link = require("next/link");
+  const { LegalLinks, FirstUseTerms } = require("../src/components/LegalLinks");
+  const { GameRightsNotice } = require("../src/components/GameRightsNotice");
+  const requests = [];
+  t.mock.method(Link, "render", ({ href, prefetch }) => {
+    if (prefetch !== false) requests.push(href);
+    return null;
+  });
+  for (const showAdmin of [false, true]) {
+    for (const activeHref of ["/", "/matches", "/analysis", "/decks", "/environment", "/admin"]) {
+      for (const navigationPrefetch of [true, false]) {
+        render(AppHeader, { activeHref, showAdmin, showEnvironment: true, navigationPrefetch });
+        assert.deepEqual(requests.splice(0), navigationPrefetch && activeHref === "/" ? ["/matches"] : []);
+      }
+    }
+  }
+  for (const component of [LegalLinks, FirstUseTerms, GameRightsNotice]) render(component, {});
+  assert.deepEqual(requests, []);
+});

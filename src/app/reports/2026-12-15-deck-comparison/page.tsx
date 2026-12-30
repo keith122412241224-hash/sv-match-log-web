@@ -65,7 +65,7 @@ export default async function DeckComparisonPage({ searchParams }: {
         <section className="min-w-0 space-y-4 leading-7">
           <Slide name="cover" />
           <p>手持ちは3万エーテル。ランプドラゴンには勝ちたいけれど、新弾前に使い切っていいのか迷う。一から組むなら、僕は兎ビショップを選びます。今回の40枚は29,190エーテルで、次にローテ落ちするカードが1枚もありません。</p>
-          <Link className="inline-block text-sm font-semibold underline" href="/reports/2026-12-12-d054cdc0-c782-4dd4-8359-ba4b1bfa5805">前回のおすすめTier表を見る</Link>
+          <Link prefetch={false} className="inline-block text-sm font-semibold underline" href="/reports/2026-12-12-d054cdc0-c782-4dd4-8359-ba4b1bfa5805">前回のおすすめTier表を見る</Link>
           <p>前回のおすすめTier表でSに選んだのは、兎ビショップ、実験体ウィッチ、ミッドレンジナイトメア。ランプドラゴンによく当たるから対策したい、という方には3つとも候補になります。</p>
           <p>でも、ランプの次に秘術ウィッチを引いたらどうでしょう。今回の3デッキで、この両方に勝ち越したのは兎ビショップだけでした。</p>
           <p>この記事では、11月26日の能力調整後から12月14日の動画収録時点までにSV Match Logへ登録された2,214戦を扱います。「直近7日間」も収録時点が基準です。</p>

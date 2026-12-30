@@ -178,7 +178,7 @@ export default async function GuidePage() {
 function SignedInHeroActions() {
   return (
     <div className="mt-6 flex flex-wrap gap-3">
-      <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/matches">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/matches">
         <ListPlus size={17} aria-hidden="true" />
         戦績入力へ
       </Link>
@@ -193,11 +193,11 @@ function SignedInHeroActions() {
 function SignedOutHeroActions() {
   return (
     <div className="mt-6 flex flex-wrap gap-3">
-      <Link className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guest">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guest">
         <PlayCircle size={17} aria-hidden="true" />
         ログインせず試す
       </Link>
-      <Link className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/login">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/login">
         <LogIn size={17} aria-hidden="true" />
         無料で始める
       </Link>
@@ -208,7 +208,7 @@ function SignedOutHeroActions() {
 function SignedInFooterActions() {
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
-      <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/matches">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/matches">
         戦績入力へ
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
@@ -222,10 +222,10 @@ function SignedInFooterActions() {
 function SignedOutFooterActions() {
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
-      <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-300 bg-white px-5 text-sm font-bold text-ink hover:bg-emerald-50" href="/guest">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-300 bg-white px-5 text-sm font-bold text-ink hover:bg-emerald-50" href="/guest">
         ログインせず試す
       </Link>
-      <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/login">
+      <Link prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink px-5 text-sm font-bold text-white hover:bg-slate-700" href="/login">
         ログイン／新規登録
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
@@ -237,14 +237,14 @@ function GuideHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-4">
-        <Link className="flex min-w-0 items-center gap-2 font-bold text-ink" href="/" aria-label={SITE_NAME}>
+        <Link prefetch={false} className="flex min-w-0 items-center gap-2 font-bold text-ink" href="/" aria-label={SITE_NAME}>
           <BrandMark className="size-9 shrink-0" />
           <span className="hidden truncate sm:inline">{SITE_NAME}</span>
         </Link>
         <ThemeSelect />
         {signedIn ? (
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Link className="hidden rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:inline-flex sm:px-3" href="/guide">
+            <Link prefetch={false} className="hidden rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:inline-flex sm:px-3" href="/guide">
               使い方
             </Link>
             <form action={signOut}>
@@ -255,13 +255,13 @@ function GuideHeader({ signedIn }: { signedIn: boolean }) {
           </div>
         ) : (
           <nav className="flex flex-wrap items-center gap-1 sm:gap-2" aria-label="公開ページ">
-            <Link className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guest">
+            <Link prefetch={false} className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guest">
               ゲストで試す
             </Link>
-            <Link className="hidden rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:inline-flex sm:px-3" href="/guide">
+            <Link prefetch={false} className="hidden rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:inline-flex sm:px-3" href="/guide">
               使い方
             </Link>
-            <Link className="inline-flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-bold text-white hover:bg-slate-700 sm:px-4" href="/login">
+            <Link prefetch={false} className="inline-flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm font-bold text-white hover:bg-slate-700 sm:px-4" href="/login">
               ログイン
             </Link>
           </nav>

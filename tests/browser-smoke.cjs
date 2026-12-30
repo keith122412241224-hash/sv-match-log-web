@@ -18,7 +18,27 @@ async function checkLayout(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url());
 }
 
+// Request documents without a browser so navigation prefetches cannot skew
+// counts. Change the same user's role between requests to test revocation.
+async function checkHomeReads(request, state) {
+  for (const admin of [false, true, false]) {
+    state.admin = admin;
+    const start = state.calls.length;
+    const response = await request.get(origin + '/');
+    assert.equal(response.status(), 200);
+    assert.match(await response.text(), /振り返り候補/);
+    const calls = state.calls.slice(start);
+    for (const name of ['admin_users', 'get_environment_reports', 'get_editorial_articles']) {
+      assert.equal(calls.filter(call => call === name).length, 1, name);
+    }
+    assert.deepEqual(calls.filter(call => call.startsWith('environment_review_')),
+      [admin ? 'environment_review_publications' : 'environment_review_member_releases']);
+  }
+  console.log('PASS: one home role lookup and one report/article list per request, including after revocation');
+}
+
 async function checkMember(page, state) {
+  const start = state.calls.length; // exclude earlier role-switching probes
   const main = page.locator('main');
   const review = main.locator('#personal-review');
   for (const width of [390, 1365]) {
@@ -90,8 +110,9 @@ async function checkMember(page, state) {
     }
     await checkLayout(page);
   }
-  assert.ok(state.calls.includes('environment_review_member_releases'));
-  assert.ok(!state.calls.includes('environment_review_publications'));
+  const memberCalls = state.calls.slice(start);
+  assert.ok(memberCalls.includes('environment_review_member_releases'));
+  assert.ok(!memberCalls.includes('environment_review_publications'));
   console.log('PASS: retry, unpublished, both matrix redirects, rank preservation and measured cell');
 }
 
@@ -214,6 +235,7 @@ async function run() {
     const session = { access_token: 'synthetic', refresh_token: 'fixture', expires_at: Math.floor(Date.now()/1000) + 3600,
       expires_in: 3600, token_type: 'bearer', user };
     await context.addCookies([{ name: 'sb-127-auth-token', value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'), url: origin }]);
+    await checkHomeReads(context.request, state);
     const errors = [];
     await context.route('**/*', route => {
       const url = new URL(route.request().url());

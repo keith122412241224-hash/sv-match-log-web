@@ -1,11 +1,27 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require('node:test'), assert = require('node:assert/strict');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const { EnvironmentTrendChart } = require('../src/components/environment/EnvironmentTrendChart');
 const { parseTrendSelection, parseEnvironmentTrends, trendRate, trendLinePath, trendDeckColor } = require('../src/lib/environment-trends');
 const { sampleLabel } = require('../src/lib/environment-dashboard');
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const selection = { environment: id(1), period: '7d', ranks: ['unranked'], decks: [id(2)] };
 const point = { date: '2026-11-14', total: 10, encounters: 2, registrations: 3, evaluations: 4, wins: 0 };
 const fixture = () => ({ version: 1, environmentId: id(1), period: '7d', rankFilters: ['unranked'], aggregatedAt: '2026-11-14T09:10:00Z', dataThrough: '2026-11-14T09:00:00Z', decks: [{ id: id(2), name: 'A', className: 'エルフ', points: [{ ...point }] }] });
+for (const [metric, label] of [['encounter', '遭遇率'], ['winrate', '勝率']]) {
+  test(`trend chart: ${metric} has a readable SVG title and keyboard label without React warnings`, t => {
+    const data = fixture();
+    const errors = t.mock.method(console, 'error');
+    const warnings = t.mock.method(console, 'warn');
+    const html = renderToStaticMarkup(React.createElement(EnvironmentTrendChart, { data, metric, catalog: data.decks }));
+    assert.equal(errors.mock.callCount(), 0);
+    assert.equal(warnings.mock.callCount(), 0);
+    const [, attributes, content] = html.match(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/);
+    assert.ok(attributes.includes(`aria-label="${label}の推移グラフ。左右キーで日付を移動できます。"`));
+    assert.ok(content.includes(`<title>${label}の推移（直近7日間・JST）</title>`));
+  });
+}
 test('trend request rejects invalid shapes, ranks, periods, decks and normalizes duplicates', () => {
   assert.deepEqual(parseTrendSelection({ ...selection, decks: [id(2), id(2)] }), selection);
   for (const patch of [{ decks: [] }, { decks: null }, { decks: ['unclassified'] }, { ranks: [] }, { ranks: ['all'] }, { period: '24h' }, { includeAllUsers: true }]) assert.throws(() => parseTrendSelection({ ...selection, ...patch }));
