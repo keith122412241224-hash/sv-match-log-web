@@ -5,7 +5,7 @@ import type { CreatorImage } from "./model";
 import type { reviewSource } from "./review-source";
 
 export type LiveSource = ReturnType<typeof reviewSource>;
-export type Edition = { source: LiveSource; error?: never } | { source: null; error: string };
+export type Edition = { source: LiveSource; error?: never; expiresAt: number | null } | { source: null; error: string; expiresAt?: never };
 export type View = "tier" | "correlation";
 export const viewNames = { tier: "Tier表", correlation: "相関図" };
 export const scopes = {

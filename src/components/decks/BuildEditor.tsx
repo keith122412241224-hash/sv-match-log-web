@@ -8,16 +8,20 @@ import { Button } from "@/components/Button";
 import { useRecipeScan } from "./RecipeScan";
 import { Input } from "@/components/Field";
 import type { SelectableDeck } from "@/components/DeckSelectDialog";
-import type { BuildCard, MemberBuild } from "@/lib/member-decks";
+import { buildEditForm, sameBuildCards, type BuildCard, type MemberBuild } from "@/lib/member-decks";
 
 // Keep the full card catalog out of the deck picker and name-only registration.
 const RecipeCards = dynamic(() => import("./RecipeCards"), {
   loading: () => <p role="status" className="text-sm text-muted">カードを読み込み中…</p>
 });
 
+const BuildConflict = dynamic(() => import("./BuildConflict").then(module => module.BuildConflict), {
+  loading: () => <p role="status" className="p-3 text-sm">変更内容を確認中…</p>
+});
+
 type Props = {
   deck: SelectableDeck; build?: MemberBuild; imageVersion: number; dirty: RefObject<boolean>;
-  busy: boolean; error: string; onCancel: () => void; onSubmit: (form: FormData) => void;
+  busy: boolean; error: string; onCancel: () => void; onSubmit: (form: FormData) => Promise<MemberBuild | undefined>;
 };
 
 // Keep the multipart request below the default server action limit, including form fields.
@@ -45,7 +49,9 @@ async function prepareImage(file: File) {
   } finally { bitmap.close(); }
 }
 
-export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onCancel, onSubmit }: Props) {
+export function BuildEditor({ deck, build: initial, imageVersion, busy, error, dirty, onCancel, onSubmit }: Props) {
+  const [build, setBuild] = useState(initial);
+  const [latest, setLatest] = useState<MemberBuild>();
   const [name, setName] = useState(build?.name ?? "");
   const [cards, setCards] = useState<BuildCard[]>(build?.cards ?? []);
   const [showCards, setShowCards] = useState(cards.length > 0);
@@ -62,7 +68,8 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
     setCards(next);
     setShowCards(true);
   });
-  const locked = busy || preparing || scan.reading || scan.confirming;
+  const readOnly = !!build && !build.revision;
+  const locked = readOnly || busy || preparing || scan.reading || scan.confirming;
 
   useEffect(() => () => { pending.current = null; }, []);
 
@@ -89,20 +96,33 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
     } finally { pending.current = null; setPreparing(false); }
   }
 
-  return <form className="flex min-h-0 flex-col" onSubmit={event => {
+  if (latest && build) {
+    return <BuildConflict original={build} latest={latest} name={name.trim()} cards={cards} photo={photo} preview={preview}
+      onResolve={choices => {
+        const nextCards = choices.cards === "mine" ? cards : latest.cards;
+        setName(choices.name === "mine" ? name : latest.name);
+        setCards(nextCards);
+        setShowCards(nextCards.length > 0);
+        if (choices.image !== "mine") { setPhoto(undefined); setPreview(""); }
+        scan.reset();
+        setWarning("");
+        dirty.current = Object.values(choices).includes("mine");
+        setBuild(latest);
+        setLatest(undefined);
+      }} />;
+  }
+
+  const changed = !build || name.trim() !== build.name || !sameBuildCards(cards, build.cards) ||
+    !!photo || (photo === null && build.has_image);
+  return <form className="flex min-h-0 flex-col" onSubmit={async event => {
     event.preventDefault();
-    if (locked || !name.trim()) return;
-    const data = new FormData();
-    data.set("archetype_id", deck.id);
-    if (build) data.set("id", build.id);
-    data.set("name", name.trim());
-    data.set("cards", JSON.stringify(cards));
-    if (photo) data.set("image", photo);
-    if (photo === null && build?.has_image) data.set("remove_image", "1");
-    onSubmit(data);
+    if (locked || !changed || !name.trim()) return;
+    const conflict = await onSubmit(buildEditForm(deck.id, build, name, cards, photo));
+    if (conflict) setLatest(conflict);
   }}>
     <div className="overflow-y-auto px-4 py-3">
-      <fieldset disabled={busy || preparing} className="grid gap-4">
+      {readOnly && <p role="alert" className="mb-3 text-sm text-amber-800">更新状況を確認できないため、この構築は閲覧のみです。再読み込みしてください。</p>}
+      <fieldset disabled={readOnly || busy || preparing} className="grid gap-4">
         <legend className="mb-3 font-bold">{build ? "レシピ・編集" : "構築を追加"}</legend>
         <label className="grid gap-1.5 text-sm font-bold">構築名
           <Input required maxLength={40} value={name} placeholder="例：アリス採用型"
@@ -152,10 +172,13 @@ export function BuildEditor({ deck, build, imageVersion, busy, error, dirty, onC
       </fieldset>
     </div>
     <div className="grid shrink-0 gap-2 border-t border-slate-200 p-3">
+      {build !== initial && !error && <p role="status" className="text-xs text-muted">
+        {changed ? "変更内容を確認してから保存してください。" : "保存済みの最新の内容を表示しています。"}
+      </p>}
       {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>戻る</Button>
-        <Button type="submit" disabled={locked || !name.trim()}>{busy ? "保存中…" : build ? "変更を保存" : "構築を登録"}</Button>
+        <Button type="submit" disabled={locked || !changed || !name.trim()}>{busy ? "保存中…" : build ? "変更を保存" : "構築を登録"}</Button>
       </div>
     </div>
   </form>;

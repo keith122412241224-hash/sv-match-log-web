@@ -154,6 +154,22 @@ test('guest identity: migrations, replay, partial retry, ownership and aggregate
     mutateGuestMatch(storage, 'guest-edit'); assert.equal(raw, '[]');
     checks.push('legacy local data receives a persisted ID; guest edit keeps identity and delete works');
 
+    await db.exec('reset role');
+    await db.query('update public.environments set allow_match_input=false where id=$1', [ids.env2]);
+    await claim();
+    const closed = Array.from({ length: 200 }, (_, i) => draft('closed-' + i, { environment_id: ids.env2 }));
+    const withTail = [...closed, draft('eligible-tail')];
+    const beforeTail = await home();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await actions.importGuestMatches(form(withTail));
+      assert.deepEqual(response.importedIds, ['eligible-tail']);
+      const source = JSON.stringify(withTail);
+      assert.deepEqual(JSON.parse(removeImportedGuestMatches(source, source, response.importedIds)), closed);
+      assert.equal((await home()).total, beforeTail.total + 1);
+    }
+    assert.equal((await db.query('select count(*)::int n from public.matches where environment_id=$1', [ids.env2])).rows[0].n, 0);
+    checks.push('200 closed rows retained, eligible tail saved once and replayed without duplicating');
+
     // A syntactically valid but invalid FK rolls back the entire insert statement.
     const valid = draft('atomic-valid'), invalid = draft('atomic-invalid', { my_archetype_id: null, my_deck_id: '00000000-0000-4000-8000-000000000999' });
     assert.equal((await actions.importGuestMatches(form([valid, invalid]))).ok, false);

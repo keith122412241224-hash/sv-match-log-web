@@ -4,7 +4,7 @@ const {matrixRedirect,findElement}=require('./server-page-fixture.cjs');
 let user={id:'member',is_anonymous:false},calls=[],error=null,archetypes=[],data={version:1,totalMatches:1,groups:[{myDeckId:'a',opponentDeckId:'b',total:1,wins:1}]};
 const env='00000000-0000-4000-8000-000000000100';
 const mock=(p,exports)=>{const id=require.resolve(p);require.cache[id]={id,filename:id,loaded:true,exports};};
-mock('../src/lib/data',{getCurrentUser:async()=>user,getIsAdmin:async()=>user?.id==='admin',getEnvironments:async()=>[{id:env,name:'環境',user_id:'private-owner',created_at:'2026-01-01'}],getDecks:async()=>[],getActiveArchetypes:async()=>archetypes});
+mock('../src/lib/data',{getCurrentUser:async()=>user,getIsAdmin:async()=>user?.id==='admin',getEnvironments:async()=>[{id:env,name:'環境',user_id:'private-owner',created_at:'2026-01-01'}],getDecks:async()=>[],getAnalysisArchetypes:async()=>archetypes});
 mock('../src/lib/supabase/server',{createSupabaseServerClient:async()=>({rpc:async(name,args)=>{calls.push({name,args});return {data,error};}})});
 const Analysis=require('../src/app/analysis/page').default;
 const {getMemberMatchupAggregates}=require('../src/lib/matchup-data');
@@ -58,6 +58,27 @@ test('personal matrix destination passes only display metadata to the client', a
   assert.equal(props.initialData.selectedScope,'mine');
   assert.doesNotMatch(JSON.stringify(props),/private-owner|private-date|private-memo|user_id/);
   archetypes = [];
+});
+
+test('failed deck catalog stops analysis and offers a retry instead of switching to legacy IDs', async t => {
+  user = { id:'member', is_anonymous:false };
+  const client = require('../src/lib/data');
+  const catalog = t.mock.method(client, 'getAnalysisArchetypes', async () => null);
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { GET } = require('../src/app/api/analysis/route');
+  calls = [];
+  for (const fail of [async () => null, async () => { throw new Error('private details'); }]) {
+    catalog.mock.mockImplementation(fail);
+    const tree = await Analysis({ searchParams:Promise.resolve({ environment:env, scope:'mine' }) });
+    const notice = findElement(tree, 'MatchEnvironmentNotice');
+    const html = renderToStaticMarkup(notice);
+    assert.match(html, /デッキ一覧を取得できませんでした。.*再読み込み/);
+    assert.ok(!findElement(tree, 'AnalysisDashboard'));
+    const res = await GET(new Request('http://localhost/api/analysis?environment=' + env));
+    assert.equal(res.status, 503);
+    assert.doesNotMatch(await res.text(), /private details/);
+    assert.deepEqual(calls, []);
+  }
 });
 
 test('member rank filters keep direction and totals and never retry an error against personal data', async () => {

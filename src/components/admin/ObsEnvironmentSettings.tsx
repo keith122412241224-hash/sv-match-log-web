@@ -17,6 +17,7 @@ export function ObsEnvironmentSettings({ environments, initialEnvironment }: {
     <p className="mt-1 text-sm text-muted">遭遇率・勝率・相性関係を配信向けに表示します。</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <FieldLabel>環境<Select value={selection.environment} disabled={!environments.length} onChange={e => setSelection({ ...selection, environment: e.target.value })}>
+        {!initialEnvironment && <option value="" disabled>環境を選択してください</option>}
         {environments.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
       </Select></FieldLabel>
       <FieldLabel>期間<Select value={selection.period} onChange={e => setSelection({ ...selection, period: normalizeDashboardPeriod(e.target.value) })}>
@@ -26,7 +27,7 @@ export function ObsEnvironmentSettings({ environments, initialEnvironment }: {
         <RankMultiSelect label="ランク・レート帯" value={selection.ranks} onApply={ranks => setSelection({ ...selection, ranks })} />
       </div>
     </div>
-    {environments.length ? <a href={href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 max-w-full items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-bold text-white">OBSビューを開く（別タブ）</a>
-      : <p className="mt-3 text-sm">選択できる環境がありません。</p>}
+    {selection.environment ? <a href={href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 max-w-full items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-bold text-white">OBSビューを開く（別タブ）</a>
+      : <p className="mt-3 text-sm">{environments.length ? "受付中の環境がありません。過去の環境は一覧から選択できます。" : "選択できる環境がありません。"}</p>}
   </section>;
 }

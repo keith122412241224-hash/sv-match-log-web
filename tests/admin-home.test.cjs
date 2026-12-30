@@ -82,6 +82,11 @@ test('only a confirmed current environment links to automatic views without pinn
   }
   assert.doesNotMatch(current, /test-run|確定版から作成/);
   assert.doesNotMatch(await report('past'), /\/admin\/creator/);
+  environments[0].allow_match_input = false;
+  assert.doesNotMatch(await report('current'), /\/admin\/creator/);
+  const gap = await render(Home);
+  assert.match(gap, /受付中の環境なし/);
+  assert.doesNotMatch(gap, /href="\/admin\/obs\/environment/);
   edition = null;
 });
 

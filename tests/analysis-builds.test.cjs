@@ -27,7 +27,7 @@ test("member-only analysis uses identical filters, including the JST end minute,
   t.mock.method(data, "getIsAdmin", async () => true);
   t.mock.method(data, "getEnvironments", async () => [{ id: env, name: "以前の環境", allow_match_input: false }]);
   t.mock.method(data, "getDecks", async () => []);
-  t.mock.method(data, "getActiveArchetypes", async () => [deck, { id: b, name: "テンポエルフ", class_name: "エルフ" }]);
+  t.mock.method(data, "getAnalysisArchetypes", async () => [deck, { id: b, name: "テンポエルフ", class_name: "エルフ" }]);
   const aggregate = t.mock.method(analysis, "getAnalysisAggregates", async () => aggregates);
   const rpc = t.mock.fn(() => ({ abortSignal: async () => ({ data: rows, error: null }) }));
   t.mock.method(server, "createSupabaseServerClient", async () => ({ rpc }));

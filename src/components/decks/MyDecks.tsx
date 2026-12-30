@@ -59,7 +59,18 @@ export function MyDecks({ decks, initial, children }: Props) {
     setNotice("");
     try {
       const result = await mutate();
-      if (!result.ok) { setError(result.message); return; }
+      if (!result.ok) {
+        const current = result.conflict;
+        if (current && editing && editing !== "new") {
+          const latest = current.builds.find(item => item.id === editing.id);
+          if (latest) {
+            setState(current);
+            return latest;
+          }
+        }
+        setError(result.message);
+        return;
+      }
       setState(result.state);
       setNotice(message);
       dirty.current = false;

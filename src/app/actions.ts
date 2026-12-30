@@ -9,7 +9,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { authSiteOrigin } from "@/lib/auth-config";
 import { isEnvironmentInputEnabled as isInputOpen } from "@/lib/environment-input";
 import { validateMatchRank } from "@/lib/match-rank";
-import type { GuestImportResult, StoredGuestMatch } from "@/lib/guest-storage";
+import { firstImportableBatch, type GuestImportResult, type StoredGuestMatch } from "@/lib/guest-storage";
 import type { Database, MatchResult, TurnOrder } from "@/types/database";
 import type { MatchEditData, MatchMutationResult } from "@/lib/match-edit";
 
@@ -224,19 +224,30 @@ export async function importGuestMatches(formData: FormData): Promise<GuestImpor
   const supabase = await createSupabaseServerClient();
   const user = await requireUser();
   const raw = String(formData.get("guest_matches_json") ?? "");
-  const candidates = parseGuestMatches(raw).slice(0, 200);
+  const owner = formData.get("guest_import_owner");
+  if (owner !== null && owner !== user.id) {
+    return { ok: false, importedIds: [], message: "ログイン中のアカウントが変わりました。ホームを再読み込みしてください。" };
+  }
+  return firstImportableBatch(parseGuestMatches(raw), batch => importGuestBatch(supabase, user.id, batch));
+}
+
+async function importGuestBatch(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+  candidates: StoredGuestMatch[]
+): Promise<GuestImportResult> {
   const drafts = candidates.filter(draft => validateMatchRank(draft).ok);
   const invalidRankCount = candidates.length - drafts.length;
 
   if (drafts.length === 0) {
-    return { ok: false, importedIds: [], message: invalidRankCount ? "ランク情報が不正なため取り込めません。端末の戦績は保持しています。" : "取り込める戦績がありません。端末の戦績は保持しています。" };
+    return { ok: false, skipped: true, importedIds: [], message: invalidRankCount ? "ランク情報が不正なため取り込めません。端末の戦績は保持しています。" : "取り込める戦績がありません。端末の戦績は保持しています。" };
   }
 
   // Replays are readable even after the environment closes. Always scope this
   // lookup explicitly to the session owner (admins can SELECT other users).
   const { data: existing, error: existingError } = await supabase.from("matches")
-    .select("*").eq("user_id", user.id).in("guest_import_id", drafts.map(draft => draft.local_id!));
-  if (existingError) return { ok: false, importedIds: [], message: "取り込み済み戦績を確認できませんでした。端末の戦績は保持しています。" };
+    .select("*").eq("user_id", userId).in("guest_import_id", drafts.map(draft => draft.local_id!));
+  if (existingError || !existing) return { ok: false, importedIds: [], message: "取り込み済み戦績を確認できませんでした。端末の戦績は保持しています。" };
   const existingById = new Map((existing ?? []).map(row => [row.guest_import_id, row]));
   const importedIds = drafts.filter(draft => {
     const saved = existingById.get(draft.local_id!);
@@ -253,30 +264,30 @@ export async function importGuestMatches(formData: FormData): Promise<GuestImpor
       revalidatePath("/admin/obs/environment");
     }
     return {
-      ok: importedIds.length > 0, importedIds,
+      ok: importedIds.length > 0, importedIds, ...(importedIds.length ? {} : { skipped: true }),
       message: `${insertedCount}件を新規保存しました。${importedIds.length - insertedCount}件は取り込み済みです。未保存の戦績は端末に保持しています。${conflictCount ? ` 保存済みと内容が異なる${conflictCount}件は取り込んでいません。ホームの戦績と端末データを確認してください。` : ""}${invalidRankCount ? ` ランク情報が不正な${invalidRankCount}件は取り込んでいません。` : ""}`
     };
   };
   if (!pendingDrafts.length) return finish();
 
   const rows: Database["public"]["Tables"]["matches"]["Insert"][] = [];
-  let skippedCount = 0;
   const environmentIds = Array.from(new Set(pendingDrafts.map((draft) => draft.environment_id).filter(Boolean)));
   const { data: inputEnabledEnvironments, error: environmentError } = await supabase
     .from("environments")
     .select("id, allow_match_input, match_input_start_at, match_input_end_at")
     .in("id", environmentIds)
     .eq("allow_match_input", true);
-  if (environmentError) return { ok: false, importedIds: [], message: "環境を確認できませんでした。端末の戦績は保持しています。" };
+  if (environmentError || !inputEnabledEnvironments) return { ok: false, importedIds: [], message: "環境を確認できませんでした。端末の戦績は保持しています。" };
   const inputEnabledEnvironmentIds = new Set((inputEnabledEnvironments ?? []).filter(environment => isInputOpen(environment)).map((environment) => environment.id));
-  const archetypeDecks = await ensureCompatDecksForGuestImport(
-    supabase, user.id,
-    pendingDrafts.flatMap((draft) => [draft.my_archetype_id, draft.opponent_archetype_id].filter((id): id is string => Boolean(id)))
+  const openDrafts = pendingDrafts.filter(draft => inputEnabledEnvironmentIds.has(draft.environment_id));
+  const { deckIds: archetypeDecks, failed } = await ensureCompatDecksForGuestImport(
+    supabase, userId,
+    openDrafts.flatMap((draft) => [draft.my_archetype_id, draft.opponent_archetype_id].filter((id): id is string => Boolean(id)))
   );
 
-  for (const draft of pendingDrafts) {
+  for (const draft of openDrafts) {
     const rank = validateMatchRank(draft);
-    if (!rank.ok) { skippedCount += 1; continue; }
+    if (!rank.ok) continue;
     let myDeckId = draft.my_deck_id;
     let opponentDeckId = draft.opponent_deck_id;
     const myArchetypeId = draft.my_archetype_id ?? "";
@@ -290,14 +301,11 @@ export async function importGuestMatches(formData: FormData): Promise<GuestImpor
       opponentDeckId = archetypeDecks.get(opponentArchetypeId) ?? "";
     }
 
-    if (!myDeckId || !opponentDeckId || !inputEnabledEnvironmentIds.has(draft.environment_id)) {
-      skippedCount += 1;
-      continue;
-    }
+    if (!myDeckId || !opponentDeckId) continue;
 
     rows.push({
       ...rank.value,
-      user_id: user.id,
+      user_id: userId,
       guest_import_id: draft.local_id!,
       environment_id: draft.environment_id,
       my_deck_id: myDeckId,
@@ -311,14 +319,17 @@ export async function importGuestMatches(formData: FormData): Promise<GuestImpor
   }
 
   if (rows.length === 0) {
+    if (failed && !importedIds.length) {
+      return { ok: false, importedIds: [], message: "デッキ情報を確認できませんでした。端末の戦績は保持しています。" };
+    }
     if (importedIds.length || conflictCount) return finish();
-    return { ok: false, importedIds: [], message: skippedCount > 0 ? "入力停止中の環境、またはデッキ情報の問題で取り込めません。端末の戦績は保持しています。" : "取り込める戦績がありません。端末の戦績は保持しています。" };
+    return { ok: false, skipped: true, importedIds: [], message: "入力停止中の環境、またはデッキ情報の問題で取り込めません。端末の戦績は保持しています。" };
   }
 
   const now = Date.now();
   const stillEnabled = new Set((inputEnabledEnvironments ?? []).filter(environment => isInputOpen(environment, now)).map(environment => environment.id));
   const currentRows = rows.filter(row => stillEnabled.has(row.environment_id));
-  if (!currentRows.length) return importedIds.length ? finish() : { ok: false, importedIds: [], message: "入力可能期間が終了しました。端末の戦績は保持しています。" };
+  if (!currentRows.length) return importedIds.length ? finish() : { ok: false, skipped: true, importedIds: [], message: "入力可能期間が終了しました。端末の戦績は保持しています。" };
   // The unique index, not the pre-read, arbitrates simultaneous requests.
   // DO NOTHING never overwrites an existing match or its owner.
   const { data: inserted, error } = await supabase.from("matches")
@@ -335,7 +346,7 @@ export async function importGuestMatches(formData: FormData): Promise<GuestImpor
   const racedIds = currentRows.map(row => row.guest_import_id!).filter(id => !insertedIds.has(id));
   if (racedIds.length) {
     const { data: raced, error: racedError } = await supabase.from("matches")
-      .select("*").eq("user_id", user.id).in("guest_import_id", racedIds);
+      .select("*").eq("user_id", userId).in("guest_import_id", racedIds);
     if (racedError || !raced) return { ok: false, importedIds: [], message: "取り込み結果を確認できませんでした。端末の戦績は保持しています。" };
     for (const saved of raced) {
       const draft = pendingDrafts.find(row => row.local_id === saved.guest_import_id)!;
@@ -716,14 +727,16 @@ async function ensureCompatDecksForGuestImport(
   userId: string,
   archetypeIds: string[]
 ) {
+  let failed = false;
   const uniqueIds = [...new Set(archetypeIds)];
   const deckIds = new Map<string, string>();
   const archetypesById = new Map<string, { id: string; name: string; class_name: string }>();
   // Bound IN-query URLs even when all 200 matches use different decks.
   const batchSize = 100;
   for (let offset = 0; offset < uniqueIds.length; offset += batchSize) {
-    const { data } = await supabase.from("deck_archetypes")
+    const { data, error } = await supabase.from("deck_archetypes")
       .select("id, name, class_name").in("id", uniqueIds.slice(offset, offset + batchSize));
+    if (error || !data) failed = true;
     for (const archetype of data ?? []) archetypesById.set(archetype.id, archetype);
   }
 
@@ -739,15 +752,15 @@ async function ensureCompatDecksForGuestImport(
     for (let offset = 0; offset < names.length; offset += batchSize) {
       const { data, error } = await supabase.from("decks").select("id, name, class_name")
         .eq("user_id", userId).eq("deck_type", "my_deck").in("name", names.slice(offset, offset + batchSize));
-      if (error) return false;
+      if (error || !data) return false;
       for (const deck of data ?? []) decksByName.set(deck.name, deck);
     }
     return true;
   }
-  if (!(await readDecks([...archetypesByName.keys()]))) return deckIds;
+  if (!(await readDecks([...archetypesByName.keys()]))) return { deckIds, failed: true };
   const missing = [...archetypesByName.values()].filter((archetype) => !decksByName.has(archetype.name));
   if (missing.length > 0) {
-    await supabase.from("decks").upsert(
+    const { error } = await supabase.from("decks").upsert(
       missing.map((archetype) => ({
         user_id: userId, name: archetype.name, class_name: archetype.class_name,
         deck_type: "my_deck" as const, sort_order: 999
@@ -756,14 +769,14 @@ async function ensureCompatDecksForGuestImport(
     );
     // Read the persisted IDs, including rows another request created concurrently.
     // As before, only resolvable matches are imported even if deck creation fails.
-    await readDecks(missing.map((archetype) => archetype.name));
+    if (!(await readDecks(missing.map((archetype) => archetype.name))) || error) failed = true;
   }
 
   for (const [id, archetype] of archetypesById) {
     const deck = decksByName.get(archetype.name);
     if (deck && deck.class_name === archetype.class_name) deckIds.set(id, deck.id);
   }
-  return deckIds;
+  return { deckIds, failed };
 }
 
 async function findArchetypeForDeck(

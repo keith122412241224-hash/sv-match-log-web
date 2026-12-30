@@ -31,7 +31,7 @@ function mount(t) {
   t.mock.method(React, 'useRef', initial => slots[index++] ??= { current: initial });
   t.mock.method(React, 'useEffect', callback => { effect = callback; });
   const walk = n => Array.isArray(n) ? n.flatMap(walk) : React.isValidElement(n) ? [n, ...walk(n.props.children)] : [];
-  const render = () => { index = 0; return walk(GuestImportPrompt()); };
+  const render = () => { index = 0; return walk(GuestImportPrompt({ownerId: "u"})); };
   render();
   effect();
   return {
@@ -142,4 +142,44 @@ test('discard excludes unseen, unrecognized and malformed entries even when mixe
   assert.match(ui.confirmations[0], /1件を破棄/);
   assert.deepEqual(ui.rows(), unknown);
   assert.equal(ui.discard(), undefined);
+});
+
+test('guest prompt skips two closed batches, removes only the acknowledged tail and retains unknown rows', async t => {
+  const ui = mount(t);
+  const closed = Array.from({length:400}, (_,i) => ({...first, local_id:'old-'+i, environment_id:'closed'}));
+  const action = t.mock.method(actions, 'importGuestMatches', async form => {
+    assert.equal(form.get('guest_import_owner'), 'u');
+    const rows = JSON.parse(form.get('guest_matches_json'));
+    if (rows[0].environment_id === 'closed') {
+      assert.equal(rows.length, 200);
+      return {ok:false, skipped:true, importedIds:[], message:'対象外'};
+    }
+    assert.deepEqual(rows, [first]);
+    return {ok:true, importedIds:['one'], message:'1件を新規保存しました。'};
+  });
+  ui.change([...closed, null, first]);
+  await ui.submit(); // refresh unseen rows first
+  await ui.submit();
+  assert.equal(action.mock.callCount(), 3);
+  assert.deepEqual(ui.rows(), [...closed, null]);
+  assert.match(ui.status(), /1件を新規/);
+});
+
+test('guest prompt stops on a concurrent edit between batches and on an uncertain response', async t => {
+  const ui = mount(t);
+  const prefix = Array.from({length:200}, (_,i) => ({...first, local_id:'old-'+i}));
+  ui.change([...prefix, first]);
+  await ui.submit();
+  const action = t.mock.method(actions, 'importGuestMatches', async () => {
+    ui.change([...prefix, edited]);
+    return {ok:false, skipped:true, importedIds:[], message:'対象外'};
+  });
+  await ui.submit();
+  assert.equal(action.mock.callCount(), 1);
+  assert.match(ui.status(), /変更/);
+  action.mock.mockImplementation(async () => ({ok:false, importedIds:[], message:'確認できません'}));
+  await ui.submit();
+  assert.equal(action.mock.callCount(), 2);
+  assert.match(ui.status(), /確認できません/);
+  assert.deepEqual(ui.rows(), [...prefix, edited]);
 });

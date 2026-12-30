@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/data";
 import { DeckSelectionError } from "@/lib/analysis-deck-selection";
 import { AppShell } from "@/components/AppShell";
 import { AnalysisDashboard } from "@/components/analysis/AnalysisDashboard";
-import { AnalysisEnvironmentError, getAnalysisPageData, type AnalysisSearchParams } from "@/lib/analysis-page-data";
+import { AnalysisCatalogError, getAnalysisPageData, type AnalysisSearchParams } from "@/lib/analysis-page-data";
 import { parseRankSelection } from "@/lib/rank-selection";
 import { validateAnalysisDates } from "@/lib/analysis-date-query";
 import { AnalysisDateQueryError } from "@/components/analysis/AnalysisDateQueryError";
@@ -21,8 +21,8 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     const [initialData, user] = await Promise.all([getAnalysisPageData(params), getCurrentUser()]);
     return <AppShell><AnalysisDashboard member={user?.is_anonymous === false} initialData={initialData} initialQuery={initialQuery} /></AppShell>;
   } catch (error) {
-    if (error instanceof AnalysisEnvironmentError) {
-      return <AppShell navigationPrefetch={false}><MatchEnvironmentNotice title="戦績分析" empty={error.empty} /></AppShell>;
+    if (error instanceof AnalysisCatalogError) {
+      return <AppShell navigationPrefetch={false}><MatchEnvironmentNotice title="戦績分析" empty={error.empty} resource={error.resource} /></AppShell>;
     }
     if (!(error instanceof DeckSelectionError)) throw error;
     return <AppShell><div role="alert" className="rounded-md border p-4"><p>{error.message}</p><a href="/analysis" className="underline">条件をリセット</a></div></AppShell>;

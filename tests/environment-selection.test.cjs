@@ -47,3 +47,22 @@ test('all three actual pages honor explicit closed history and select an open de
  }
  assert.ok(!state.reads.includes('matches'));
 });
+
+test('automatic outputs use only open environments in public Tier order, without falling back to history', () => {
+  const { selectLiveEnvironment } = require('../src/lib/environment-selection');
+  const base = { ...old, created_at:'2026-09-29T00:00:00.123456Z', start_date:null };
+  const pending = { ...next, created_at:'2026-09-29T00:00:00.123457Z' };
+  assert.equal(selectLiveEnvironment([], boundary), null);
+  assert.equal(selectLiveEnvironment([base, {...pending,allow_match_input:false}], boundary), null);
+  assert.equal(selectLiveEnvironment([pending], boundary - 1), null);
+  assert.deepEqual(selectLiveEnvironment([pending,base], boundary - 1), { id:'old', expiresAt:boundary });
+  assert.deepEqual(selectLiveEnvironment([pending,base], boundary), { id:'new', expiresAt:null });
+  const open = { ...base, match_input_end_at:null, start_date:'2026-09-30' };
+  assert.deepEqual(selectLiveEnvironment([open,pending], boundary - 1), { id:'old', expiresAt:boundary });
+  assert.equal(selectLiveEnvironment([open,pending], boundary).id, 'new');
+  const rows = [{ ...open, id:'c', start_date:null }, { ...open, id:'b' }, { ...open, id:'a' },
+    { ...open, id:'d', start_date:'2026-09-01' }];
+  const copy = structuredClone(rows);
+  assert.equal(selectLiveEnvironment(rows, boundary).id, 'a');
+  assert.deepEqual(rows, copy);
+});
