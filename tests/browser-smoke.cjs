@@ -37,6 +37,20 @@ async function checkHomeReads(request, state) {
   console.log('PASS: one home role lookup and one report/article list per request, including after revocation');
 }
 
+async function checkReviewTimes(page, review, state, requestedAt) {
+  assert.ok(Date.parse(state.personalAsOf) >= requestedAt, 'the personal window must be fresh');
+  const jst = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  for (const [label, value] of [['環境開始', state.periodStart], ['環境評価', state.asOf], ['自分の勝率', state.personalAsOf]]) {
+    const row = review.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) });
+    const time = row.locator('time[datetime="' + value + '"]');
+    await time.waitFor({ state: 'visible' });
+    assert.equal(await time.innerText(), jst.format(new Date(value)));
+  }
+}
+
 async function checkMember(page, state) {
   const start = state.calls.length; // exclude earlier role-switching probes
   const main = page.locator('main');
@@ -57,8 +71,10 @@ async function checkMember(page, state) {
     }
     assert.equal(await main.locator('article:visible, table:visible tbody tr').filter({ hasText: a.name }).count(), 10);
     await checkLayout(page);
+    const openedAt = Date.now();
     await main.getByRole('link', { name: '対面ごとに比較する' }).click();
     await review.getByText('振り返り候補', { exact: true }).waitFor();
+    await checkReviewTimes(page, review, state, openedAt);
     const url = new URL(page.url());
     assert.equal(url.hash, '#personal-review');
     assert.equal(url.searchParams.get('environment'), env.id);
@@ -66,8 +82,18 @@ async function checkMember(page, state) {
     const highlight = review.locator('details[open]').filter({ hasText: b.name });
     const text = (await highlight.innerText()).replace(/\s/g, '');
     for (const expected of ['◎有利', '42.1%', '8勝11敗', '先攻6勝4敗60%', '後攻2勝7敗22.2%']) assert.ok(text.includes(expected), expected);
-    assert.equal(await review.locator('summary').filter({ hasText: '参考値' }).count(), 2);
-    assert.equal(await review.locator('summary').count(), 3, 'mirror at the exclusive cutoff must not appear');
+    assert.equal(await review.locator('summary').filter({ hasText: '参考値' }).count(), 3);
+    assert.equal(await review.locator('summary').count(), 4);
+    const mirror = review.locator('summary').filter({ hasText: a.name });
+    assert.match((await mirror.innerText()).replace(/\s/g, ''), /－100%1勝0敗/);
+    const previous = state.personalAsOf;
+    const refreshedAt = Date.now();
+    await Promise.all([
+      page.waitForResponse(response => response.url().startsWith(origin + '/api/analysis/personal-review?') && response.ok()),
+      button(review, '比較を更新').click()
+    ]);
+    assert.ok(Date.parse(state.personalAsOf) > Date.parse(previous));
+    await checkReviewTimes(page, review, state, refreshedAt);
     await checkLayout(page);
     await button(main, 'デッキ別').click();
     await main.locator('[data-matchup-cell="' + a.id + '/' + b.id + '"]').getByText('42.1%').waitFor();

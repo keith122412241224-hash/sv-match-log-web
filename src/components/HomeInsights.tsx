@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { DeckIcon, DeckLabel } from "@/components/ClassIcon";
 import { HomePeriods } from "@/components/HomePeriods";
+import { PersonalReviewTimes } from "@/components/analysis/PersonalReviewTimes";
 import { getAnalysisAggregates } from "@/lib/analysis-data";
 import { getActiveArchetypes, getCurrentUser, getDecks, type HomeDashboardData } from "@/lib/data";
 import { buildHomePeriods, homeDayStart } from "@/lib/home-periods";
@@ -76,7 +77,7 @@ export async function LastDeck({ dashboard, environmentId }: Props) {
         {build && <p className="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{build}</p>}
       </div>
     </div>
-    {candidate && opponent ? <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+    {candidate && opponent && review?.status === "ready" ? <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
       <p className="font-bold text-amber-900">振り返り候補</p>
       <div className="flex flex-wrap items-center justify-between gap-1 font-bold">
         <span>対 <DeckLabel name={opponent.name} className={opponent.class_name} /></span>
@@ -86,13 +87,14 @@ export async function LastDeck({ dashboard, environmentId }: Props) {
         <span>環境評価　{reviewRatingLabel(candidate.rating)}</span>
         <span>自分　<strong>{formatPercent(100 * candidate.wins / candidate.total)}</strong></span>
       </div>
-      <p className="text-xs text-muted">公開評価と同じ期間・全構築</p>
+      <p className="text-xs text-muted">自分の使用時のみ・全構築</p>
+      <PersonalReviewTimes review={review} />
     </div> : <p className="text-sm leading-6 text-muted">
       {!active ? "このデッキの対面比較は利用できません。"
         : review?.status === "unavailable" ? "環境評価との比較を取得できませんでした。"
         : review?.status === "unpublished" ? "この環境の総合環境評価はまだ公開されていません。"
-        : !rows.length ? "公開評価と同じ期間に比較できる対戦はありません。"
-        : "公開評価と同じ期間で、振り返り候補に該当する対面はありません。"}
+        : !rows.length ? "この環境で比較できる対戦はありません。"
+        : "この環境で振り返り候補に該当する対面はありません。"}
     </p>}
     <Link href={`/analysis?${query}${active ? "#personal-review" : ""}`} prefetch={false}
       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:underline">

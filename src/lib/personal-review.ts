@@ -12,7 +12,7 @@ export type PersonalReviewRow = Counts & {
   highlight: boolean;
 };
 export type PersonalReview =
-  | { status: "ready"; periodStart: string; asOf: string; rows: PersonalReviewRow[] }
+  | { status: "ready"; periodStart: string; asOf: string; personalAsOf: string; rows: PersonalReviewRow[] }
   | { status: "unpublished" | "unavailable" };
 
 type Pair = Pick<DisplayPublication["payload"]["evaluation"]["pairs"][number], "a" | "b" | "rating">;

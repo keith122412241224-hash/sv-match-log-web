@@ -29,15 +29,16 @@ const reportRows = Array.from({ length: 20 }, (_, i) =>
 
 function sample() {
   const day = 86400000, offset = 9 * 3600000;
-  const start = Math.floor((Date.now() + offset) / day) * day - offset;
-  const step = Math.max(1, Math.floor((Date.now() - start) / 26));
+  const now = Date.now();
+  const start = Math.floor((now + offset) / day) * day - offset;
+  const step = Math.max(1, Math.floor((now - start) / 26));
   const rows = Array.from({ length: 30 }, (_, i) => {
-    // Exactly one mirror at the exclusive evaluation cutoff. A vs B: 6/10 first, 2/9 second.
+    // The latest match is a mirror just after the evaluation. A vs B: 6/10 first, 2/9 second.
     const played = i < 25 ? start + (25 - i) * step : start - (i - 24) * 60000;
     return game(i, a, i === 0 ? a : i <= 19 ? b : i <= 22 ? c : d, i <= 6 || i === 11 || i === 12 || i >= 22,
       new Date(played).toISOString(), i <= 10 || i > 19);
   });
-  const asOf = rows[0].played_at;
+  const asOf = new Date(Date.parse(rows[0].played_at) - 1).toISOString();
   const snapshot = {
     environmentId: env.id, environmentName: env.name, asOf, periodStart: new Date(start - day).toISOString(), matchCount: 100,
     decks: decks.map((deck,i) => ({ deckId: deck.id, name: deck.name, className: deck.class_name, encounterRate: 40 - i*10, winRate: 50 })),
@@ -63,7 +64,8 @@ function home(rows, limit) {
 
 function currentFixture() {
   const { rows, edition } = sample();
-  const state = { admin: false, published: true, unavailable: false, calls: [], unexpected: [] };
+  const state = { admin: false, published: true, unavailable: false, calls: [], unexpected: [],
+    periodStart: edition.payload.snapshot.periodStart, asOf: edition.as_of, personalAsOf: null };
   const api = http.createServer(async (req, res) => {
     res.setHeader('Content-Type','application/json');
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -82,8 +84,10 @@ function currentFixture() {
           assert.equal(params.p_include_all_users, false);
           assert.equal(params.p_include_reversed, false);
           assert.deepEqual(params.p_recent_deck_ids, []);
-          assert.equal(params.p_played_to, edition.as_of);
+          assert.ok(Date.parse(params.p_played_to) > Date.parse(rows[0].played_at));
+          assert.ok(Date.parse(params.p_played_to) <= Date.now());
           assert.equal(params.p_played_from, edition.payload.snapshot.periodStart);
+          state.personalAsOf = params.p_played_to;
           return send(analysisFixture(rows.filter(r => r.played_at < params.p_played_to), params));
         }
         if (['get_analysis_aggregates_v1','get_analysis_aggregates_v3'].includes(name)) {
