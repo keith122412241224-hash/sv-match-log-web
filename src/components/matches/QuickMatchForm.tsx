@@ -76,7 +76,7 @@ export function QuickMatchForm({
   defaultDeckId?: string;
   memberDecks?: MemberDeckState;
   onBuildCreated?: (state: MemberDeckState) => void;
-  onGuestSubmit?: (match: GuestMatchDraft) => { ok: boolean; message?: string };
+  onGuestSubmit?: (match: GuestMatchDraft) => MatchMutationResult | Promise<MatchMutationResult>;
   onSaveStart?: () => void;
   onSaved?: (id: string, form: FormData, continuing: boolean, savedAt?: string) => Promise<void>;
   confirmation?: ReactNode;
@@ -137,7 +137,11 @@ export function QuickMatchForm({
   useEffect(() => {
     if (guest || initialMatch || !userId) return;
     const update = () => {
-      if (!isMatchSubmitting(userId)) return;
+      // An explicit dismissal also ends the warning without a new request.
+      if (!isMatchSubmitting(userId)) {
+        try { if (readMatchSubmission(userId)) return; }
+        catch { return; }
+      }
       setSaveState("idle");
       setSaveMessage("");
       dismissNotification();
@@ -224,7 +228,7 @@ export function QuickMatchForm({
       setOpponentArchetypeId(f.opponent_archetype_id);
       const opponent = archetypes.find(row => row.id === f.opponent_archetype_id);
       if (opponent) setOpponentClass(opponent.class_name);
-      // PendingMatchRecovery retries the original immutable payload separately.
+      // PendingMatchRecovery checks the original submission separately.
       setTurnOrder(f.turn_order as TurnOrder);
       setResult(f.result as MatchResult);
       const parsed = validateMatchRank(f);
@@ -290,6 +294,9 @@ export function QuickMatchForm({
         if (!submittedRank.ok) throw Error(submittedRank.message);
         if (!environment) throw Error("環境を取得できません。画面を更新してください。");
         if (!selectedMyChoice || !selectedOpponentDeckId) throw Error("デッキを選択してください。");
+        if (userId && readMatchSubmission(userId)) {
+          throw Error("未確認の保存があります。画面上部で保存状態を確認してから、次の戦績を登録してください。");
+        }
         const response = await submitMatchSubmission(userId, formData, createMatchInline);
 
         if (response.ok) {
@@ -304,8 +311,8 @@ export function QuickMatchForm({
           }
         } else {
           setSaveState("error");
-          setSaveMessage(response.message ?? "保存できませんでした。");
-          notify("error");
+          setSaveMessage(response.message ?? "保存結果を確認できませんでした。");
+          if (response.status === "rejected") notify("error");
         }
       } catch (error) {
         setSaveState("error");
@@ -342,7 +349,7 @@ export function QuickMatchForm({
     setIsSaving(true);
     try {
       setSaveState("idle");
-      const response = onGuestSubmit?.({
+      const response = await onGuestSubmit?.({
         ...rankResult.value,
         environment_id: environmentId,
         my_deck_id: selectedMyChoice.id,

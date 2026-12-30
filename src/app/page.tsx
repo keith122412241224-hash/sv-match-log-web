@@ -1,3 +1,4 @@
+import { MatchEnvironmentNotice } from "@/components/MatchEnvironmentNotice";
 import { Suspense } from "react";
 import { HomeStats, LastDeck } from "@/components/HomeInsights";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -37,7 +38,10 @@ export default async function HomePage({
     return <LandingPage fullTier={params.view === "tier"} member={user?.is_anonymous === false} />;
   }
 
-  const environments = await getEnvironments();
+  const environments = await getEnvironments("strict");
+  if (!environments?.length) {
+    return <AppShell activeHref="/" navigationPrefetch={false}><MatchEnvironmentNotice title="ホーム" empty={environments !== null} /></AppShell>;
+  }
   const selectedEnvironmentId = selectInitialEnvironmentId(environments, params.environment);
   const member = user.is_anonymous === false;
   let dashboard;

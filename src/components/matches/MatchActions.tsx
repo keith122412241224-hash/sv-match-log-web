@@ -19,7 +19,7 @@ const ActionsContext = createContext<{
 
 export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
   children: ReactNode;
-  onGuestMutation?: (id: string, draft?: GuestMatchDraft) => MatchMutationResult;
+  onGuestMutation?: (id: string, draft?: GuestMatchDraft) => MatchMutationResult | Promise<MatchMutationResult>;
   onEdited?: (id: string, form: FormData, data: MatchEditData) => Promise<void>;
 }) {
   const router = useRouter();
@@ -74,7 +74,7 @@ export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
     finally { setBusy(false); }
   }
   async function save(form: FormData, draft: GuestMatchDraft) {
-    const response = onGuestMutation ? onGuestMutation(target, draft) : await updateMatchInline(target, form);
+    const response = onGuestMutation ? await onGuestMutation(target, draft) : await updateMatchInline(target, form);
     if (response.ok) {
       if (data) await onEdited?.(target, form, data);
       success(false);
@@ -86,7 +86,7 @@ export function MatchActionsProvider({ children, onGuestMutation, onEdited }: {
     setBusy(true);
     setError("");
     try {
-      const response = onGuestMutation ? onGuestMutation(target) : await deleteMatchInline(target);
+      const response = onGuestMutation ? await onGuestMutation(target) : await deleteMatchInline(target);
       if (response.ok) success(true);
       else setError(response.message ?? "削除できませんでした。");
     } catch { setError("削除できませんでした。再度お試しください。"); }

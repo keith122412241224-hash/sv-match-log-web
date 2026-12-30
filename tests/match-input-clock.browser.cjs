@@ -13,7 +13,7 @@ exports.verifyClockIndependence = async ({ page, context, origin, output, db, id
   const go = () => page.goto(origin + '/matches', { waitUntil: 'networkidle' });
   const value = () => page.locator('[name=environment_id]').inputValue();
   const save = () => page.getByRole('button', { name: '保存して続ける', exact: true }).click();
-  const recover = async () => { await page.getByRole('button', { name: '保存状態を確認して再試行', exact: true }).click(); await until(async () => !await pending()); };
+  const recover = async (resend = false) => { await page.getByRole('button', { name: '保存状態を確認', exact: true }).click(); if (resend) await page.getByRole('button', { name: 'この内容で再送', exact: true }).click(); await until(async () => !await pending()); };
   const installClock = () => {
     const NativeDate = Date;
     window.testClockOffset = Number(sessionStorage.getItem('test:wall-clock-offset') || 0);
@@ -64,13 +64,13 @@ exports.verifyClockIndependence = async ({ page, context, origin, output, db, id
     await go(); normalFault.failWrite = true; const n = (await rows()).length;
     await save(); await page.getByRole('alert').filter({ hasText: 'injected normal write failure' }).waitFor();
     const failed = await pending(); assert.equal(failed.fields.environment_id, ids.env); assert.equal((await rows()).length, n);
-    normalFault.failWrite = false; await go(); assert.deepEqual(await pending(), failed); await recover();
+    normalFault.failWrite = false; await go(); assert.deepEqual(await pending(), failed); await recover(true);
     const retried = await rows(); assert.equal(retried.length, n + 1); assert.equal(retried.at(-1).request_id, failed.id); scenario.retry = true;
     // Device clock never authorizes a stale form after an administrator closes input.
     await go(); await sql('update public.environments set allow_match_input=false where id=$1', [ids.env]);
     const closed = await rows(); await save(); await page.getByRole('alert').filter({ hasText: 'この環境は戦績入力を停止しています' }).waitFor();
     assert.deepEqual(await rows(), closed); scenario.closedRejected = true;
-    await page.evaluate(k => sessionStorage.removeItem(k), key); // Known failed fixture only, never an uncertain committed operation.
+    assert.equal(await pending(), null);
     report.clocks.push(scenario);
     await sql('update public.environments set allow_match_input=true where id=$1', [ids.env]);
     await go(); await page.setViewportSize({ width: offset < 0 ? 320 : 1152, height: 900 });
@@ -108,7 +108,7 @@ exports.verifyClockIndependence = async ({ page, context, origin, output, db, id
   await go(); const beforeRace = await rows(); normalFault.expireAtWrite = true;
   await save(); await page.getByRole('alert').filter({ hasText: 'この環境は現在戦績を入力できません' }).waitFor();
   assert.deepEqual(await rows(), beforeRace); report.races.push('DB trigger rejects expiry after action checks before INSERT');
-  await page.evaluate(k => sessionStorage.removeItem(k), key);
+  assert.equal(await pending(), null);
   // Real-time automatic switch with a +1 day device clock: save on each side and inspect actual rows.
   const boundary = new Date(Date.now() + 5000).toISOString();
   await sql('update public.environments set allow_match_input=true,match_input_start_at=null,match_input_end_at=$2 where id=$1', [ids.env, boundary]);
@@ -137,9 +137,10 @@ exports.verifyClockIndependence = async ({ page, context, origin, output, db, id
   await page.evaluate(() => { const now = performance.now.bind(performance); Object.defineProperty(performance, 'now', { configurable: true, value: () => now() + 3600000 }); });
   const stale = await rows(); await save(); await page.getByRole('alert').filter({ hasText: 'この環境は戦績入力を停止しています' }).waitFor();
   assert.deepEqual(await rows(), stale); report.lifecycle.push('simulated 1-hour elapsed stale tab rejects admin-closed environment without changing ID');
-  await page.evaluate(k => sessionStorage.removeItem(k), key);
+  assert.equal(await pending(), null);
   await go(); await page.getByText('入力できる環境がありません', { exact: true }).waitFor(); assert.equal(await page.locator('[name=environment_id]').count(), 0);
-  environmentFault.read = true; await go(); await page.getByText('環境がまだありません', { exact: true }).waitFor();
+  environmentFault.read = true; await go(); await page.getByRole('alert').filter({ hasText: '環境一覧を取得できませんでした' }).waitFor();
+  await page.getByRole('button', { name: '再読み込み', exact: true }).waitFor();
   assert.equal(await page.locator('[name=environment_id]').count(), 0); environmentFault.read = false;
   await sql('update public.environments set allow_match_input=true,match_input_start_at=null,match_input_end_at=null');
   // A committed, lost reply can be acknowledged after its environment closes, using its original ID.

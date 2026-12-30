@@ -79,15 +79,20 @@ exports.verifySaveStatus = async ({ page, context, origin, output, db, claim, id
   assert.doesNotMatch(await page.locator('body').innerText(), /戦績の保存に失敗しました/);
   await page.screenshot({ path: path.join(output, 'save-status-unknown.png'), fullPage: true });
   held = await holdResponse();
-  await recovery().getByRole('button', { name: '保存状態を確認して再試行', exact: true }).evaluate(b => { b.click(); b.click(); });
+  await recovery().getByRole('button', { name: '保存状態を確認', exact: true }).evaluate(b => { b.click(); b.click(); });
   await held.ready();
   const checking = recovery().getByRole('button', { name: '保存状態を確認中...', exact: true });
   assert.equal(await checking.isDisabled(), true);
   assert.deepEqual(await pending(), failed);
   assert.equal(await success().count(), 0);
   await page.screenshot({ path: path.join(output, 'save-status-checking.png'), fullPage: true });
-  held.release(); await success().waitFor(); await held.stop();
+  held.release();
+  const resend = recovery().getByRole('button', { name: 'この内容で再送', exact: true });
+  await resend.waitFor(); await held.stop();
   assert.equal(held.calls(), 1);
+  assert.deepEqual(await pending(), failed);
+  assert.equal((await rows()).length, before + 1);
+  await resend.click(); await success().waitFor();
   assert.equal(await pending(), null);
   assert.equal(await recovery().count(), 0);
   assert.equal(await page.locator('p[role=alert]').count(), 0);
@@ -109,11 +114,43 @@ exports.verifySaveStatus = async ({ page, context, origin, output, db, claim, id
   await recovery().getByText('保存結果を確認できませんでした', { exact: true }).waitFor();
   assert.deepEqual(await pending(), inFlight);
   const committed = await rows();
-  await recovery().getByRole('button', { name: '保存状態を確認して再試行', exact: true }).click();
+  await recovery().getByRole('button', { name: '保存状態を確認', exact: true }).click();
   await success().waitFor();
   assert.equal(await pending(), null);
   assert.deepEqual(await rows(), committed);
   checks.push('save status: reload during initial in-flight save restores warning and same ID; committed replay inserts nothing');
+
+  // An edit or deletion from another screen can happen after commit but
+  // before the first tab receives its reply. Checking is strictly read-only.
+  for (const scenario of ['edited', 'deleted']) {
+    await go();
+    held = await holdResponse();
+    await save().click(); await held.ready();
+    const operation = await pending();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    held.release(); await held.stop();
+    await recovery().waitFor();
+    await idle(); await claim();
+    const mutation = scenario === 'edited'
+      ? "update public.matches set result='lose'"
+      : 'delete from public.matches';
+    const changed = await db.query(mutation + ' where user_id=$1 and request_id=$2 returning id', [ids.a, operation.id]);
+    assert.equal(changed.rows.length, 1);
+    const expected = await rows();
+    await recovery().getByRole('button', { name: '保存状態を確認', exact: true }).click();
+    const done = scenario === 'edited' ? '保存済みの内容を残して入力に戻る' : '再送せず入力に戻る';
+    const finish = recovery().getByRole('button', { name: done, exact: true });
+    await finish.waitFor();
+    assert.equal(await recovery().getByRole('button', { name: 'この内容で再送' }).count(), Number(scenario === 'deleted'));
+    assert.deepEqual(await pending(), operation);
+    assert.deepEqual(await rows(), expected);
+    await finish.click();
+    await recovery().waitFor({ state: 'hidden' });
+    assert.equal(await pending(), null);
+    assert.deepEqual(await rows(), expected);
+    assert.equal(await success().count(), 0);
+    checks.push(scenario + ' after lost reply: check and dismiss preserve rows and unlock entry without stale success');
+  }
 
   // These timings cover only the local fixture, with no injected delay. They
   // must not be interpreted as measurements of Production network/DB latency.

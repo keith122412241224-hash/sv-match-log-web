@@ -303,7 +303,7 @@ function isHomeDashboardData(value: unknown): value is HomeDashboardData {
     && [summary.winRate, summary.firstWinRate, summary.secondWinRate].every(rate => rate === null || (typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100)));
 }
 
-export const getEnvironments = cache(async () => {
+const readEnvironments = cache(async () => {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("environments")
@@ -311,12 +311,18 @@ export const getEnvironments = cache(async () => {
     .order("start_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
 
-  if (error) {
-    return [];
-  }
-
-  return (data ?? []) as Environment[];
+  if (error || !Array.isArray(data) || data.some(row => !row || typeof row.id !== "string" || !row.id.trim())) return null;
+  return data as Environment[];
 });
+
+// A missing environment ID would remove the filter from match RPCs. Callers
+// that need an environment distinguish an unavailable list from a valid [].
+export function getEnvironments(): Promise<Environment[]>;
+export function getEnvironments(mode: "strict"): Promise<Environment[] | null>;
+export async function getEnvironments(mode?: "strict") {
+  if (mode === "strict") return readEnvironments().catch(() => null);
+  return (await readEnvironments()) ?? [];
+}
 
 export const getInputEnabledEnvironments = cache(async () => {
   const environments = await getEnvironments();

@@ -122,11 +122,18 @@ async function comparePage(name,params,who=OWNER){
     assert.ok(findElement(tree,'AnalysisDateQueryError'));assert.deepEqual(counters,{matches:0,rpc:0});
     evidence.pages.push({name,invalidDatesRejected:true});return;
   }
-  const component=findElement(tree,'AnalysisDashboard');assert.ok(component,name);
+  const component=findElement(tree,'AnalysisDashboard');
+  if(name==='no-environments'){
+    assert.equal(findElement(tree,'MatchEnvironmentNotice')?.props.empty,true);
+    assert.ok(!component,'an empty catalog must not display unfiltered analysis');
+    assert.deepEqual(counters,{matches:0,rpc:0});
+    evidence.pages.push({name,emptyNotice:true,unfilteredCalls:0});return;
+  }
+  assert.ok(component,name);
   const data=component.props.initialData;
   assert.equal(data.isAdmin,who===ADMIN);assert.equal(data.selectedScope,who===ADMIN&&params.scope==='all'?'all':'mine');
   assert.equal(data.winRateMode,params.winRateMode==='combined'||(who===ADMIN&&params.scope==='all'&&params.winRateMode!=='direct')?'combined':'direct');
-  assert.equal(data.selectedEnvironmentId,name==='no-environments'?'':params.environment===ENV2?ENV2:ENV);
+  assert.equal(data.selectedEnvironmentId,params.environment===ENV2?ENV2:ENV);
   assert.equal(data.selectedMyDeckId,['direction','no-active-archetypes-legacy-fallback'].includes(name)?params.myDeck:'');
   assert.equal(data.selectedOpponentDeckId,name==='direction'?A:'');
   assert.equal(data.selectedResult,name==='direction'?'lose':'');assert.equal(data.selectedTurnOrder,name==='direction'?'second':'');

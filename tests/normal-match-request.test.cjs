@@ -89,3 +89,43 @@ test('a blocked acknowledgement cleanup retains the ID; next registration cannot
   await submitMatchSubmission('a',form(),async f=>{assert.equal(f.get('request_id'),first.id);return {ok:true};});
   assert.equal(readMatchSubmission('a'),null);
 });
+
+test('only a matching explicit resend can write, and stale decisions cannot clear newer requests', async () => {
+  const { releaseMatchSubmission } = require('../src/lib/match-submission');
+  const calls = [];
+  const send = async (request, intent) => {
+    calls.push([request.get('request_id'), intent.mode, intent.expectedUserId]);
+    return { ok: false, status: 'error' };
+  };
+  await submitMatchSubmission('a', form(), send);
+  const first = readMatchSubmission('a');
+  await submitMatchSubmission('a', submissionForm(first), send);
+  await submitMatchSubmission('a', form(), send);
+  await submitMatchSubmission('a', submissionForm(first), send, first.id);
+  assert.deepEqual(calls, ['save','check','check','save'].map(mode => [first.id, mode, 'a']));
+  assert.deepEqual(readMatchSubmission('a'), first);
+  releaseMatchSubmission('a', first.id);
+  await submitMatchSubmission('a', form(), send);
+  const second = readMatchSubmission('a');
+  assert.notEqual(second.id, first.id);
+  assert.throws(() => releaseMatchSubmission('a', first.id), /確認情報/);
+  await assert.rejects(submitMatchSubmission('a', submissionForm(first), send, first.id), /確認情報/);
+  assert.equal(calls.length, 5);
+  assert.deepEqual(readMatchSubmission('a'), second);
+  sessionStorage.removeItem = () => {};
+  assert.throws(() => releaseMatchSubmission('a', second.id), /解除できません/);
+  assert.deepEqual(readMatchSubmission('a'), second);
+});
+
+test('a definitive rejection unlocks corrected input while failed lookups and conflicting records remain pending', async () => {
+  await submitMatchSubmission('a', form(), async () => ({ok:false,status:'rejected'}));
+  assert.equal(readMatchSubmission('a'), null);
+  const corrected = form(); corrected.set('result','win');
+  await submitMatchSubmission('a', corrected, async () => ({ok:false,status:'error'}));
+  const original = readMatchSubmission('a');
+  assert.equal(original.fields.result, 'win');
+  for (const status of ['error','conflict','missing']) {
+    await submitMatchSubmission('a', submissionForm(original), async () => ({ok:false,status}));
+    assert.deepEqual(readMatchSubmission('a'), original);
+  }
+});

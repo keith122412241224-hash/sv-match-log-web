@@ -1,3 +1,4 @@
+import { MatchEnvironmentNotice } from "@/components/MatchEnvironmentNotice";
 import { redirect } from "next/navigation";
 import { selectInitialEnvironmentId } from "@/lib/environment-selection";
 import { AppShell } from "@/components/AppShell";
@@ -12,7 +13,10 @@ export default async function MatrixPage({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const [params, environments] = await Promise.all([searchParams, getEnvironments()]);
+  const [params, environments] = await Promise.all([searchParams, getEnvironments("strict")]);
+  if (!environments?.length) {
+    return <AppShell navigationPrefetch={false}><MatchEnvironmentNotice title="対面勝率表" empty={environments !== null} /></AppShell>;
+  }
   const all = user.is_anonymous === false && (params.scope === undefined || params.scope === "all");
   let ranks;
   try { ranks = parseRankSelection(params); }

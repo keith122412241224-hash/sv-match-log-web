@@ -7,13 +7,13 @@ exports.verifyNormalReplay=async({page,context,origin,output,db,claim,ids,until,
  const count=async()=> (await rows()).length;
  const go=async()=>{await page.goto(origin+'/matches',{waitUntil:'networkidle'});assert.equal(await page.locator('[name=environment_id]').inputValue(), ids.env);};
  const save=()=>page.getByRole('button',{name:'保存して続ける',exact:true}).click();
- const recover=async(p=page)=>{await p.getByRole('button',{name:'保存状態を確認して再試行',exact:true}).click();await until(async()=>!(await pending(p)));};
+ const recover=async(p=page,resend=false)=>{await p.getByRole('button',{name:'保存状態を確認',exact:true}).click();if(resend)await p.getByRole('button',{name:'この内容で再送',exact:true}).click();await until(async()=>!(await pending(p)));};
  const noOverflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'normal form overflow');
  for(const width of [1920,1440,390,320]){
   await page.setViewportSize({width,height:900});await go();const before=await count();normalFault.failWrite=true;
   await save();await page.getByRole('alert').filter({hasText:'injected normal write failure'}).waitFor();const failed=await pending();assert.ok(failed);assert.equal(await count(),before);
   await page.reload({waitUntil:'networkidle'});assert.deepEqual(await pending(),failed);assert.equal(await page.locator('[name=environment_id]').inputValue(),failed.fields.environment_id);assert.equal(await page.locator('[name=result]').inputValue(),failed.fields.result);
-  normalFault.failWrite=false;await recover();assert.equal(await count(),before+1);
+  normalFault.failWrite=false;await recover(page,true);assert.equal(await count(),before+1);
   normalFault.loseReply=true;await save();await page.locator('p[role=alert]').waitFor();const lost=await pending();assert.notEqual(lost.id,failed.id);assert.equal(await count(),before+2);const committed=(await rows()).find(r=>r.request_id===lost.id);
   await page.getByRole('button',{name:lost.fields.result==='win'?'負け':'勝ち',exact:true}).click();await save();await page.getByRole('alert').filter({hasText:'未確認の保存'}).waitFor();assert.deepEqual(await pending(),lost);assert.equal(await count(),before+2);
   await noOverflow();await page.screenshot({path:path.join(output,'normal-retry-'+width+'.png'),fullPage:true});

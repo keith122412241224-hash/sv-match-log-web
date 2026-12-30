@@ -72,7 +72,7 @@ exports.verifyMatchSelection=async({page,origin,output,db,claim,ids,until,calls,
  const saved=await read('select * from public.matches where request_id is not null');for(const r of saved){assert.equal(r.my_archetype_id,ids.arch2);assert.equal(r.opponent_archetype_id,ids.arch2);}
  await page.reload({waitUntil:'networkidle'});assert.equal((await fields()).my_archetype_id,ids.arch2);
  await choose(page,'相手デッキ','デッキB','ロイヤル');normalFault.failWrite=true;await page.getByRole('button',{name:'保存して続ける',exact:true}).click();await page.getByRole('alert').filter({hasText:'injected normal write failure'}).waitFor();const failed=await fields();await page.reload({waitUntil:'networkidle'});assert.equal((await fields()).my_archetype_id,failed.my_archetype_id);assert.equal((await fields()).opponent_archetype_id,failed.opponent_archetype_id);normalFault.failWrite=false;
- await page.getByRole('button',{name:'保存状態を確認して再試行',exact:true}).click();await until(async()=>!await page.evaluate(k=>sessionStorage.getItem(k),'svml:pending-match:'+ids.a));
+ await page.getByRole('button',{name:'保存状態を確認',exact:true}).click();await page.getByRole('button',{name:'この内容で再送',exact:true}).click();await until(async()=>!await page.evaluate(k=>sessionStorage.getItem(k),'svml:pending-match:'+ids.a));
  await read('delete from public.matches where request_id is not null');
  await page.goto(origin+'/?environment='+ids.env,{waitUntil:'networkidle'});
  await page.getByRole('button',{name:'戦績の操作',exact:true}).first().click();await page.getByRole('button',{name:'編集',exact:true}).click();
