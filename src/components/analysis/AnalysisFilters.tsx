@@ -151,7 +151,7 @@ export function AnalysisFilters({
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
         <Button className="min-w-24" type="submit">表示</Button>
-        <Link className="inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50" href={resetHref}>
+        <Link prefetch={false} className="inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50" href={resetHref}>
           リセット
         </Link>
       </div>

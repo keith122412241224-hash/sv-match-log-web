@@ -55,7 +55,7 @@ export function PublicTierCard({ member = false }: { member?: boolean } = {}) {
       <Suspense fallback={<p className="text-sm text-muted">読み込み中…</p>}><TierTable /></Suspense>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Link className="inline-flex min-h-11 items-center rounded-md bg-ink px-4 text-sm font-bold text-white" prefetch={false} href={member ? "/environment?tab=review" : "/login?mode=signup"}>{member ? "会員向け総合環境評価を見る" : "無料登録して詳しい環境評価を見る"}</Link>
-        <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline" href="/guide#environment-review">総合環境評価の使い方</Link>
+        <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline" href="/guide#environment-review" prefetch={false}>総合環境評価の使い方</Link>
       </div>
     </div>
   </section>;

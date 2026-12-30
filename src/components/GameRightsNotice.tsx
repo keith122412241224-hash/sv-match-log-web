@@ -20,7 +20,7 @@ export function GameRightsNotice() {
           <p>
             <strong className="block text-ink">権利者・代理人の方へ</strong>
             掲載内容の削除・修正をご希望の場合は、対象ページのURL、該当箇所、ご希望の対応を
-            <Link className="inline-block underline underline-offset-2 hover:text-ink" href="/privacy#contact">お問い合わせ窓口</Link>
+            <Link prefetch={false} className="inline-block underline underline-offset-2 hover:text-ink" href="/privacy#contact">お問い合わせ窓口</Link>
             までお知らせください。SV Match Logの運営者が内容を確認し、必要に応じて速やかに削除・修正します。
           </p>
         </div>

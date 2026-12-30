@@ -52,14 +52,14 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
-        <Link onNavigate={guardNavigation} href="/" aria-label={SITE_NAME} className="flex min-w-0 items-center gap-2 font-bold text-ink">
+        <Link prefetch={false} onNavigate={guardNavigation} href="/" aria-label={SITE_NAME} className="flex min-w-0 items-center gap-2 font-bold text-ink">
           <BrandMark className="size-8 sm:size-9" />
           <span className="hidden sm:inline">{SITE_NAME}</span>
           <span className="sm:hidden">SVML</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <ThemeSelect />
-          <Link className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guide" onNavigate={guardNavigation}>
+          <Link className="rounded-md px-2 py-2 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink sm:px-3" href="/guide" prefetch={false} onNavigate={guardNavigation}>
             使い方
           </Link>
           <form action={signOut} onSubmit={guardNavigation}>
@@ -76,8 +76,8 @@ export function AppHeader({ showAdmin, showEnvironment, navigationPrefetch = tru
       >
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
-          // Avoid preloading report lists, full-match aggregates and admin data on every page.
-          const prefetch = navigationPrefetch && !["/", "/analysis", "/environment", memberReportsPath, "/admin"].includes(item.href);
+          // Only warm the common home → entry transition. Other pages fetch on navigation.
+          const prefetch = navigationPrefetch && current === "/" && item.href === "/matches";
           return (
             <Link
               className="inline-flex min-h-11 min-w-0 sm:flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md py-2 text-xs font-semibold leading-none text-muted hover:bg-slate-100 hover:text-ink aria-[current=page]:bg-slate-100 aria-[current=page]:text-ink aria-[current=page]:underline min-[800px]:text-sm lg:shrink-0 lg:flex-row lg:gap-2 lg:px-3"

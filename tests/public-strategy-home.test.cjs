@@ -185,11 +185,21 @@ test("card search stays available from member and guest homes", async t => {
   assert.equal((guest.match(/href="\/cards"/g) || []).length, 1);
 });
 
-test("the guest input shortcut is opt-in", async t => {
+test("guest links only accept one known tab and show the shared rights notice", async t => {
   t.mock.method(data, "getActiveArchetypes", async () => []);
   t.mock.method(data, "getEnvironments", async () => [environment]);
-  for (const tab of [undefined, "input", "analysis", ["input", "home"]]) {
+  t.mock.method(actions, "MatchActionsProvider", ({ children }) => children);
+  for (const tab of [undefined, "home", "unknown", ["input", "home"], ["matrix", "matrix"]]) {
     const page = await Guest({ searchParams: Promise.resolve({ tab }) });
-    assert.equal(page.props.initialTab, tab === "input" ? "input" : "home");
+    assert.equal(page.props.initialTab, "home");
+  }
+  for (const [tab, label] of Object.entries({ home: "ホーム", input: "戦績入力", analysis: "戦績分析", matrix: "対面勝率表" })) {
+    const html = await render(Guest({ searchParams: Promise.resolve({ tab }) }));
+    assert.deepEqual([...html.matchAll(/<button [^>]*aria-current="page"[^>]*>([^<]+)<\/button>/g)].map(m => m[1]), [label]);
+    const footer = html.match(/<footer[^>]*>(.*?)<\/footer>/s)?.[1] ?? "";
+    assert.match(footer, /利用規約/);
+    assert.match(footer, /プライバシーポリシー/);
+    assert.match(footer, /ゲーム・大会画像 © Cygames, Inc\./);
+    assert.match(footer, /著作権・免責事項について/);
   }
 });

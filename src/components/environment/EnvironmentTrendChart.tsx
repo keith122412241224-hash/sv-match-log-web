@@ -18,6 +18,7 @@ export function EnvironmentTrendChart({ data, metric, catalog }: { data: Environ
     return () => observer.disconnect();
   }, []);
   const color = (id: string) => trendChartColor(id, catalog);
+  const metricLabel = metric === "encounter" ? "遭遇率" : "勝率";
   const dates = data.decks[0]?.points.map(p => p.date) ?? [];
   const index = Math.max(0, Math.min(active ?? dates.length - 1, dates.length - 1));
   const x = (i: number) => 42 + (dates.length < 2 ? (width - 58) / 2 : i / (dates.length - 1) * (width - 58));
@@ -31,13 +32,13 @@ export function EnvironmentTrendChart({ data, metric, catalog }: { data: Environ
     {!available && <p role="status" className="my-4 rounded bg-slate-50 p-4 text-sm">選択した条件で表示できる{metric === "encounter" ? "遭遇" : "勝率"}データがありません。</p>}
     {dates.length > 0 && <>
       <svg viewBox={`0 0 ${width} 300`} className="w-full touch-pan-y rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700"
-        role="group" tabIndex={0} aria-label={`${metric === "encounter" ? "遭遇率" : "勝率"}の推移グラフ。左右キーで日付を移動できます。`} aria-describedby={tooltipId}
+        role="group" tabIndex={0} aria-label={`${metricLabel}の推移グラフ。左右キーで日付を移動できます。`} aria-describedby={tooltipId}
         onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
           event.preventDefault(); setActive(event.key === "Home" ? 0 : event.key === "End" ? dates.length - 1 : Math.max(0, Math.min(dates.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1))));
         } }}
         onPointerMove={event => { const rect = event.currentTarget.getBoundingClientRect(); setActive(Math.max(0, Math.min(dates.length - 1, Math.round(((event.clientX - rect.left) * width / rect.width - 42) / (width - 58) * (dates.length - 1))))); }}
         onPointerDown={event => { const rect = event.currentTarget.getBoundingClientRect(); setActive(Math.max(0, Math.min(dates.length - 1, Math.round(((event.clientX - rect.left) * width / rect.width - 42) / (width - 58) * (dates.length - 1))))); }}>
-        <title>{metric === "encounter" ? "遭遇率" : "勝率"}の推移（直近7日間・JST）</title>
+        <title>{`${metricLabel}の推移（直近7日間・JST）`}</title>
         {[0, 25, 50, 75, 100].map(v => <g key={v} aria-hidden="true"><line x1={42} x2={width - 16} y1={y(v)} y2={y(v)} stroke="rgb(var(--border))" /><text x={35} y={y(v) + 4} textAnchor="end" fontSize={12} fill="rgb(var(--text-secondary))">{v}%</text></g>)}
         {ticks.map(i => <text key={i} x={x(i)} y={285} textAnchor={dates.length === 1 ? "middle" : i === 0 ? "start" : i === dates.length - 1 ? "end" : "middle"} fontSize={12} fill="rgb(var(--text-secondary))">{dates[i].slice(5).replace("-", "/")}</text>)}
         {paths.map(({ deck, path }) => <g key={deck.id} aria-label={deck.name}>

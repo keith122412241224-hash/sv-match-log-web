@@ -40,6 +40,11 @@ test("guide links point to public destinations or the matching member screens", 
     const member = user?.is_anonymous === false;
     assert.ok(links.includes(member ? "/environment/reports" : "/reports"));
     assert.ok(!links.some(href => href.startsWith("/matrix")));
+    for (const tab of ["input", "analysis", "matrix"]) {
+      const article = html.split('id="' + tab + '"')[1].split("</article>")[0];
+      assert.equal(article.includes('href="/guest?tab=' + tab + '"'), !member, tab);
+    }
+    assert.equal(links.includes("/guest"), !member);
     for (const href of ["/analysis", "/matches", "/analysis?scope=mine#personal-matrix", "/environment?tab=review", "/environment", "/decks", "/environment/reports"]) {
       assert.equal(links.includes(href), member, href);
     }
@@ -51,7 +56,7 @@ test("guide distinguishes personal, guest and environment matchup views", () => 
   const personal = topics.find(topic => topic.id === "matrix");
   const review = topics.find(topic => topic.id === "environment-review");
   assert.equal(personal.memberLink[0], "/analysis?scope=mine#personal-matrix");
-  assert.equal(personal.publicLink[0], "/guest");
+  assert.equal(personal.publicLink[0], "/guest?tab=matrix");
   assert.match(personal.body.join(""), /戦績分析.*デッキ別対面分析.*対面勝率表/);
   assert.equal(review.memberLink[0], "/environment?tab=review");
   assert.match(review.body.join(""), /総合対面相性表.*主要8デッキ.*全デッキ.*マスを押すと.*判定.*理由.*評価時の実測勝率.*対戦数/);

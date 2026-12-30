@@ -411,19 +411,20 @@ export async function getWeeklyReport(startDate: string, endDate?: string, rank:
   return withPeriodReportEnvironment(withPeriodReportRank(buildWeeklyReportFromAggregates(aggregates, archetypes, period), rank), environment);
 }
 
-export const getIsAdmin = cache(async () => {
+// Per-render only. The shell and review both supply the authenticated user ID.
+// A failed role check must not be treated as a confirmed member edition.
+export const getAdminStatus = cache(async (userId: string) => {
   const supabase = await createSupabaseServerClient();
-  const user = await getCurrentUser();
-
-  if (!user) {
-    return false;
-  }
-
   const { data, error } = await supabase
     .from("admin_users")
     .select("id")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
-  return !error && Boolean(data);
+  return error ? null : Boolean(data);
+});
+
+export const getIsAdmin = cache(async () => {
+  const user = await getCurrentUser();
+  return !!user && (await getAdminStatus(user.id)) === true;
 });

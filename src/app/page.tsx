@@ -247,7 +247,7 @@ function GuideLinkCard() {
             戦績の入力方法や、デッキ別の勝率、対面勝率表、最新Tier表の見方を紹介します。
           </p>
         </div>
-        <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guide">
+        <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-5 text-sm font-bold text-ink hover:bg-slate-50" href="/guide" prefetch={false}>
           使い方を見る
         </Link>
       </div>

@@ -97,7 +97,7 @@ function currentFixture() {
       if (name === 'admin_users') return send(state.admin ? [{id: id(91)}] : []);
       if (name === 'environments') return send([env]);
       if (name === 'decks' || name === 'deck_archetypes') return send(url.searchParams.get('is_active') === 'eq.false' ? [] : decks);
-      // Production-mode Link prefetch loads /matches and /decks from the header.
+      // Only the home header preloads match entry. Deck management reads the same tables on demand.
       if (name === 'member_deck_settings' || name === 'deck_builds') {
         assert.equal(url.searchParams.get('user_id'), 'eq.' + user.id);
         if (name === 'member_deck_settings') return send([{ archetype_id: a.id, favorite: true, active_build_id: id(99) }]);

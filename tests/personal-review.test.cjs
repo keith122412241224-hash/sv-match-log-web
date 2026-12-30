@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require("node:test");
+const { getEventListeners } = require("node:events");
 const assert = require("node:assert/strict");
 const { createClient } = require("@supabase/supabase-js");
 const { personalReviewRows, reviewRatingLabel } = require("../src/lib/personal-review");
@@ -54,11 +55,13 @@ function mock(t) {
     global: { fetch: async (url, init) => {
       const { pathname, searchParams } = new URL(url);
       fixture.calls.push({ pathname, searchParams, body: init.body && JSON.parse(init.body) });
-      if (pathname.endsWith("/admin_users")) return Response.json(fixture.admin);
+      if (pathname.endsWith("/admin_users")) {
+        return fixture.adminError ? Response.json({ message: "synthetic failure" }, { status: 403 }) : Response.json(fixture.admin);
+      }
       return Response.json(pathname.includes("/rpc/") ? fixture.stats : fixture.edition);
     } }
   });
-  t.mock.method(auth, "getCurrentUser", async () => fixture.user);
+  t.mock.method(client.auth, "getUser", async () => ({ data: { user: fixture.user } }));
   t.mock.method(server, "createSupabaseServerClient", async () => client);
   return fixture;
 }
@@ -85,6 +88,41 @@ test("active member and admin editions use separate access paths and the same di
       p_result: null, p_turn_order: null
     });
   }
+});
+
+test("failed role lookup never selects either review edition or grants admin access", async t => {
+  const fixture = mock(t);
+  fixture.adminError = true;
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+  assert.equal(await auth.getIsAdmin(), false);
+  assert.equal((await getPersonalReview(env)).status, "unavailable");
+  assert.equal(fixture.calls.length, 2);
+  assert.equal(getEventListeners(deadline.signal, "abort").length, 0);
+  for (const call of fixture.calls) {
+    assert.equal(call.pathname, "/rest/v1/admin_users");
+    assert.equal(call.searchParams.get("user_id"), "eq." + fixture.user.id);
+  }
+});
+
+test("a slow role lookup can still resolve after just the comparison times out", async t => {
+  const fixture = mock(t);
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", ms => {
+    assert.equal(ms, 6000);
+    return deadline.signal;
+  });
+  const { promise, resolve } = Promise.withResolvers();
+  const role = t.mock.method(auth, "getAdminStatus", () => {
+    deadline.abort();
+    return promise;
+  });
+  assert.equal((await getPersonalReview(env)).status, "unavailable");
+  assert.deepEqual(role.mock.calls.map(call => call.arguments), [[fixture.user.id]]);
+  assert.equal(getEventListeners(deadline.signal, "abort").length, 0);
+  resolve(true);
+  assert.equal(await promise, true);
+  assert.equal(fixture.calls.length, 0);
 });
 
 test("no guest queries, no cross-environment joins, and no missing, invalid or reversed data reported as losses", async t => {
