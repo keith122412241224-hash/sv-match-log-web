@@ -1,3 +1,4 @@
+import { getCurrentUser } from "@/lib/data";
 import { DeckSelectionError } from "@/lib/analysis-deck-selection";
 import { AppShell } from "@/components/AppShell";
 import { AnalysisDashboard } from "@/components/analysis/AnalysisDashboard";
@@ -16,7 +17,8 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   }
   const initialQuery = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString();
   try {
-    return <AppShell><AnalysisDashboard initialData={await getAnalysisPageData(params)} initialQuery={initialQuery} /></AppShell>;
+    const [initialData, user] = await Promise.all([getAnalysisPageData(params), getCurrentUser()]);
+    return <AppShell><AnalysisDashboard member={user?.is_anonymous === false} initialData={initialData} initialQuery={initialQuery} /></AppShell>;
   } catch (error) {
     if (!(error instanceof DeckSelectionError)) throw error;
     return <AppShell><div role="alert" className="rounded-md border p-4"><p>{error.message}</p><a href="/analysis" className="underline">条件をリセット</a></div></AppShell>;

@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { HomeStats, LastDeck } from "@/components/HomeInsights";
 import { LegalLinks } from "@/components/LegalLinks";
 import { GameRightsNotice } from "@/components/GameRightsNotice";
 import { LatestReport } from "@/components/environment/LatestReport";
@@ -37,9 +39,10 @@ export default async function HomePage({
 
   const environments = await getEnvironments();
   const selectedEnvironmentId = selectInitialEnvironmentId(environments, params.environment);
+  const member = user.is_anonymous === false;
   let dashboard;
   try {
-    dashboard = await getHomeDashboard(selectedEnvironmentId);
+    dashboard = await getHomeDashboard(selectedEnvironmentId, member ? 20 : 10);
   } catch {
     return (
       <AppShell activeHref="/">
@@ -51,12 +54,13 @@ export default async function HomePage({
       </AppShell>
     );
   }
-  const { summary, recent } = dashboard;
+  const { summary } = dashboard;
+  const recent = dashboard.recent.slice(0, 10);
   const selectedEnvironmentName = environments.find((environment) => environment.id === selectedEnvironmentId)?.name;
 
   return (
     <AppShell activeHref="/">
-      <div className="grid gap-6">
+      <div className={member ? "grid min-w-0 grid-cols-1 gap-4" : "grid gap-6"}>
         <div className="grid gap-3 lg:grid-cols-[2fr_3fr] lg:items-center lg:gap-6">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start lg:gap-5">
@@ -77,31 +81,46 @@ export default async function HomePage({
                 <Search size={16} aria-hidden="true" />カード検索
               </Link>
             </div>
-            <p className="mt-1 text-sm text-muted">
+            {!member && <p className="mt-1 text-sm text-muted">
               {selectedEnvironmentName ? `${selectedEnvironmentName} の戦績を表示しています。` : "環境を作成すると戦績を表示できます。"}
-            </p>
+            </p>}
           </div>
-          <LatestReport placement={user.is_anonymous === false ? "member" : "guest"} />
+          {member ? <form action="/" className="flex min-w-0 items-center gap-2 lg:justify-end">
+            <select name="environment" aria-label="表示する環境" defaultValue={selectedEnvironmentId} key={selectedEnvironmentId}
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-base font-semibold text-ink [font-family:sans-serif] lg:max-w-sm">
+              {environments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <button className="min-h-11 shrink-0 rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-ink" type="submit">表示</button>
+          </form> : <LatestReport placement="guest" />}
         </div>
 
-        <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />
+        {!member && <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />}
 
         <GuestImportPrompt />
 
         {summary.total === 0 ? <OnboardingPanel /> : null}
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {member ? (
+          <div className={recent.length ? "grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[3fr_2fr]" : "grid grid-cols-1"}>
+            <Suspense key={selectedEnvironmentId} fallback={<p role="status" className="min-h-48 text-sm text-muted">戦績を集計中…</p>}>
+              <HomeStats dashboard={dashboard} environmentId={selectedEnvironmentId} />
+            </Suspense>
+            <Suspense key={recent[0]?.id} fallback={<p role="status" className="text-sm text-muted">最後のデッキを確認中…</p>}>
+              <LastDeck dashboard={dashboard} environmentId={selectedEnvironmentId} />
+            </Suspense>
+          </div>
+        ) : <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard label="総試合数" value={`${summary.total}`} />
           <StatCard label="勝利数" value={`${summary.wins}`} />
           <StatCard label="勝率" value={formatPercent(summary.winRate)} />
           <StatCard label="先攻勝率" value={formatPercent(summary.firstWinRate)} />
           <StatCard label="後攻勝率" value={formatPercent(summary.secondWinRate)} />
-        </section>
+        </section>}
 
         <MatchActionsProvider><section className="rounded-md border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
             <h2 className="font-bold text-ink">最近10戦</h2>
-            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 hover:underline" prefetch={false} href="/analysis">
+            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 hover:underline" prefetch={false} href={member && selectedEnvironmentId ? `/analysis?environment=${encodeURIComponent(selectedEnvironmentId)}` : "/analysis"}>
               戦績分析を見る
             </Link>
           </div>
@@ -178,6 +197,7 @@ export default async function HomePage({
           )}
         </section></MatchActionsProvider>
 
+        {member && <LatestReport placement="member" />}
         <GuideLinkCard />
       </div>
     </AppShell>
