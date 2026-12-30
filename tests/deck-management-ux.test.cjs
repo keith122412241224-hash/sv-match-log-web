@@ -112,3 +112,37 @@ test('deck management: actual action refuses missing required values and unauthe
   await assert.rejects(createDeckSuggestion(new FormData()), /redirect:\/login/);
   assert.deepEqual(writes, []); assert.deepEqual(invalidations, []);
 });
+
+test('editing sends only changed fields and carries the revision from the selected build', () => {
+  const { buildEditForm } = require('../src/lib/member-decks');
+  const cards = [{ id: 10134310, count: 2 }, { id: 10012110, count: 1 }];
+  const original = { id: 'b', name: '初期', cards, has_image: true, revision: '7' };
+  const rename = buildEditForm('a', original, '  新型 ', [...cards].reverse(), undefined);
+  assert.deepEqual(Object.fromEntries(rename), { archetype_id: 'a', id: 'b', revision: '7', edited_name: '新型' });
+  const clear = buildEditForm('a', original, '初期', [], null);
+  assert.deepEqual(Object.fromEntries(clear), { archetype_id: 'a', id: 'b', revision: '7', cards: '[]', remove_image: '1' });
+  const register = buildEditForm('a', undefined, '新規', [], undefined);
+  assert.deepEqual(Object.fromEntries(register), { archetype_id: 'a', name: '新規', cards: '[]' });
+});
+
+test('concurrent recipe edits show the two versions and require an explicit choice before review', () => {
+  const { BuildConflict } = require('../src/components/decks/BuildConflict');
+  const cards = count => [{ id: 10012110, count }];
+  const original = { id: 'example', name: '旧構築', revision: '7', cards: cards(1), has_image: true };
+  const latest = { ...original, name: '別端末の構築', revision: '8', cards: cards(3) };
+  const renderConflict = draft => renderToStaticMarkup(React.createElement(BuildConflict, {
+    original, latest, name: '編集中の構築', cards: cards(2), photo: null, preview: '', ...draft
+  }));
+  const html = renderConflict({});
+  assert.match(html, /別端末の構築/);
+  assert.match(html, /編集中の構築/);
+  assert.match(html, /× 3/);
+  assert.match(html, /× 2/);
+  assert.match(html, /my-deck-image\/example/);
+  assert.equal((html.match(/type="radio"/g) ?? []).length, 6);
+  assert.match(html, /<button[^>]*disabled/);
+  assert.doesNotMatch(html, /type="submit"/);
+  const renameOnly = renderConflict({ cards: original.cards, photo: undefined });
+  assert.equal((renameOnly.match(/type="radio"/g) ?? []).length, 2);
+  assert.doesNotMatch(renameOnly, /my-deck-image/);
+});

@@ -4,7 +4,7 @@ const React = require('react'), { renderToStaticMarkup: render } = require('reac
 const mock = (p, exports) => { const id = require.resolve(p); require.cache[id] = { id, filename: id, loaded: true, exports }; };
 let calls = [], data, error = null, admin = false;
 const env = '00000000-0000-4000-8000-000000000100';
-mock('../src/lib/data', { getCurrentUser: async () => ({ id: 'owner', is_anonymous: false }), getIsAdmin: async () => admin, getEnvironments: async () => [{ id: env, name: '環境', created_at: '2026-01-01' }], getDecks: async () => [], getActiveArchetypes: async () => [] });
+mock('../src/lib/data', { getCurrentUser: async () => ({ id: 'owner', is_anonymous: false }), getIsAdmin: async () => admin, getEnvironments: async () => [{ id: env, name: '環境', created_at: '2026-01-01' }], getDecks: async () => [], getAnalysisArchetypes: async () => [] });
 mock('../src/lib/supabase/server', { createSupabaseServerClient: async () => ({ rpc: async (name, args) => { calls.push({ name, args }); return { data, error }; } }) });
 mock('../src/components/AppShell', { AppShell: ({ children }) => React.createElement('main', null, children) });
 const {matrixRedirect} = require('./server-page-fixture.cjs');

@@ -84,10 +84,10 @@ test('OBS empty state and custom rate labels remain; admin settings keep direct 
 });
 
 test('OBS page denies unsigned/member access before aggregation and handles invalid filters/errors', async () => {
-  let user = null, admin = false, fail = false, calls = [];
+  let user = null, admin = false, fail = false, calls = [], windows = environments;
   const mock = (file, exports) => { const id = require.resolve(file); require.cache[id] = { id, filename: id, loaded: true, exports }; };
   mock('next/navigation', { redirect: href => { throw Error('REDIRECT:' + href); } });
-  mock('../src/lib/data', { getCurrentUser: async () => user, getIsAdmin: async () => admin, getEnvironments: async () => environments });
+  mock('../src/lib/data', { getCurrentUser: async () => user, getIsAdmin: async () => admin, getEnvironments: async () => windows });
   mock('../src/lib/environment-dashboard-data', { getEnvironmentDashboard: async s => { calls.push(s); if (fail) throw Error('down'); return dashboard({ p_environment_id: s.environment, p_period: s.period, p_rank_filters: s.ranks }); } });
   mock('../src/lib/obs-environment-matchups', { getObsEnvironmentMatchups: async () => { throw Error('matchup unavailable'); } });
   const page = require('../src/app/admin/obs/environment/page').default;
@@ -100,6 +100,15 @@ test('OBS page denies unsigned/member access before aggregation and handles inva
   const result = await open({ period: '3d', rank: 'master' });
   assert.equal(result.type, ObsEnvironmentView); assert.equal(calls.length, 1); assert.equal(calls[0].period, '3d'); assert.equal(calls[0].environment, environments[0].id);
   assert.equal(result.props.matchups, null); assert.match(render(result), /相性データを取得できませんでした/); assert.match(render(result), /総対戦数/);
+  windows = [{...environments[0], allow_match_input:false}];
+  assert.match(render(await open({})), /受付中の環境がありません/);
+  assert.equal(calls.length, 1);
+  assert.match(render(await open({environment:environments[0].id})), /現環境以外/);
+  assert.equal(calls.length, 2);
+  windows = null;
+  assert.match(render(await open({})), /取得できません/);
+  assert.equal(calls.length, 2);
+  windows = environments;
   fail = true; assert.match(render(await open({})), /取得できませんでした/);
   await assert.rejects(() => open({ period: 'bad' }), /REDIRECT:\/admin\/obs\/environment\?/);
 });

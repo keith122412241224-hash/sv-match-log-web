@@ -11,6 +11,9 @@ function stub(path, exports) {
 require.extensions['.css'] = module => { module.exports = {}; };
 let admin = false;
 let reads = 0;
+let publications = 0;
+const current = {id:'current', allow_match_input:true, created_at:'2026-01-01T12:00:00Z'};
+let environments = [current];
 const { CreatorError } = require('../src/lib/creator/server');
 stub('../src/lib/creator/server', {
   CreatorError,
@@ -22,10 +25,11 @@ stub('../src/lib/creator/server', {
 stub('../src/components/AppHeader', {AdminPageLayout: ({children}) => React.createElement('main',null,children)});
 stub('../src/lib/data', {getEnvironments: async () => {
   reads++;
-  return [{id:'current', allow_match_input:true, created_at:'2026-01-01T12:00:00Z'}];
+  return environments;
 }});
 let edition = null;
 stub('../src/lib/environment-review/workflow', {publicationFor: async (_,id) => {
+  publications++;
   assert.equal(id,'current');
   return edition;
 }});
@@ -83,4 +87,31 @@ test('no confirmed edition disables PNG, new load follows the next edition, no e
   assert.doesNotMatch(await render(obs(query('correlation',{stats:'0'}))),/60% \/ 15戦/);
   edition.payload.snapshot.environmentId = 'previous';
   assert.doesNotMatch(await render(obs(query('tier'))),/data-tier-artwork/);
+});
+
+test('studio and saved OBS links stop during a gap and recover only with the active confirmed edition', async t => {
+  const boundary = Date.parse('2026-12-30T17:00:00+09:00');
+  let now = boundary - 1;
+  t.mock.method(Date, 'now', () => now);
+  admin = true;
+  environments = [{...current, match_input_end_at:new Date(boundary).toISOString()}];
+  edition = { as_of:'2026-12-28T00:00:00Z', run_id:'valid', payload:{
+    snapshot:{ environmentId:'current', environmentName:'切替前', decks:[{deckId:'a', name:'使用中', className:'エルフ'}] },
+    evaluation:{ decks:[{deckId:'a',tier:1}], pairs:[] }
+  }};
+  const saved = query('tier',{ environment:'current', runId:'valid', title:'0', transparent:'1' });
+  assert.match(await render(obs(saved)), /data-tier-artwork/);
+  now = boundary;
+  const before = publications;
+  for (const page of [studio(saved), obs(saved), obs(query('correlation'))]) {
+    const html = await render(page);
+    assert.match(html, /受付中の環境がありません/);
+    assert.doesNotMatch(html, /切替前|data-tier-artwork|data-correlation-artwork/);
+    if (html.includes('PNG保存')) assert.match(html, /<button[^>]*disabled=""[^>]*>[^]*PNG保存/);
+  }
+  environments = null;
+  assert.match(await render(obs(saved)), /取得できません/);
+  assert.equal(publications,before);
+  environments = [current];
+  assert.match(await render(obs(saved)), /data-tier-artwork/);
 });

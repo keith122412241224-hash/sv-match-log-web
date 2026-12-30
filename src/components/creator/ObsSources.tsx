@@ -30,7 +30,7 @@ export function ObsSources() {
   return <AdminPageLayout className={ui.manager}>
     <a className={ui.back} href="/admin?section=tools"><ArrowLeft size={16} aria-hidden />管理ホームへ戻る</a>
     <h1>OBS表示管理</h1>
-    <p className={ui.note}>ブラウザソースに固定URLを登録してください。Tier表と相関図は1920×1080で、再読み込み時に最新の確定版を取得します。配信中は自動で切り替わりません。</p>
+    <p className={ui.note}>ブラウザソースに固定URLを登録してください。Tier表と相関図は1920×1080で、再読み込み時に最新の確定版を取得します。配信中は自動で次の版に切り替わりません。環境の切替予定時刻に表示が停止したら、再読み込みしてください。</p>
     <Source kind="tier" />
     <Source kind="correlation" />
     <section className={ui.panel} aria-label="環境データ">

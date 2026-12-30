@@ -222,6 +222,92 @@ test('current Analysis page props match independent row oracle, scope and query 
   await db.exec('reset role;begin;truncate public.match_builds, public.matches;delete from public.environments');
   try{await comparePage('no-environments',{},OWNER);}finally{await db.exec('reset role;rollback');}
 });
+test('historical analysis includes stopped decks on both axes without exposing unused decks or changing match input', async () => {
+  const { getAnalysisPageData } = require('../src/lib/analysis-page-data');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const React = require('react');
+  const { AnalysisDashboard } = require('../src/components/analysis/AnalysisDashboard');
+  const { MatchupMatrix } = require('../src/components/MatchupMatrix');
+  const { parseAnalysisAggregates } = require('../src/lib/analysis-aggregates');
+  await seed([
+    fixture({ my_archetype_id: INACTIVE, opponent_archetype_id: B }),
+    fixture({ my_archetype_id: A, opponent_archetype_id: INACTIVE, result: 'lose' }),
+    fixture({ my_archetype_id: INACTIVE, opponent_archetype_id: INACTIVE }),
+    fixture({ user_id: ADMIN, my_archetype_id: C, opponent_archetype_id: A }),
+    fixture({ environment_id: ENV2 })
+  ]);
+  await db.exec('reset role;begin');
+  try {
+    await db.query('update public.deck_archetypes set is_active=false, memo=$1 where id=any($2::uuid[])', ['private note', [C,INACTIVE]]);
+    async function check(who, params, registered, perspectives, wins) {
+      await identity(who);
+      counters = { matches: 0, rpc: 0 };
+      const data = await getAnalysisPageData({ environment: ENV, ...params });
+      assert.deepEqual(counters, { matches: 0, rpc: 1 });
+      assert.doesNotMatch(JSON.stringify(data), /private note/);
+      const ids = data.matrixDecks.map(d => d.id);
+      assert.deepEqual(ids, (data.archetypes.length ? data.archetypes : data.decks).map(d => d.id));
+      assert.equal(ids.includes(REMOVED), false);
+      parseAnalysisAggregates(data.aggregates, ids);
+      const display = buildAnalysisFromAggregates(data.aggregates, data.decks, data.archetypes);
+      assert.deepEqual([display.registeredMatches, display.perspectives, display.totalWins], [registered, perspectives, wins]);
+      const cells = display.matrix.flatMap(row => row.cells);
+      assert.equal(display.summaries.reduce((sum, item) => sum + item.total, 0), perspectives);
+      assert.equal(cells.reduce((sum, item) => sum + item.total, 0), perspectives);
+      assert.equal(cells.reduce((sum, item) => sum + item.wins, 0), wins);
+      return { data, display, ids };
+    }
+    const { data, display, ids } = await check(OWNER, { scope:'all' }, 3, 3, 2);
+    assert.equal(data.selectedScope, 'mine');
+    assert.ok(!ids.includes(C));
+    const stopped = display.summaries.find(item => item.deck.id === INACTIVE);
+    assert.equal(stopped.deck.name, INACTIVE + '（停止済み）');
+    assert.deepEqual(stopped.recentResults, ['win','win']);
+    assert.equal(stopped.total, 2);
+    const html = renderToStaticMarkup(React.createElement(AnalysisDashboard, { initialData: data, initialQuery: '' }));
+    assert.match(html, /停止済み/);
+    assert.doesNotMatch(html, /デッキを特定できない/);
+    const table = renderToStaticMarkup(React.createElement(MatchupMatrix, { rows: display.matrix, opponentDecks: data.matrixDecks, analysisMode: 'direct' }));
+    assert.match(table, /停止済み/);
+    assert.deepEqual((await getActiveArchetypes()).map(d => d.id).sort(), [A,B]);
+    await check(OWNER, { myDeck:INACTIVE }, 2, 2, 2);
+    await check(OWNER, { opponentDeck:INACTIVE }, 2, 2, 1);
+    await check(OWNER, { winRateMode:'combined' }, 3, 6, 3);
+    const empty = await check(OWNER, { myDeck:INACTIVE, environment:ENV2 }, 0, 0, 0);
+    assert.equal(empty.data.selectedMyDeckId, INACTIVE);
+    assert.ok(empty.ids.includes(INACTIVE));
+    assert.ok(!(await check(OWNER, { environment:ENV2 }, 1, 1, 1)).ids.includes(INACTIVE));
+    assert.ok(!(await check(ADMIN, {}, 1, 1, 1)).ids.includes(INACTIVE));
+    assert.ok((await check(ADMIN, { scope:'all', winRateMode:'direct' }, 4, 4, 3)).ids.includes(C));
+    await check(ADMIN, { scope:'all' }, 4, 8, 4);
+    await db.exec('reset role;update public.deck_archetypes set is_active=false');
+    await check(OWNER, {}, 3, 3, 2);
+    await db.exec('reset role');
+    await db.query('update public.matches set my_archetype_id=null,opponent_archetype_id=null where environment_id=$1', [ENV2]);
+    const oldOnly = await check(OWNER, { environment:ENV2 }, 1, 1, 1);
+    assert.deepEqual(oldOnly.data.aggregates.recent.map(row => row.deckId), [LA]);
+    assert.deepEqual(oldOnly.data.archetypes, []);
+  } finally {
+    await db.exec('reset role;rollback');
+  }
+});
+
+test('unclassifiable history discloses omitted counts before display-only filters, using perspectives for combined mode', async () => {
+  const { getAnalysisPageData } = require('../src/lib/analysis-page-data');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const React = require('react');
+  const { AnalysisDashboard } = require('../src/components/analysis/AnalysisDashboard');
+  await seed([fixture(), fixture({ my_archetype_id: REMOVED }), fixture({ opponent_archetype_id: null })]);
+  for (const winRateMode of ['direct', 'combined']) {
+    const data = await getAnalysisPageData({ environment: ENV, winRateMode });
+    assert.equal(data.aggregates.registeredMatches, 3);
+    const html = renderToStaticMarkup(React.createElement(AnalysisDashboard, { initialData: data, initialQuery: '' }));
+    assert.match(html, /デッキを特定できない/);
+    assert.match(html, winRateMode === 'direct' ? /サマリーでは1件、対面別の内訳では2件/ : /反転込みの全6件のうち、サマリーでは2件、対面別の内訳では4件/);
+    assert.doesNotMatch(html, /その他エルフ/);
+  }
+});
+
 test('real RLS, grants, no identity, forged all scope, admin revocation and stricter policy',async()=>{
   await seed([fixture(),fixture({user_id:OTHER}),fixture({user_id:ADMIN})]);
   for(const mode of ['direct','combined'])for(const [name,who,all,n]of [['mine',OWNER,false,1],['member-all',OWNER,true,1],['other',OTHER,false,1],['admin-mine',ADMIN,false,1],['admin-all',ADMIN,true,3]])assert.equal((await compare(`${name}-${mode}`,{mode,who,all})).final.registeredMatches,n);

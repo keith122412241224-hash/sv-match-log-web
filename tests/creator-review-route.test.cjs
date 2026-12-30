@@ -9,7 +9,7 @@ function stub(path, exports) {
 
 let role = 'admin';
 const calls = [];
-let edition;
+let edition, onRead;
 const environment = { id: 'current', created_at: '2026-12-24T12:00:00Z', allow_match_input: true };
 const future = { id: 'next', created_at: '2026-12-25T12:00:00Z', allow_match_input: false };
 const client = {};
@@ -25,6 +25,7 @@ stub('../src/lib/environment-review/workflow', {
   publicationFor: async (db, env) => {
     assert.equal(db, client);
     calls.push(env);
+    onRead?.();
     return edition;
   }
 });
@@ -56,4 +57,21 @@ test('uses only the current confirmed edition and never falls back to an archive
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(await response.json(), { runId: edition.run_id, asOf: edition.as_of, environmentName:'検証用', decks:[], pairs:[] });
+});
+
+test('review route stops before reading an expired publication and refuses a handover during a read', async t => {
+  const boundary = Date.parse('2026-12-30T17:00:00+09:00');
+  let now = boundary - 1;
+  t.mock.method(Date, 'now', () => now);
+  t.after(() => { delete environment.match_input_end_at; onRead = undefined; });
+  environment.match_input_end_at = new Date(boundary).toISOString();
+  onRead = () => { now = boundary; };
+  calls.length = 0;
+  assert.equal((await GET()).status,409);
+  assert.deepEqual(calls, ['environments','current']);
+  calls.length = 0;
+  const result = await GET();
+  assert.equal(result.status, 404);
+  assert.match((await result.json()).error, /受付中の環境がありません/);
+  assert.deepEqual(calls, ['environments']);
 });

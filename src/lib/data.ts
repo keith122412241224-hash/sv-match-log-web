@@ -347,6 +347,22 @@ export const getActiveArchetypes = cache(async () => {
   return ((data ?? []) as DeckArchetype[]).filter((archetype) => !REMOVED_OTHER_ARCHETYPE_NAMES.has(archetype.name));
 });
 
+// A match keeps its original archetype ID after it is retired. Only analysis
+// needs these labels; never reuse this catalog for new match input.
+export const getAnalysisArchetypes = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("deck_archetypes")
+    .select("id,name,class_name,is_active")
+    .order("class_name", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error || !Array.isArray(data)) return null;
+  const labels = data as Pick<DeckArchetype, "id" | "name" | "class_name" | "is_active">[];
+  return labels.filter(deck => !REMOVED_OTHER_ARCHETYPE_NAMES.has(deck.name));
+});
+
 export async function getAdminArchetypes() {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase

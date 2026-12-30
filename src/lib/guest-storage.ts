@@ -22,7 +22,31 @@ export type StoredGuestMatch = Pick<
   | "played_at"
 > & Partial<MatchRank> & { local_id?: string };
 
-export type GuestImportResult = { ok: boolean; importedIds: string[]; message: string };
+export type GuestImportResult = {
+  ok: boolean;
+  importedIds: string[];
+  message: string;
+  // Only a definitively ineligible page may be skipped. Never advance on DB or network errors.
+  skipped?: boolean;
+};
+
+// Preserve the limit of one successful batch per click. The browser bounds the
+// request size, and the action also handles older clients that submit all rows.
+export async function firstImportableBatch(
+  rows: StoredGuestMatch[],
+  submit: (batch: StoredGuestMatch[], offset: number) => Promise<GuestImportResult>
+): Promise<GuestImportResult> {
+  const limit = 200;
+  let result: GuestImportResult = { ok: false, importedIds: [], message: "取り込める戦績がありません。端末の戦績は保持しています。" };
+  for (let offset = 0; offset < rows.length; offset += limit) {
+    result = await submit(rows.slice(offset, offset + limit), offset);
+    if (result.ok && offset + limit < rows.length) {
+      return { ...result, message: result.message + " 続きはもう一度「正式データに取り込む」を押してください。" };
+    }
+    if (!result.skipped || result.ok || result.importedIds.length) break;
+  }
+  return result;
+}
 
 function readRecords(raw: string): unknown[] {
   const records: unknown = JSON.parse(raw);

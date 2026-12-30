@@ -194,6 +194,7 @@ test('preserves candidate limit before unresolved matches are skipped and ignore
   input.splice(3, 0, draft('ok-0'));
   const result = await runImport(input);
   assert.equal(result.importedIds.length, 198);
+  assert.match(result.message, /続きはもう一度/);
   assert.equal(result.importedIds.at(-1), 'ok-197');
   assert.equal(saved.length, 198);
 });
@@ -381,4 +382,47 @@ test('a failed build read on retry cannot turn a saved request into an unassigne
   form.set('my_build_id', tables.match_builds[0].build_id);
   assert.equal((await createMatchInline(form)).status, 'replayed');
   assert.equal(saved.length, 1);
+});
+
+test('closed guest pages do not strand an eligible match, even after losing the first reply', async () => {
+  const closed = Array.from({length:400}, (_,i)=> draft('closed-'+i, {environment_id:'closed'}));
+  const rows = [...closed, draft('tail')];
+  const { removeImportedGuestMatches } = require('../src/lib/guest-storage');
+  const raw = JSON.stringify(rows);
+  for (let i=0; i<2; i++) {
+    const result = await runImport(rows);
+    assert.deepEqual(result.importedIds, ['tail']);
+    assert.deepEqual(JSON.parse(removeImportedGuestMatches(raw, raw, result.importedIds)), closed);
+    assert.equal(saved.length, 1);
+  }
+  assert.equal(calls.filter(q => q.table === 'matches' && q.operation === 'upsert').length, 1);
+});
+
+test('a read error halts a guest transfer before later rows can be sent', async () => {
+  failRead = 'matches';
+  const result = await runImport(Array.from({length:201}, (_, i)=>draft('item-'+i)));
+  assert.deepEqual(result.importedIds, []);
+  assert.equal(calls.length, 1);
+  assert.equal(saved.length, 0);
+});
+
+test('an account switch stops the next guest page before any database access', async () => {
+  const form = new FormData();
+  form.set('guest_import_owner', 'another');
+  form.set('guest_matches_json', JSON.stringify([draft('one')]));
+  const result = await importGuestMatches(form);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /アカウント/);
+  assert.equal(calls.length, 0);
+  assert.equal(saved.length, 0);
+});
+
+test('a failed deck lookup does not silently skip 200 rows to import the next page', async () => {
+  failRead = 'deck_archetypes';
+  const input = Array.from({length:200}, (_,i)=>draft('item-'+i));
+  input.push(draft('tail', {my_archetype_id:null, opponent_archetype_id:null}));
+  const result = await runImport(input);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /デッキ情報を確認/);
+  assert.equal(saved.length, 0);
 });

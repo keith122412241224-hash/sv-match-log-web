@@ -100,7 +100,7 @@ export default async function HomePage({
 
         {!member && <EnvironmentFilter basePath="/" environments={environments} selectedEnvironmentId={selectedEnvironmentId} />}
 
-        <GuestImportPrompt />
+        <GuestImportPrompt key={user.id} ownerId={user.id} />
 
         {summary.total === 0 ? <OnboardingPanel /> : null}
 

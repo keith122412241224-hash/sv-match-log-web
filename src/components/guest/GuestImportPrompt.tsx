@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { importGuestMatches } from "@/app/actions";
 import { displayGuestMatches, readGuestRecords } from "@/lib/guest-records";
-import { GUEST_MATCHES_STORAGE_KEY as key, identifyGuestMatches, removeImportedGuestMatches, withGuestWrite } from "@/lib/guest-storage";
+import { GUEST_MATCHES_STORAGE_KEY as key, firstImportableBatch, identifyGuestMatches, removeImportedGuestMatches, withGuestWrite } from "@/lib/guest-storage";
 
 function snapshot(raw = window.localStorage.getItem(key) ?? "[]") {
   const rows = readGuestRecords(raw);
@@ -13,7 +13,7 @@ function snapshot(raw = window.localStorage.getItem(key) ?? "[]") {
 
 type Operation = "import" | "discard";
 
-export function GuestImportPrompt() {
+export function GuestImportPrompt({ ownerId }: { ownerId: string }) {
   const [displayed, setDisplayed] = useState<ReturnType<typeof snapshot>>({ raw: "[]", count: 0, hidden: [] });
   const [pending, setPending] = useState<Operation | null>(null);
   const [message, setMessage] = useState("");
@@ -95,9 +95,18 @@ export function GuestImportPrompt() {
     });
     if (!submitted) return;
     try {
-      const form = new FormData();
-      form.set("guest_matches_json", submitted);
-      const result = await importGuestMatches(form);
+      const rows = displayGuestMatches(readGuestRecords(submitted));
+      const result = await firstImportableBatch(rows, async (batch, offset) => {
+        // Never import rows edited or removed while an earlier page was in flight.
+        if (offset && window.localStorage.getItem(key) !== submitted) {
+          setDisplayed(snapshot());
+          return { ok: false, importedIds: [], message: "ゲスト戦績が変更されました。内容を確認してから、もう一度取り込んでください。" };
+        }
+        const form = new FormData();
+        form.set("guest_matches_json", JSON.stringify(batch));
+        form.set("guest_import_owner", ownerId);
+        return importGuestMatches(form);
+      });
       if (result.ok && result.importedIds.length > 0) {
         importBlocked.current = true;
         try {
@@ -133,7 +142,7 @@ export function GuestImportPrompt() {
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <h2 className="font-bold text-amber-950">ゲスト入力した戦績があります</h2>
-          <p className="mt-1 text-sm leading-6 text-amber-950">この端末のゲスト戦績 {count} 件のうち、取り込める分をログイン中のアカウントに保存できます。</p>
+          <p className="mt-1 text-sm leading-6 text-amber-950">この端末のゲスト戦績 {count} 件のうち、取り込める分をログイン中のアカウントに保存できます。{count > 200 && "1回に最大200件を取り込みます。"}</p>
           {hidden.length > 0 && <p className="mt-1 text-sm text-amber-950">
             形式を確認できない{hidden.length}件は破棄せず、端末に残します。
           </p>}

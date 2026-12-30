@@ -4,7 +4,7 @@ import {
   Inbox, Layers3, MonitorPlay, Newspaper, PenLine, Trophy, type LucideIcon
 } from "lucide-react";
 import { isEnvironmentInputEnabled } from "@/lib/environment-input";
-import { selectInitialEnvironmentId } from "@/lib/environment-selection";
+import { selectLiveEnvironment } from "@/lib/environment-selection";
 import type { Environment } from "@/types/database";
 import { ObsEnvironmentSettings } from "./ObsEnvironmentSettings";
 
@@ -28,7 +28,7 @@ const arrow = <ChevronRight size={17} aria-hidden="true" className="ml-auto shri
 export function AdminHome({ environments, now, active, total, pending }: {
   environments: Environment[]; now: number; active: number; total: number; pending: number;
 }) {
-  const selected = selectInitialEnvironmentId(environments, undefined, now);
+  const selected = selectLiveEnvironment(environments, now)?.id ?? "";
   const open = environments.filter(e => isEnvironmentInputEnabled(e, now));
   const primary = open.find(e => e.id === selected);
   const overviewLink = "flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-slate-50 focus-visible:outline-emerald-700";

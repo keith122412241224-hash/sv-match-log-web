@@ -2,7 +2,7 @@
 // Companion to browser-smoke.cjs. Uses the same four decks as the comparison.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { decks } = require('./current-browser-fixture.cjs');
+const { decks, env } = require('./current-browser-fixture.cjs');
 
 async function verifyPng(page, label) {
   const [download] = await Promise.all([
@@ -71,6 +71,28 @@ async function checkCreator(page, origin, state) {
   await verifyGraph(graph);
   assert.equal(await page.locator('main').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.equal(await page.getByRole('button', { name: /PNG/ }).count(), 0);
+  // Reopen the same registered source during a handover. Its old edition
+  // remains in storage, but no publication may be read or rendered.
+  const gap = /受付中の環境がありません/;
+  const start = state.calls.length;
+  env.allow_match_input = false;
+  try {
+    await page.reload();
+    await page.getByText(gap).waitFor();
+    assert.equal(await graph.count(), 0);
+    await page.goto(origin + '/admin/obs/live/tier?scope=tier2');
+    await page.getByText(gap).waitFor();
+    assert.equal(await tier.count(), 0);
+    await page.goto(origin + '/admin/creator');
+    await page.getByText(gap).waitFor();
+    assert.ok(await page.getByRole('button', { name: /PNG保存/ }).isDisabled());
+    assert.ok(!state.calls.slice(start).includes('environment_review_publications'));
+  } finally {
+    env.allow_match_input = true;
+  }
+  await page.reload();
+  await verifyIcons(tier, decks);
+  console.log('PASS: saved OBS sources, PNG and studio stop during closed windows and recover on reload');
   state.published = false;
   await page.goto(origin + '/admin/creator');
   await page.getByText(/現在の環境に確定版がありません/).waitFor();

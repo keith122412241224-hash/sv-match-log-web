@@ -9,7 +9,7 @@ import { ReviewReport } from "@/components/environment-review/ReviewReport";
 import { creatorClient } from "@/lib/creator/server";
 import { checkDb, publicationFor } from "@/lib/environment-review/workflow";
 import { getEnvironments, getIsAdmin } from "@/lib/data";
-import { selectInitialEnvironmentId } from "@/lib/environment-selection";
+import { selectInitialEnvironmentId, selectLiveEnvironment } from "@/lib/environment-selection";
 
 export const metadata = { title: "総合環境評価管理" };
 export const dynamic = "force-dynamic";
@@ -64,7 +64,7 @@ export default async function ReviewAdminPage({ searchParams }: { searchParams: 
       </aside> : <p className="text-sm text-muted">{report
         ? "選択した環境の確定版です。内容を確認したうえで会員公開を操作してください。"
         : "編集画面で確定した版は、「確定版の確認・会員公開」で承認すると会員に表示されます。"}</p>}
-      {report && trial && environment === selectInitialEnvironmentId(environments) &&
+      {report && trial && environment === selectLiveEnvironment(environments)?.id &&
         <nav aria-label="最新確定版の出力" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
           <strong className="w-full text-sm sm:mr-2 sm:w-auto">最新確定版の出力</strong>
           {([["tier", "Tier表を開く"], ["correlation", "相関図を開く"]] as const).map(([view, text]) =>

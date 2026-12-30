@@ -32,7 +32,6 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
   const [matchupRequest, setMatchupRequest] = useState<{ deckId: string } | null>(null);
   const [view, setView] = useState<MatchupView>("list");
   const [periodPreset, setPeriodPreset] = useState(new URLSearchParams(initialQuery).get('periodPreset') ?? undefined);
-  const catalog = useRef(initialData.matrixDecks);
   const currentQuery = useRef(initialQuery), serverData = useRef(initialData);
   const load = useCallback(async (query: URLSearchParams, updateUrl: boolean) => {
     controller.current?.abort();
@@ -46,7 +45,6 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
       setPending(false); return;
     }
     try {
-      query = canonicalDeckQuery(query, catalog.current);
       const ranks = parseRankSelection(Object.fromEntries(query));
       // The preset is presentation metadata in the URL; the existing API accepts dates only.
       const apiQuery = new URLSearchParams(query); apiQuery.delete('periodPreset');
@@ -57,11 +55,13 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
       const accepted = new URLSearchParams();
       if (next.selectedMyDeckIds) accepted.set('myDeckIds', next.selectedMyDeckIds.join(','));
       if (next.selectedOpponentDeckIds) accepted.set('opponentDeckIds', next.selectedOpponentDeckIds.join(','));
+      // A restored URL can name a stopped deck absent from the previous
+      // environment. Validate against the catalog for the requested scope.
+      query = canonicalDeckQuery(query, next.matrixDecks);
       const expected = canonicalDeckQuery(accepted, next.matrixDecks);
       for (const key of ['myDeck', 'myDeckIds', 'opponentDeck', 'opponentDeckIds']) if (query.get(key) !== expected.get(key)) throw new Error();
       next.aggregates = parseAnalysisAggregates(next.aggregates, next.matrixDecks.map(d => d.id));
       if (!request.signal.aborted) {
-        catalog.current = next.matrixDecks;
         setData(next); currentQuery.current = query.toString();
         setPeriodPreset(query.get('periodPreset') ?? undefined);
         setInvalidDateQuery(null);
@@ -89,7 +89,7 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
       return;
     }
     if (serverData.current === initialData) { currentQuery.current = query.toString(); return; }
-    serverData.current = initialData; catalog.current = initialData.matrixDecks;
+    serverData.current = initialData;
     controller.current?.abort();
     currentQuery.current = query.toString();
     setData(initialData); setPending(false); setFailed(false);
@@ -142,6 +142,11 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
   }
   const { environments, isAdmin, selectedRanks, selectedScope, winRateMode, selectedEnvironmentId, decks, archetypes, selectedEnvironmentName, matrixDecks, selectedMyDeckId, selectedOpponentDeckId, selectedTurnOrder, selectedResult, selectedPlayedFrom, selectedPlayedTo, aggregates } = data;
   const { registeredMatches, matrix, summaries } = useMemo(() => buildAnalysisFromAggregates(aggregates, decks, archetypes), [aggregates, decks, archetypes]);
+  const omitted = useMemo(() => {
+    const summary = summaries.reduce((sum, row) => sum + row.total, 0);
+    const matchups = matrix.reduce((sum, row) => row.cells.reduce((n, cell) => n + cell.total, sum), 0);
+    return { summary: aggregates.perspectives - summary, matchups: aggregates.perspectives - matchups };
+  }, [aggregates.perspectives, matrix, summaries]);
   const visibleSummaries = useMemo(() => selectAnalysisSummaries(summaries, summarySort, minimumCount), [summaries, summarySort, minimumCount]);
   const buildStats = selectedScope === "mine" && winRateMode === "direct" ? data.buildStats : undefined;
   const selectedDeck = matrixDecks.find(deck => deck.id === selectedMyDeckId);
@@ -222,6 +227,13 @@ export function AnalysisDashboard({ initialData, initialQuery, member }: { membe
           勝率集計: {winRateMode === "combined" ? "対戦相手反転込み" : "使用者側のみ"} / 対象登録戦績: {registeredMatches}件。
           {winRateMode === "combined" ? "デッキ・先後・勝敗の条件は集計する側の視点に適用します。各デッキの対象件数は視点数で、同デッキ対戦は両側を含みます。" : ""}
         </p>
+        {(omitted.summary > 0 || omitted.matchups > 0) && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          旧分類などで標準デッキを特定できない戦績も総数に含みます。
+          {winRateMode === "combined" && `反転込みの全${aggregates.perspectives}件のうち、`}
+          {omitted.summary > 0 && `サマリーでは${omitted.summary}件`}
+          {omitted.summary > 0 && omitted.matchups > 0 && "、"}
+          {omitted.matchups > 0 && `対面別の内訳では${omitted.matchups}件`}を表示できません。
+        </p>}
         <AnalysisBlock title={winRateMode === "combined" ? "デッキ別サマリー（反転込み）" : "使用デッキ別サマリー"}>
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 text-sm">
             <label className="grid gap-1 font-semibold">並び順

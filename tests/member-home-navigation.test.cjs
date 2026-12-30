@@ -32,6 +32,7 @@ function setup(t) {
   ]);
   t.mock.method(data, "getDecks", async () => []);
   const catalog = t.mock.method(data, "getActiveArchetypes", async () => [own, opponent]);
+  const history = t.mock.method(data, "getAnalysisArchetypes", async () => [own, opponent]);
   const admin = t.mock.method(data, "getIsAdmin", async () => false);
   const home = t.mock.method(data, "getHomeDashboard", async () => ({ recent, summary: summarizeMatches(recent) }));
   t.mock.method(require("../src/lib/public-reports"), "listReports", async () => []);
@@ -53,7 +54,7 @@ function setup(t) {
   // Match editing requires a mounted Next router.
   t.mock.method(actions, "MatchActionsProvider", ({ children }) => children);
   t.mock.method(actions, "MatchActions", () => null);
-  return { user, home, filters, catalog, review, admin, stats };
+  return { user, home, filters, catalog, history, review, admin, stats };
 }
 
 test("the last match opens the same environment and active deck under personal direct analysis", async t => {
@@ -97,7 +98,7 @@ test("an inactive last deck keeps the personal analysis link without a broken co
 });
 
 test("comparison requires personal direct results and a member, while the matrix stays available for personal results", async t => {
-  const { user, catalog, admin } = setup(t);
+  const { user, history, admin } = setup(t);
   for (const [anonymous, scope, winRateMode, active, comparison] of [
     [true, "mine", "direct", true, false],
     [false, "mine", "combined", true, false],
@@ -107,7 +108,7 @@ test("comparison requires personal direct results and a member, while the matrix
   ]) {
     user.is_anonymous = anonymous;
     admin.mock.mockImplementation(async () => !anonymous);
-    catalog.mock.mockImplementation(async () => active ? [own] : []);
+    history.mock.mockImplementation(async () => active ? [own] : []);
     const html = await render(Analysis, { scope, winRateMode, environment: selected });
     assert.equal(html.includes('href="#personal-review"'), comparison);
     assert.equal(html.includes(">環境と比較</button>"), comparison);

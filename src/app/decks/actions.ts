@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getMemberDeckState } from "@/lib/member-decks-server";
+import { buildXid, getMemberDeckState } from "@/lib/member-decks-server";
 import { isDeckUuid, parseBuildCards, type DeckChangeResult } from "@/lib/member-decks";
 
 type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -60,11 +60,18 @@ export async function setBuildArchived(buildId: string, archived: boolean): Prom
 export async function saveDeckBuild(form: FormData): Promise<DeckChangeResult> {
   if (!(form instanceof FormData)) return failure(invalid);
   const archetype = form.get("archetype_id"), id = form.get("id");
-  const rawName = form.get("name"), name = typeof rawName === "string" ? rawName.trim() : "";
+  const rawName = form.get(id ? "edited_name" : "name"), name = typeof rawName === "string" ? rawName.trim() : "";
   if (!isDeckUuid(archetype) || (id !== null && !isDeckUuid(id))) return failure(invalid);
-  if (!name || [...name].length > 40 || /\p{Cc}/u.test(name)) return failure("構築名は1〜40文字で入力してください。");
+  const revision = buildXid(form.get("revision"));
+  if (id && (!revision || form.has("name"))) {
+    return failure("構築の更新状況を確認できません。ページを再読み込みしてください。");
+  }
+  if ((!id || rawName !== null) && (!name || [...name].length > 40 || /\p{Cc}/u.test(name))) {
+    return failure("構築名は1〜40文字で入力してください。");
+  }
   const image = form.get("image"), remove = form.get("remove_image") === "1";
   if (image !== null && (typeof image === "string" || remove)) return failure(invalid);
+  if (id && !name && !form.has("cards") && !image && !remove) return failure("変更がありません。");
   let rawCards: unknown;
   try { rawCards = JSON.parse(String(form.get("cards") ?? "[]")); } catch { return failure(invalid); }
   const cards = parseBuildCards(rawCards);
@@ -76,7 +83,9 @@ export async function saveDeckBuild(form: FormData): Promise<DeckChangeResult> {
     if (cards.length && !(await import("@/lib/deck-recipe")).isRecipeFor(cards, deck.class_name)) {
       return failure("このデッキのクラスで使えるカードを選択してください。");
     }
-    const changes: { name: string; cards: typeof cards; recipe_image?: string | null } = { name, cards };
+    const changes: { name?: string; cards?: typeof cards; recipe_image?: string | null } = {};
+    if (name) changes.name = name;
+    if (form.has("cards")) changes.cards = cards;
     if (remove) changes.recipe_image = null;
     if (image) {
       const encoded = await (await import("@/lib/deck-recipe")).encodeRecipe(image);
@@ -84,10 +93,19 @@ export async function saveDeckBuild(form: FormData): Promise<DeckChangeResult> {
       changes.recipe_image = encoded;
     }
     const collection = db.from("deck_builds");
-    const query = id
-      ? collection.update(changes).eq("user_id", userId).eq("id", id).eq("archetype_id", archetype)
-      : collection.insert({ ...changes, archetype_id: archetype });
-    const { data, error } = await query.select("id").single();
-    return finish(error, data?.id);
+    if (!id) {
+      const { data, error } = await collection.insert({ ...changes, name, archetype_id: archetype }).select("id").single();
+      return finish(error, data?.id);
+    }
+    // Compare inside the UPDATE, including for image-only changes. A separate
+    // version read before writing would allow another tab to win in between.
+    const { data, error } = await collection.update(changes).eq("user_id", userId)
+      .eq("id", id).eq("archetype_id", archetype).eq("xmin", revision!).select("id").maybeSingle();
+    if (error || data) return finish(error, data?.id);
+    const current = await getMemberDeckState();
+    if (!current.builds.some(b => b.id === id && b.archetype_id === archetype)) {
+      return failure("構築を確認できません。ページを再読み込みしてください。");
+    }
+    return { ok: false, message: "編集中にこの構築が更新されました。", conflict: current };
   });
 }
