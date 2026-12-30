@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('./historical-scope-process.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const {parseObsSet,obsOptions,selectedObsContents,obsCompositionUrl}=require('../src/lib/creator/obs-set');
 const {uuid}=require('./creator-db.cjs');
 test('seven content combinations preserve relative conditions and canonical ranks; reject invalid and empty configurations',()=>{
@@ -10,9 +10,4 @@ test('seven content combinations preserve relative conditions and canonical rank
 test('individual URLs preserve IDs, transparent flag and only known content; old clients keep old input shape',()=>{
  assert.equal(obsCompositionUrl(uuid(1)),`/admin/obs/composition/${uuid(1)}`);for(const content of ['environment','tier','correlation'])assert.equal(obsCompositionUrl(uuid(1),true,content),`/admin/obs/composition/${uuid(1)}?transparent=1&view=${content}`);
  assert.deepEqual(parseObsSet({name:'旧',tier_work_id:uuid(1),correlation_id:null}),{name:'旧',tier_work_id:uuid(1),correlation_id:null});
-});
-test('unified OBS exact scope and inventory; existing RPC, auth, PNG, old URLs and dependencies remain byte-identical',()=>{
- const s=require('./obs-unified-scope.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8',maxBuffer:64e6}).replaceAll('\r\n','\n');Object.keys(s.hashes).forEach(s.assertReviewed);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));for(const f of files)assert.equal(s.readBeforeUnified(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
 });

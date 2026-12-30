@@ -1,7 +1,6 @@
 ﻿/* eslint-disable @typescript-eslint/no-require-imports */
 const { legacySourcePath } = require('./legacy-source.cjs');
-const { readBeforeRouteLoading } = require('./route-loading-scope.cjs');
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('./historical-scope-process.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {ANALYSIS_RANK_FILTERS,parseAnalysisRankFilter}=require('../src/lib/analysis-rank-filter');
 const {MASTER_GROUPS,GRANDMASTER_RATINGS}=require('../src/constants/ranks');
 const {RANKS}=require('../src/constants/ranks');
@@ -54,25 +53,3 @@ test('v2 changes only source selection; every perspective/group/recent/output SQ
  assert.doesNotMatch(v2.replace(/--[^\n]*/g,''),/\b(alter|drop|insert|update|delete|truncate|trigger|index|policy)\b/i);
 });
 // R3-B adapts only matrix entry points; matchup-rank.test.cjs freezes all other Production source.
-test('R3-A and R3-B entry points are isolated; R2 and other Phase A/C code remain byte-identical',()=>{
- const base='27f3dbb4b14706774d63dbd26282803a7ca0e8c4';const git=a=>cp.execFileSync('git',a,{encoding:'utf8',maxBuffer:64e6}).replaceAll('\r\n','\n');
- // R4 changes only period entry points; period-report-rank.test.cjs protects all other source.
-  // Matrix creation-date hydration fix is guarded by matrix-created-date.test.cjs.
- // Save UX exceptions are narrowly guarded by global-pending-scope.test.cjs.
- const allowed=new Set([...require('./rescue-scope.cjs').rescueSources,"src/app/page.tsx","src/app/analysis/page.tsx","src/app/matrix/page.tsx","src/app/actions.ts","src/app/admin/actions.ts","src/app/admin/page.tsx","src/app/guest/page.tsx","src/app/matches/page.tsx","src/components/admin/AdminEnvironmentTable.tsx","src/components/admin/CreateEnvironmentForm.tsx","src/lib/data.ts","src/types/database.ts","src/app/actions.ts","src/components/GlobalPendingIndicator.tsx","src/components/matches/QuickMatchForm.tsx","src/components/MatchupMatrix.tsx","src/app/admin/weekly-report/page.tsx","src/components/admin/WeeklyReportClientTools.tsx","src/lib/data.ts","src/lib/period-report-data.ts",'src/app/matrix/page.tsx', 'src/lib/matchup-data.ts', 'src/app/analysis/page.tsx','src/lib/analysis-data.ts','src/components/analysis/AnalysisFilters.tsx']);
- for(const file of git(['ls-tree','-r','--name-only',base]).trim().split('\n').filter(f=>f.startsWith('src/')||f.startsWith('supabase/')||f==='tests/fixtures/analysis-aggregates-v1.sql')){
- // Match entry rank UI is now guarded against the current Production baseline.
- if(!allowed.has(file) && file !== 'src/components/matches/RankFields.tsx'){
-  let actual=readBeforeRouteLoading(legacySourcePath(file));
-  // E1 adds only a member navigation item and its session-refresh route.
-  // Normalize those exact additions; continue protecting every other byte.
-  if(file==='src/components/AppShell.tsx')actual=actual
-   .replace('export async function AppShell({ children, navigationPrefetch = true }: { children: ReactNode; navigationPrefetch?: boolean })','export async function AppShell({ children }: { children: ReactNode })')
-   .replace('  { href: "/environment", label: "環境", icon: BarChart3 },\n','')
-   .replace('navItems.filter((item) => (item.href !== "/admin" || isAdmin)\n    && (item.href !== "/environment" || user.is_anonymous === false))','navItems.filter((item) => item.href !== "/admin" || isAdmin)')
-   .replace('navigationPrefetch && !["/analysis", "/matrix", "/environment", "/admin"]','!["/analysis", "/matrix", "/admin"]');
-  if(file==='src/middleware.ts')actual=actual.replace(', "/environment/:path*"','');
-  assert.equal(actual,git(['show',base+':'+file]),file);
- }
- }
-});

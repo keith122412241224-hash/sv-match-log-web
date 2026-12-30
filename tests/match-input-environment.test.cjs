@@ -42,19 +42,6 @@ test('editor keeps original environment, including stopped/missing environments,
   }
 });
 
-test('match input scope pins five UI files; APIs, DB, RLS, aggregation, preferences and all other source bytes unchanged', () => {
-  const s = require('./match-input-environment-scope.cjs');
-  assert.deepEqual(Object.keys(s.hashes).sort(), ['src/app/matches/page.tsx', 'src/components/matches/QuickMatchForm.tsx', 'src/components/matches/RankFields.tsx', 'src/components/matches/ScheduledMatchForm.tsx', 'src/components/guest/GuestApp.tsx'].sort());
-  Object.keys(s.hashes).forEach(s.assertReviewed);
-  const files = s.git('ls-tree', '-r', '--name-only', s.base).trim().split('\n').filter(f => /^(src|supabase)\//.test(f) || /^package(-lock)?\.json$/.test(f));
-  for (const f of files) assert.equal(s.readBeforeMatchInput(f), s.git('show', s.base + ':' + f), f);
-  assert.deepEqual(s.git('ls-files', '--cached', '--others', '--exclude-standard', '--', 'src', 'supabase').trim().split('\n').sort(), [...files.filter(f => /^(src|supabase)\//.test(f)), ...require('./analysis-matchups-scope.cjs').added].sort());
-  assert.doesNotMatch(s.read('src/components/matches/QuickMatchForm.tsx'), /last-environment-id|setEnvironmentId/);
-  for (const file of ['src/components/matches/QuickMatchForm.tsx', 'src/components/guest/GuestApp.tsx']) {
-    assert.doesNotMatch(s.read(file), /isEnvironmentInputEnabled|Date\.now\(/, 'save acceptance must not use device time');
-  }
-});
-
 test('server-derived input candidates ignore all seven device clocks at each exact boundary', () => {
   const original = Date.now;
   const rows = [env('old', { match_input_end_at: new Date(now).toISOString() }), env('new', { match_input_start_at: new Date(now).toISOString() })];

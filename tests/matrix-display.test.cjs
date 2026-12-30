@@ -1,51 +1,82 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('./historical-scope-process.cjs'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
-const React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server');
-const {MatchupMatrix}=require('../src/components/MatchupMatrix');
-const {buildWinRateMatrix}=require('../src/lib/analytics');
-const base='81bae05e496c5abfcdd5c5614142c9acce3e9105',file='src/components/MatchupMatrix.tsx';
-const source=cp.execFileSync('git',['show',base+':'+file],{encoding:'utf8'});
-const baseline=new Module(path.resolve(file),module);baseline.filename=path.resolve(file);baseline.paths=module.paths;
-baseline._compile(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,baseline.filename);
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { createElement } = require("react");
+const { renderToStaticMarkup: render } = require("react-dom/server");
+const { MatchupMatrix } = require("../src/components/MatchupMatrix");
+const { buildWinRateMatrix } = require("../src/lib/analytics");
 
-test('guest matrices omit PNG, index and reference labels while preserving rates, counts, colors and empty cells',()=>{
- const decks=['A','B','C','D','E','F'].map(id=>({id,name:id==='A'?'とても長いデッキ名'.repeat(4):id,class_name:'エルフ'}));
- const counts=[[8,5],[4,2],[1,0],[20,9],[5,2]];
- const matches=counts.flatMap(([total,wins],j)=>Array.from({length:total},(_,i)=>({my_deck_id:'A',opponent_deck_id:decks[j].id,result:i<wins?'win':'lose'})));
- const rows=buildWinRateMatrix(matches,decks,decks);
- assert.equal(rows[0].cells[0].winRate,62.5);assert.equal(rows[0].cells[1].isLowSample,true);assert.ok(Number.isFinite(rows[0].cells[0].environmentIndex));
- for(const title of ['対面勝率表','ゲスト対面勝率表']){
-  const props={rows,opponentDecks:decks,title,environmentName:'検証環境',createdAtLabel:'2026/10/21'};
-  const before=render(React.createElement(baseline.exports.MatchupMatrix,props)),after=render(React.createElement(MatchupMatrix,props));
-  assert.match(before,/指数/);assert.match(before,/参考値/);assert.doesNotMatch(after,/指数|参考値|PNG保存/);
-  assert.match(after,/62\.5%/);assert.match(after,/5勝 \/ 8戦/);assert.match(after,/未対戦/);
-  const expected=before.replace(' / 参考値: 4戦以下','').replaceAll('h-24 min-w-32','h-16 min-w-32')
-   .replace('>SV Match Log Web</div>', '>SV Match Log</div>')
-   .replace(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?PNG保存<\/button>/, '')
-   .replace(/<span class="text-\[11px\] font-bold">参考値<\/span>/g,'').replace(/<span class="text-\[11px\]">指数 [^<]*<\/span>/g,'');
-  // The deck selector has its own interaction tests; keep the remaining legend and matrix exact.
-  const matrixStart='<div class="flex flex-wrap items-center justify-between gap-3">';
-  assert.ok(after.includes(matrixStart)&&expected.includes(matrixStart));
-  assert.equal(require('./matrix-density-render.cjs').beforeDensity(after.slice(after.indexOf(matrixStart))),expected.slice(expected.indexOf(matrixStart)),'matrix render parity outside the reviewed layout and export changes');
- }
+const decks = ["A", "B", "C", "D", "E", "F"].map(id => ({
+  id, name: id === "A" ? "とても長いデッキ名".repeat(4) : id, class_name: "エルフ"
+}));
+
+// Ordered pairs are intentionally asymmetric. Each entry is [wins, games];
+// an unplayed pair is different from a played pair with no wins.
+const grid = [
+  [[5,8], [2,4], [0,1], [9,20], [2,5], null],
+  [[1,3], null, [3,5], [11,20], [8,20], [9,10]],
+  [[10,10], [4,9], [1,2], null, [13,20], [7,20]],
+  [[0,10], [1,1], [10,20], [6,10], null, [5,11]],
+  [null, [7,11], [2,3], [5,10], [3,10], [1,8]],
+  [[4,10], [8,19], null, [3,4], [0,9], [12,20]]
+];
+const matches = grid.flatMap((row, i) => row.flatMap((score, j) => !score ? [] :
+  Array.from({ length: score[1] }, (_, k) => ({
+    my_deck_id: decks[i].id, opponent_deck_id: decks[j].id, result: k < score[0] ? "win" : "lose"
+  }))));
+const rows = buildWinRateMatrix(matches, decks, decks);
+const text = html => html.replace(/<[^>]*>/g, "");
+
+function checkTable(html, mode) {
+  const unit = mode === "combined" ? "件" : "戦";
+  const header = html.match(/<thead\b[^>]*>(.*?)<\/thead>/s)[1];
+  const headings = [...header.matchAll(/<th\b[^>]*>(.*?)<\/th>/gs)].map(m => text(m[1]));
+  assert.deepEqual(headings, ["使用＼相手", ...decks.map(d => d.name)]);
+  const body = html.match(/<tbody\b[^>]*>(.*?)<\/tbody>/s)[1];
+  const renderedRows = [...body.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gs)];
+  assert.equal(renderedRows.length, decks.length);
+  renderedRows.forEach((row, i) => {
+    assert.equal(text(row[1].match(/<th\b[^>]*>(.*?)<\/th>/s)[1]), decks[i].name);
+    const cells = [...row[1].matchAll(/<td\b[^>]*class="([^"]+)"[^>]*>(.*?)<\/td>/gs)];
+    assert.equal(cells.length, decks.length);
+    cells.forEach(([, style, content], j) => {
+      const pair = decks[i].id + " vs " + decks[j].id;
+      const [wins, total] = grid[i][j] ?? [0, 0];
+      const values = [...content.matchAll(/<span\b[^>]*>(.*?)<\/span>/gs)].map(m => text(m[1]));
+      assert.deepEqual(values, total ? [Math.round(1000 * wins / total) / 10 + "%", `${wins}勝 / ${total}${unit}`] : ["未対戦"], pair);
+      // Use integer comparisons independent of the production band calculation.
+      const color = !total || (mode && total < 10) ? "white"
+        : 100 * wins >= 60 * total ? "emerald-700" : 100 * wins >= 50 * total ? "emerald-100"
+        : 100 * wins >= 45 * total ? "slate-100" : 100 * wins >= 40 * total ? "amber-100" : "red-700";
+      assert.deepEqual(style.split(" ").filter(c => c.startsWith("bg-")), ["bg-" + color], pair);
+    });
+  });
+  assert.doesNotMatch(html, /指数|PNG|data-png-|download=|画像の保存/);
+}
+
+test("guest matrices show all 36 directional results, including small samples and unplayed cells", () => {
+  assert.equal(rows[0].cells[0].winRate, 62.5);
+  assert.equal(rows[0].cells[1].isLowSample, true);
+  assert.ok(Number.isFinite(rows[0].cells[0].environmentIndex));
+  for (const title of ["対面勝率表", "ゲスト対面勝率表"]) {
+    const html = render(createElement(MatchupMatrix, {
+      rows, opponentDecks: decks, title, environmentName: "検証環境", createdAtLabel: "2026/10/21"
+    }));
+    assert.ok(html.includes(">" + title + "</h2>"));
+    assert.match(html, /検証環境 \/ 作成日 2026\/10\/21/);
+    assert.match(html, />SV Match Log<\/div>/);
+    assert.doesNotMatch(html, /参考値/);
+    checkTable(html);
+  }
 });
 
-test('matrix display change leaves every other product file, SQL, migration and dependency unchanged',()=>{
- const ux=require('./analysis-ux-scope.cjs');
- const independent=require('./creator-independent-scope.cjs');
- const navigation=require('./admin-tools-navigation-scope.cjs');
- const unified=require('./obs-unified-scope.cjs');
- const presentation=require('./admin-tools-cleanup-scope.cjs');
- const changed=require('./environment-deck-data-scope.cjs').historicalChanges(cp.execFileSync('git',['diff',base,'--name-only','--','src','supabase','package.json','package-lock.json'],{encoding:'utf8'}).trim().split('\n').filter(Boolean)
-  .filter(f=>!presentation.files.includes(f)||presentation.readBeforeCleanup(f)!==cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}).replaceAll('\r\n','\n')),base);
- for(const f of changed.filter(f=>f!==file)){
-  if(Object.hasOwn(unified.hashes,f)&&!Object.hasOwn(independent.hashes,f)&&f!==navigation.file){unified.assertReviewed(f);if(!unified.added.has(f))assert.equal(ux.readBeforeAnalysisUx(f),cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}).replaceAll('\r\n','\n'));else assert.equal(cp.execFileSync('git',['ls-tree','--name-only',base,'--',f],{encoding:'utf8'}).trim(),'');continue;}
-  if(f===navigation.file){navigation.assertReviewed();assert.equal(navigation.readBeforeNavigation(f),cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}).replaceAll('\r\n','\n'));continue;}
-  if(Object.hasOwn(independent.hashes,f)){independent.assertReviewed(f);if(!independent.added.has(f))assert.equal(independent.readBeforeIndependent(f),cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}).replaceAll('\r\n','\n'));continue;}
-  ux.assertReviewed(f);
-  if(ux.added.has(f))assert.equal(cp.execFileSync('git',['ls-tree','--name-only',base,'--',f],{encoding:'utf8'}).trim(),'','reviewed added file must not exist in the historical baseline');
-  else assert.equal(ux.readBeforeAnalysisUx(f),cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}).replaceAll('\r\n','\n'));
- }
- assert.deepEqual(changed.filter(f=>!Object.hasOwn(unified.hashes,f)&&!Object.hasOwn(ux.hashes,f)&&!Object.hasOwn(independent.hashes,f)&&f!==navigation.file),[file]);
- const untracked=cp.execFileSync('git',['ls-files','--others','--exclude-standard','--','src','supabase'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);for(const f of untracked){if(unified.added.has(f)){unified.assertReviewed(f);continue;}assert.ok(ux.added.has(f));ux.assertReviewed(f);}
+test("personal matrices keep the same 36 results, use the selected count unit and mute samples below ten", () => {
+  const original = structuredClone(rows);
+  for (const analysisMode of ["direct", "combined"]) {
+    const html = render(createElement(MatchupMatrix, { rows, opponentDecks: decks, analysisMode }));
+    assert.ok(html.includes(analysisMode === "direct" ? "10戦未満は参考値" : "10件未満は参考値"));
+    assert.doesNotMatch(html, /有利|不利|五分/);
+    checkTable(html, analysisMode);
+  }
+  assert.deepEqual(rows, original);
 });

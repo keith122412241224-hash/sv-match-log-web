@@ -9,13 +9,16 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const user={id:uuid(1),is_anonymous:false},env=uuid(10),my=uuid(20),opponent=uuid(21);
 let db,Query;const writes=[];
 const client={auth:{getUser:async()=>({data:{user}})},from:t=>new Query(t)};
+// Share the synthetic session with readMatchBuild's relative import on replay.
+const server=require.resolve('../src/lib/supabase/server');
+require.cache[server]={id:server,filename:server,loaded:true,exports:{createSupabaseServerClient:async()=>client}};
 const load=Module._load;Module._load=function(name,...args){
- if(name==='@/lib/supabase/server')return {createSupabaseServerClient:async()=>client};
  if(name==='next/navigation')return {redirect:p=>{throw new Error('REDIRECT:'+p);}};
  if(name==='next/cache')return {revalidatePath:()=>{}};
  return load.call(this,name,...args);
 };
 const actions=require(path.join(cwd,'src/app/actions.ts'));
+Module._load=load;
 const form=next=>{const f=new FormData();for(const [k,v]of Object.entries({request_id:randomUUID(),environment_id:env,my_deck_id:my,opponent_deck_id:opponent,result:'win',turn_order:'first',next_action:next||'home'}))f.set(k,v);return f;};
 const {test}=require('node:test');
 test('R2 actual authenticated actions, CHECK and rank-independent Phase 2-A/B/C totals',{timeout:120000},async t=>{

@@ -58,13 +58,15 @@ Next.jsを **Ctrl+C** で終了し、`python3 scripts/cloud_local.py stop` で�
 
 ### 標準・統合テスト
 
+[テスト棚卸しと再実行手順](test-audit.md) に現行の試験区分、Git 履歴なしで実行できる範囲、PR ごとの変更対象確認をまとめた。
+
 ```bash
 python3 scripts/cloud_tests.py prepare
 python3 scripts/cloud_tests.py standard
 python3 scripts/cloud_tests.py integration
 ```
 
-Next.jsや開発DBを起動する必要はない。各実行が新しい履歴付きチェックアウトに現在の追跡差分と未追跡の `src/`、`tests/`、`supabase/migrations/` の入力を反映する。復元済み依存を共有し、以前の `.next`、`build`、セッション、試験DBを引き継がない。標準テストは `npm test`。統合テストは [既存ランナー](../tests/run-integration.cjs) のリストと追加のメモリ内試験・ネイティブ試験を `*.integration.cjs` の全件と照合する。追加ファイルの分類が決まるまでは停止する。[試験ランナー](../scripts/cloud_tests.py)
+Next.jsや開発DBを起動する必要はない。各実行が新しい履歴付きチェックアウトに現在の追跡差分と未追跡の `src/`、`tests/`、`supabase/migrations/` の入力を反映する。復元済み依存を共有し、以前の `.next`、`build`、セッション、試験DBを引き継がない。標準テストは `npm test`。統合テストは [既存ランナー](../tests/run-integration.cjs) のメモリ内試験、ネイティブ試験、別起動の通常戦績試験の分類を `*.integration.cjs` と `*.postgres.cjs` の全件と照合する。別起動の試験はこのコマンドには含まれない。追加ファイルの分類が決まるまでは停止する。[試験ランナー](../scripts/cloud_tests.py)
 
 | 試験 | DB / APIポート | 初期マイグレーション |
 |---|---|---|
@@ -222,7 +224,7 @@ Windows PowerShell 5.1 と PowerShell 7 では実行ファイル選択・fixture
 
 ### Linux の統合テストと補助ファイル
 
-1. リポジトリ直下で `git ls-files 'tests/*.integration.cjs'` を実行し、対象ファイルとそこで読み込む helper を確認する。履歴検査は過去の Git オブジェクトと [theme-source.cjs](../tests/theme-source.cjs)・[レビュー済みパッチ](../tests/fixtures/theme-source.patch) を使う。浅い取得や補助ファイル欠落をテスト失敗と混同しない。
+1. リポジトリ直下で `node tests/run-integration.cjs --list` を実行し、メモリ内試験の対象を確認する。標準・メモリ内試験はリポジトリ内の比較用データを使う。旧版を再現する別起動のネイティブ試験では各スクリプトが指定する Git 履歴を確認する。
 2. キャッシュ済みの `@electric-sql/pglite` と `pg` を優先し、以下の2変数に各パッケージの絶対パスを設定する。なければ、テストを必要とする場合だけ、リポジトリ外に一時依存を準備する。次の Linux の例では、検証実績のある PGlite 0.5.8 と pg 8.16.3 を指定する。キャッシュを使う場合も実際に使用した版を記録する。[PGlite の既存記録](phase2c-verification.md)
 
 ```bash

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -201,6 +202,14 @@ class Results(unittest.TestCase):
                     result = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
                     self.assertEqual(runner.strict_result(result.stdout, [name], result.returncode)[0], expected)
 
+    def test_memory_inventory_includes_private_builds_but_no_native_database(self):
+        files = runner.memory_files(local.ROOT)
+        for name in ("analysis-builds", "member-decks", "member-match-builds"):
+            self.assertIn(f"tests/{name}.postgres.cjs", files)
+        self.assertNotIn("tests/normal-match-request.postgres.cjs", files)
+        for name in runner.NATIVE:
+            self.assertNotIn(f"tests/{name}.integration.cjs", files)
+
     def test_duplicate_inventory(self):
         files = json.loads(runner.output(["node", "tests/run-integration.cjs", "--list"], cwd=local.ROOT))
         with patch.object(runner, "output", return_value=json.dumps(files + files[:1])):
@@ -234,6 +243,7 @@ def tree(directory):
 
 class Arbitration(unittest.TestCase):
     def test_killed_frontend_and_worker_with_detached_grandchild(self):
+        self.assertIsNotNone(shutil.which("docker"), "Docker CLI required for container reservation test")
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             name = "regression-" + secrets.token_hex(12)

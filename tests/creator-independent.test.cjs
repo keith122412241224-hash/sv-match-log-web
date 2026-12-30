@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('./historical-scope-process.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const {parseObsSet}=require('../src/lib/creator/obs-set'),{newCorrelationDocument,parseCorrelation}=require('../src/lib/creator/correlation');
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 test('independent draft is valid, empty, titled and creates fresh mutable arrays',()=>{const a=newCorrelationDocument(),b=newCorrelationDocument();assert.deepEqual(parseCorrelation(a),a);assert.equal(a.title,'新しい相関図');assert.deepEqual(a.nodes,[]);assert.deepEqual(a.edges,[]);assert.notEqual(a.nodes,b.nodes);});
@@ -13,11 +13,4 @@ test('new list loaders traverse 1500 equal-time rows in bounded pages with light
   const client={from(table){assert(['creator_correlations','creator_obs_sets'].includes(table));let limit,ceiling=Infinity;const orders=[];const q={select(s){if(table==='creator_correlations'&&s!=='id')assert.equal(s,'id,revision,tier_work_id,updated_at,title:document->>title');return q;},order(k,o){orders.push([k,o]);return q;},limit(n){assert(n<=31);limit=n;return q;},or(s){const m=/^updated_at\.lt\.([^,]+),and\(updated_at\.eq\.\1,id\.lt\.([a-f0-9-]+)\)$/.exec(s);assert(m);ceiling=Number(m[2].slice(-12));return q;},then(resolve,reject){requests++;if(limit!==1)assert.deepEqual(orders.map(o=>o[0]),['updated_at','id']);return Promise.resolve({data:rows.filter(r=>Number(r.id.slice(-12))<ceiling).reverse().slice(0,limit),error:null}).then(resolve,reject);}};return q;}};
   let cursor=null,items=[];do{const p=await load(client,cursor);assert(p.items.length<=30);items.push(...p.items);cursor=p.nextCursor;}while(cursor);assert.equal(items.length,1500);assert.equal(new Set(items.map(i=>i.id)).size,1500);assert.equal(requests,51);
  }
-});
-test('independent Creator scope pins reviewed product/migration bytes and preserves all other product, RPC, old OBS, dependencies and inventory',()=>{
- const s=require('./creator-independent-scope.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8',maxBuffer:64e6}).replaceAll('\r\n','\n');
- assert.equal(Object.keys(s.hashes).length,20);Object.keys(s.hashes).forEach(s.assertReviewed);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const f of files)assert.equal(s.readBeforeIndependent(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
 });

@@ -2,7 +2,7 @@
 // Local synthetic PostgreSQL only. Frozen pre-RPC TypeScript is the independent oracle.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{performance}=require('node:perf_hooks');
 const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
-const old=require('./fixtures/weekly-report-e430a56'),current=require('../src/lib/weekly-report');
+const old=require('./period-report-oracle.cjs'),current=require('../src/lib/weekly-report');
 const {parsePeriodReportAggregates}=require('../src/lib/period-report-aggregates');
 const {withPeriodReportRank}=require('../src/lib/period-report-rank');
 const {ANALYSIS_RANK_FILTERS}=require('../src/lib/analysis-rank-filter');

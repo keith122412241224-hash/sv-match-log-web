@@ -12,14 +12,15 @@ const { EnvironmentData } = require('../src/components/environment/EnvironmentDa
 const { ObsEnvironmentSettings } = require('../src/components/admin/ObsEnvironmentSettings');
 
 test('admin navigation preserves existing filters and action redirect destinations', () => {
-  assert.deepEqual(getAdminNavigation({}), { section: 'environments', deckSection: 'list' });
+  assert.deepEqual(getAdminNavigation({}), { section: 'tools', deckSection: 'list' });
   for (const notice of ['environment_created', 'environments_updated', 'environment_delete_failed', 'environment_create_failed']) assert.equal(getAdminNavigation({ notice }).section, 'environments');
   for (const notice of ['created', 'create_failed']) assert.deepEqual(getAdminNavigation({ notice }), { section: 'decks', deckSection: 'create' });
   for (const notice of ['suggestion_updated', 'suggestion_approved', 'suggestion_status_after_approve_failed']) assert.deepEqual(getAdminNavigation({ notice }), { section: 'decks', deckSection: 'suggestions' });
   for (const notice of ['updated', 'batch_updated', 'deactivated', 'batch_update_failed']) assert.deepEqual(getAdminNavigation({ notice }), { section: 'decks', deckSection: 'list' });
   for (const params of [{ q: '' }, { class: 'エルフ' }, { active: 'inactive' }]) assert.equal(getAdminNavigation(params).section, 'decks');
+  assert.equal(getAdminNavigation({ section: 'environments', notice: 'created' }).section, 'environments');
   assert.equal(getAdminNavigation({ section: 'tools' }).section, 'tools');
-  assert.equal(getAdminNavigation({ section: 'invalid' }).section, 'environments');
+  assert.equal(getAdminNavigation({ section: 'invalid' }).section, 'tools');
 });
 
 test('OBS uses the same URL rank encoding and v3 result for every period/preset', () => {

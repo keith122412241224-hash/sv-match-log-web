@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // node tests/run-integration.cjs
 // PGLITE_MODULE may point to an existing local PGlite install. No remote DB URL.
-// The first 17 files reproduce the audit's 34-test suite. The remaining two
-// cover current environment permissions, Analysis date/API and batch results.
+// Keep in-memory tests explicit. A native database test must never be picked up by a glob.
 const fs = require('node:fs'), path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
@@ -12,9 +11,12 @@ const files = [
   'matchup-rpc', 'obs-matchups', 'period-report-environment', 'period-report-rank',
   'period-report-rpc', 'rank-save', 'match-mutations', 'environment-dashboard-v4-admin',
   'environment-permissions', 'analysis-date', 'admin-batch', 'suggestion-approval', 'matrix-multi-rank', 'member-matrix', 'analysis-deck-multi', 'environment-trends', 'environment-trends-preflight', 'environment-reports', 'editorial-articles',
-  'public-meta-trends'
+  'public-meta-trends', 'environment-review-db', 'environment-review-snapshot', 'public-encounters', 'security-audit'
 ].map(name => path.join(__dirname, name + '.integration.cjs'));
-// Share the existing in-memory suite inventory with the Linux full-suite runner.
+for (const name of ['analysis-builds', 'member-decks', 'member-match-builds']) {
+  files.push(path.join(__dirname, name + '.postgres.cjs'));
+}
+// The native request-replay harness manages its own database, outside E-03.
 if (process.argv.includes('--list')) {
   console.log(JSON.stringify(files.map(file => path.basename(file))));
   process.exit(0);

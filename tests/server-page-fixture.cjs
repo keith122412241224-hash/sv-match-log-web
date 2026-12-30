@@ -10,8 +10,11 @@ function setup() {
   ], decks: [{ id: 'a', name: 'A', class_name: 'エルフ', is_active: true }] };
   const client = {
     auth: { getUser: async () => ({ data: { user: { id: 'owner', is_anonymous: false } } }) },
-    rpc: async (name, args) => {
+    rpc: (name, args) => {
       state.calls.push({ name, args });
+      if (name === 'get_my_build_stats') {
+        return { abortSignal: async () => ({ data: [], error: null }) };
+      }
       assert.ok(['get_home_dashboard', 'get_analysis_aggregates_v1', 'get_analysis_aggregates_v3', 'get_matchup_aggregates_v1', 'get_matchup_aggregates_v2', 'get_member_matchup_aggregates_v1'].includes(name));
       return { error: null, data: name === 'get_home_dashboard'
         ? { summary: { total: 0, wins: 0, winRate: null, firstWinRate: null, secondWinRate: null }, recent: [] }
@@ -38,4 +41,16 @@ function findElement(tree, name) {
   if (tree.type?.name === name) return tree;
   return findElement(tree.props?.children, name);
 }
-module.exports = { setup, boundary, findElement };
+// Let Next generate the actual redirect and check the destination as URL data.
+async function matrixRedirect(page, params) {
+  let target;
+  await assert.rejects(() => page({ searchParams: Promise.resolve(params) }), error => {
+    const match = error.digest?.match(/^NEXT_REDIRECT;replace;(\/[^;]*);307;$/);
+    if (!match) return false;
+    target = new URL(match[1], 'https://example.test');
+    return true;
+  });
+  assert.equal(target.origin, 'https://example.test');
+  return target;
+}
+module.exports = { setup, boundary, findElement, matrixRedirect };

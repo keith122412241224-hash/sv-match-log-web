@@ -40,7 +40,7 @@ def test_env():
 
 
 def checkout(dest):
-    # Preserve Git objects for git-show assertions; bring current tracked edits along.
+    # Isolate the current revision and bring tracked and untracked test inputs along.
     run(["git", "clone", "-q", "--no-hardlinks", "--no-checkout", ROOT, dest])
     run(["git", "checkout", "-q", "--detach", output(["git", "rev-parse", "HEAD"], cwd=ROOT)], cwd=dest)
     patch = run(["git", "diff", "--binary", "HEAD"], cwd=ROOT, stdout=subprocess.PIPE).stdout
@@ -152,11 +152,13 @@ def suite(label, cmd, cwd, env, report, files):
 
 def memory_files(dest):
     files = json.loads(output(["node", "tests/run-integration.cjs", "--list"], cwd=dest))
-    files.extend(name + ".integration.cjs" for name in
-                 ("environment-review-db", "environment-review-snapshot", "public-encounters", "security-audit"))
     native = {name + ".integration.cjs" for name in NATIVE}
-    discovered = {p.name for p in (dest / "tests").glob("*.integration.cjs")}
-    require(len(files) == len(set(files)) and not set(files) & native and discovered == set(files) | native,
+    # The normal-match harness owns its Postgres/PostgREST stack and is a separate manual run.
+    standalone = {"normal-match-request.postgres.cjs"}
+    discovered = {p.name for suffix in ("*.integration.cjs", "*.postgres.cjs")
+                  for p in (dest / "tests").glob(suffix)}
+    require(len(files) == len(set(files)) and not set(files) & (native | standalone)
+            and discovered == set(files) | native | standalone,
             "Integration inventory changed: classify the new suite and its resources first.")
     return sorted("tests/" + name for name in files)
 

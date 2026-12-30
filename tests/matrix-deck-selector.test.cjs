@@ -1,40 +1,127 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const {test}=require('node:test'),assert=require('node:assert/strict'),cp=require('node:child_process'),Module=require('node:module'),path=require('node:path'),ts=require('typescript');
-const React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server');
-const {MatchupMatrix}=require('../src/components/MatchupMatrix'),{SHADOWVERSE_CLASSES}=require('../src/lib/constants'),{buildWinRateMatrix}=require('../src/lib/analytics');
-const file='src/components/MatchupMatrix.tsx',base='e8068a2a9baa6b9c2d1975eec37686ef7b511a8a';
-// Preserve this historical source guard after validating the current PNG-only patch.
-// The rendered component above and the new PNG browser tests use current source.
-const old=cp.execFileSync('git',['show',base+':'+file],{encoding:'utf8'}).replaceAll('\r\n','\n'),current=require('./matrix-mobile-png-share-scope.cjs').readBeforeMatrixPng(file);
-const baseline=new Module(path.resolve(file),module);baseline.filename=path.resolve(file);baseline.paths=module.paths;baseline._compile(ts.transpileModule(old,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,baseline.filename);
-const decks=[{id:'witch2',name:'ウィッチ後発',class_name:'ウィッチ'},{id:'elf',name:'長い名前'.repeat(30),class_name:'エルフ'},{id:'witch1',name:'ウィッチ先発',class_name:'ウィッチ'},{id:'unknown',name:'新クラスのデッキ',class_name:'未定義クラス'},{id:'blank',name:'クラス未設定',class_name:''},{id:'royal',name:'ロイヤルデッキ',class_name:'ロイヤル'}];
-const props={rows:buildWinRateMatrix(Array.from({length:8},(_,i)=>({my_deck_id:'witch2',opponent_deck_id:'elf',result:i<5?'win':'lose'})),decks,decks),opponentDecks:decks,createdAtLabel:'2026/10/21'};
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const React = require("react");
+const { renderToStaticMarkup: render } = require("react-dom/server");
+const { MatchupMatrix } = require("../src/components/MatchupMatrix");
+const { buildWinRateMatrix } = require("../src/lib/analytics");
 
-test('normal and Guest selectors start collapsed with accurate totals, unique groups and input deck order within each class',()=>{
- for(const title of ['対面勝率表','ゲスト対面勝率表']){
-  const html=render(React.createElement(MatchupMatrix,{...props,title}));
-  const selector=html.slice(html.indexOf('<section aria-label="表示するデッキ"'),html.indexOf('<div class="flex flex-wrap items-center justify-between gap-3">'));
-  assert.match(selector,/6 \/ 6デッキを表示中/);assert.doesNotMatch(selector,/aria-expanded="true"/);assert.equal((selector.match(/aria-expanded="false"/g)||[]).length,5);
-  const groups=[...selector.matchAll(/<section aria-label="([^"]+)のデッキ"/g)].map(m=>m[1]);assert.deepEqual(groups,[...SHADOWVERSE_CLASSES.filter(c=>['エルフ','ロイヤル','ウィッチ'].includes(c)),'その他']);
-  const buttons=[...selector.matchAll(/<button aria-pressed="true"[\s\S]*?<span class="min-w-0 break-words \[overflow-wrap:anywhere\]">([^<]*)<\/span>/g)].map(m=>m[1]);
-  assert.deepEqual(buttons,[decks[1].name,decks[5].name,decks[0].name,decks[2].name,decks[3].name,decks[4].name]);assert.equal(new Set(buttons).size,decks.length);
-  assert.match(selector,/ウィッチ<span[^>]*>（2 \/ 2）/);assert.match(selector,/その他<span[^>]*>（2 \/ 2）/);
-  const ids=[...selector.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]),controls=[...selector.matchAll(/aria-controls="([^"]+)"/g)].map(m=>m[1]);assert.deepEqual(controls,ids);assert.equal(new Set(ids).size,ids.length);
- }
+const decks = [
+  { id: "witch2", name: "ウィッチ後発", class_name: "ウィッチ" },
+  { id: "elf", name: "長い名前".repeat(30), class_name: "エルフ" },
+  { id: "witch1", name: "ウィッチ先発", class_name: "ウィッチ" },
+  { id: "unknown", name: "新クラスのデッキ", class_name: "未定義クラス" },
+  { id: "blank", name: "クラス未設定", class_name: "" },
+  { id: "royal", name: "ロイヤルデッキ", class_name: "ロイヤル" }
+];
+const matches = Array.from({ length: 8 }, (_, i) => ({
+  my_deck_id: "witch2", opponent_deck_id: "elf", result: i < 5 ? "win" : "lose"
+}));
+const props = { rows: buildWinRateMatrix(matches, decks, decks), opponentDecks: decks, createdAtLabel: "2026/10/21" };
+const all = decks.map(d => d.id);
+const text = html => html.replace(/<[^>]*>/g, "");
+const buttons = html => [...html.matchAll(/<button\b[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/gs)]
+  .map(([, selected, content]) => ({ name: text(content), pressed: selected === "true" }));
+
+function checkSelection(html, ids) {
+  const visible = decks.filter(deck => ids.includes(deck.id));
+  assert.ok(html.includes(`${visible.length} / 6デッキを表示中`));
+  assert.deepEqual(buttons(html), [1,5,0,2,3,4].map(i => ({
+    name: decks[i].name, pressed: ids.includes(decks[i].id)
+  })));
+  assert.doesNotMatch(html, /PNG|data-png-|画像の保存|download=/);
+  if (!visible.length) {
+    assert.doesNotMatch(html, /<table\b|<td\b/);
+    assert.match(html, /表示するデッキが選択されていません。/);
+    return;
+  }
+  const headings = [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/gs)].map(m => text(m[1]));
+  const names = visible.map(d => d.name);
+  assert.deepEqual(headings, ["使用＼相手", ...names, ...names]);
+  const cells = [...html.matchAll(/<td\b[^>]*>(.*?)<\/td>/gs)].map(m => text(m[1]));
+  assert.deepEqual(cells, visible.flatMap(my => visible.map(other =>
+    my.id === "witch2" && other.id === "elf" ? "62.5%5勝 / 8戦" : "未対戦"
+  )));
+}
+
+test("selectors start closed and grouped by class; both axes retain the original catalog order", () => {
+  for (const title of ["対面勝率表", "ゲスト対面勝率表"]) {
+    const html = render(React.createElement(MatchupMatrix, { ...props, title }));
+    checkSelection(html, all);
+    assert.match(html, /aria-label="表示するデッキ"/);
+    const groups = [...html.matchAll(/<section aria-label="([^"]+)のデッキ"/g)].map(m => m[1]);
+    assert.deepEqual(groups, ["エルフ", "ロイヤル", "ウィッチ", "その他"]);
+    for (const [name, total] of [["エルフ",1], ["ロイヤル",1], ["ウィッチ",2], ["その他",2]]) {
+      assert.ok(text(html).includes(`${name}（${total} / ${total}）`));
+      assert.ok(html.includes(`aria-label="${name}を全解除"`));
+    }
+    const controls = [...html.matchAll(/aria-controls="([^"]+)"/g)].map(m => m[1]);
+    const ids = [...html.matchAll(/<div\b[^>]*hidden=""[^>]*id="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(new Set(controls).size, 5);
+    assert.deepEqual(controls, ids);
+    assert.equal((html.match(/aria-expanded="false"/g) ?? []).length, 5);
+    assert.doesNotMatch(html, /aria-expanded="true"/);
+  }
 });
 
-test('selector changes leave the entire rendered matrix, legend, PNG button and export implementation identical to Production',()=>{
- for(const title of ['対面勝率表','ゲスト対面勝率表']){
-  const after=render(React.createElement(MatchupMatrix,{...props,title})),before=render(React.createElement(baseline.exports.MatchupMatrix,{...props,title})),start='<div class="flex flex-wrap items-center justify-between gap-3">';
-  assert.ok(after.includes(start)&&before.includes(start));assert.equal(require('./matrix-density-render.cjs').beforeDensity(after.slice(after.indexOf(start))),before.slice(before.indexOf(start)));
-  assert.match(after,/62\.5%/);assert.match(after,/5勝 \/ 8戦/);assert.doesNotMatch(after,/指数|参考値/);
- }
- const slice=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a))).trim();
- assert.equal(slice(current,'  useEffect(() => {','  function toggleDeck'),slice(old,'  useEffect(() => {','  function toggleDeck'),'selection reconciliation and row/column filtering are unchanged');
- assert.equal(slice(current,'  async function saveImage() {','  return ('),slice(old,'  async function saveImage() {','  return ('),'PNG function untouched');
+// Trigger the component's actual handlers. React's server renderer re-renders
+// the same component after each synchronous state update, retaining its hooks.
+function replay(labels) {
+  function content(node) {
+    if (Array.isArray(node)) return node.map(content).join("");
+    if (React.isValidElement(node)) return content(node.props.children);
+    return String(node ?? "");
+  }
+  function findButton(node, label) {
+    if (Array.isArray(node)) return node.map(child => findButton(child, label)).find(Boolean);
+    if (!React.isValidElement(node)) return;
+    const p = node.props;
+    if (p.onClick && (p["aria-label"] ?? content(p.children)).startsWith(label)) return p;
+    return findButton(p.children, label);
+  }
+  let index = 0;
+  function Selector() {
+    const tree = MatchupMatrix(props);
+    if (index < labels.length) {
+      const label = labels[index++];
+      const button = findButton(tree, label);
+      assert.ok(button && !button.disabled, label);
+      button.onClick();
+    }
+    return tree;
+  }
+  const html = render(React.createElement(Selector));
+  assert.equal(index, labels.length);
+  return html;
+}
+
+test("individual, class and bulk choices update both axes, counts, pressed states and the empty message", () => {
+  const steps = ["表示するデッキ", "ウィッチ（"];
+  const opened = replay(steps);
+  assert.equal((opened.match(/aria-expanded="true"/g) ?? []).length, 2);
+  checkSelection(opened, all);
+  steps.push("ウィッチ後発");
+  const partial = replay(steps);
+  checkSelection(partial, all.filter(id => id !== "witch2"));
+  assert.ok(text(partial).includes("ウィッチ（1 / 2）"));
+  assert.match(partial, /aria-label="ウィッチを全選択"/);
+  steps.push("ウィッチを全選択");
+  checkSelection(replay(steps), all);
+  steps.push("ウィッチを全解除");
+  checkSelection(replay(steps), ["elf", "unknown", "blank", "royal"]);
+  steps.push("全非表示");
+  checkSelection(replay(steps), []);
+  steps.push("ウィッチ後発", "エルフを全選択");
+  checkSelection(replay(steps), ["witch2", "elf"]);
+  steps.push("全表示", "表示するデッキ");
+  const closed = replay(steps);
+  checkSelection(closed, all);
+  assert.match(closed, /<button\b[^>]*aria-expanded="false"[^>]*>.*?表示するデッキ/s);
 });
 
-test('empty decks have no empty class groups, accurate zero summary and the existing empty-selection guidance',()=>{
- const html=render(React.createElement(MatchupMatrix,{rows:[],opponentDecks:[],createdAtLabel:'2026/10/21'}));
- assert.match(html,/0 \/ 0デッキを表示中/);assert.doesNotMatch(html,/のデッキ"/);assert.match(html,/表示するデッキが選択されていません。/);assert.match(html,/disabled=""/);
+test("an empty catalog has no deck choices, class headings, results or export control", () => {
+  const html = render(React.createElement(MatchupMatrix, { rows: [], opponentDecks: [] }));
+  assert.match(html, /0 \/ 0デッキを表示中/);
+  assert.match(html, /表示するデッキが選択されていません。/);
+  assert.doesNotMatch(html, /のデッキ"|aria-pressed=|<table\b|PNG|download=/);
 });

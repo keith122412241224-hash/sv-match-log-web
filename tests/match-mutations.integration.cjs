@@ -7,21 +7,31 @@ let activeUser = ids.a, client;
 const invalidated = [];
 const load = Module._load;
 Module._load = function(name, ...args) {
-  if (name === '@/lib/supabase/server') return { createSupabaseServerClient: async () => client };
   if (name === 'next/cache') return { revalidatePath: p => invalidated.push(p) };
   if (name === 'next/navigation') return { redirect: p => { throw Error('redirect:' + p); } };
   return load.call(this, name, ...args);
 };
+// Both actions and the private build lookup must resolve this same in-memory
+// client, whether they import the server module by alias or relative path.
+const server = require.resolve('../src/lib/supabase/server');
+require.cache[server] = { id: server, filename: server, loaded: true, exports: { createSupabaseServerClient: async () => client } };
 const actions = require('../src/app/actions.ts');
+Module._load = load;
 const form = values => { const f = new FormData(); for (const [key, value] of Object.entries({ request_id: require('node:crypto').randomUUID(), environment_id: ids.env, my_archetype_id: ids.arch2, opponent_archetype_id: ids.arch, result: 'lose', turn_order: 'second', rank_tier: 'master', master_group: 'ruby', ...values })) f.set(key, value); return f; };
 test('actual actions + current migrations: owner, other owner, admin, anon, failures, import and aggregate recomputation', { timeout: 120000 }, async () => {
   const { db, claim, Query } = await setup();
-  client = { auth: { getUser: async () => ({ data: { user: activeUser ? { id: activeUser } : null } }) }, from: name => new Query(name) };
+  class Select extends Query {
+    abortSignal(signal) { signal.throwIfAborted(); return this; }
+  }
+  client = { auth: { getUser: async () => ({ data: { user: activeUser ? { id: activeUser, is_anonymous: false } : null } }) }, from: name => new Select(name) };
   const report = { localOnly: true, engine: 'PGlite PostgreSQL; actual migrations/RLS/actions; no Supabase HTTP', checks: [] };
   try {
     await claim();
     const original = (await db.query('select * from public.matches where id=$1', [ids.match])).rows[0];
-    assert.ok((await actions.getMatchForEdit(ids.match)).data);
+    const { data: editable } = await actions.getMatchForEdit(ids.match);
+    assert.ok(editable);
+    assert.equal(editable.match.my_build_id, null);
+    assert.deepEqual(editable.memberDecks, { favorites: [], builds: [], active: {} });
     assert.equal((await actions.getMatchForEdit(ids.other)).data, undefined);
     assert.equal((await actions.updateMatchInline(ids.other, form())).ok, false);
     assert.equal((await actions.deleteMatchInline(ids.other)).ok, false);

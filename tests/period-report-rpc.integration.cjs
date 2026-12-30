@@ -3,7 +3,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {performance}=require('node:perf_hooks');
 const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
-const old=require('./fixtures/weekly-report-e430a56'),next=require('../src/lib/weekly-report');
+const old=require('./period-report-oracle.cjs'),next=require('../src/lib/weekly-report');
 const {parsePeriodReportAggregates}=require('../src/lib/period-report-aggregates');
 const migration=fs.readFileSync(path.resolve('supabase/legacy-migrations/pre-baseline/014_period_report_aggregates_v1.sql'),'utf8');
 const signature='public.get_period_report_aggregates_v1(timestamptz,timestamptz,timestamptz,timestamptz)';

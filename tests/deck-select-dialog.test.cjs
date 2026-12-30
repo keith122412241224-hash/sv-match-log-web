@@ -62,19 +62,3 @@ test('analysis controls: independent IDs, empty all, legacy values and admin sco
   assert.match(html,new RegExp('name="myDeck" value="'+my+'"'));assert.match(html,new RegExp('name="opponentDeck" value="'+opponent+'"'));assert.equal(html.includes('name="scope"'),isAdmin);assert.match(html,/type="submit">表示/);
  }
 });
-test('deck selection scope: exact five UI files; every server, aggregation, DB, rank, Guest persistence and dependency byte unchanged',()=>{
- const s=require('./deck-select-dialog-scope.cjs'),cp=require('./historical-scope-process.cjs'),git=(...args)=>cp.execFileSync('git',args,{encoding:'utf8'}).replaceAll('\r\n','\n');
- assert.deepEqual(Object.keys(s.hashes).sort(),['src/components/ClassIcon.tsx','src/components/DeckSelectDialog.tsx','src/components/analysis/AnalysisDashboard.tsx','src/components/analysis/AnalysisFilters.tsx','src/components/matches/QuickMatchForm.tsx'].sort());
- for(const f of Object.keys(s.hashes))s.assertReviewed(f);
- const files=git('ls-tree','-r','--name-only',s.base).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
- for(const f of files)assert.equal(s.readBeforeDeckSelect(f),git('show',s.base+':'+f),f);
- assert.deepEqual(git('ls-files','--cached','--others','--exclude-standard','--','src','supabase').trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
- const current=s.read('src/components/matches/QuickMatchForm.tsx'),before=git('show',s.base+':src/components/matches/QuickMatchForm.tsx');
- const submit=x=>x.slice(x.indexOf('  async function handleSubmit'),x.indexOf('\n  return (\n    <form'));
- assert.equal(submit(current),submit(before),'all new/edit/Guest submit logic remains byte identical');
- const dashboard=s.read('src/components/analysis/AnalysisDashboard.tsx'),old=git('show',s.base+':src/components/analysis/AnalysisDashboard.tsx');
- const load=x=>x.slice(x.indexOf('  const load = useCallback'),x.indexOf('  useLayoutEffect'));
- assert.equal(load(dashboard),load(old),'RPC/loading/abort handling unchanged');
- const apply=x=>x.slice(x.indexOf('  function applyRanks'),x.indexOf('  const { environments'));
- assert.equal(apply(dashboard),apply(old),'rank/period FormData and URL logic unchanged');
-});

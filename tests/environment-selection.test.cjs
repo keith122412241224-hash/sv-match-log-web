@@ -22,17 +22,28 @@ test('manual stop, no open environments, empty environments and invalid query ha
 });
 
 test('all three actual pages honor explicit closed history and select an open default without raw match reads',async t=>{
- const {setup}=require('./server-page-fixture.cjs'),{state,pages}=setup();
+ const {setup,matrixRedirect}=require('./server-page-fixture.cjs'),{state,pages}=setup();
  t.mock.method(Date,'now',()=>boundary);
  state.environments[0].allow_match_input=false;
  state.environments[1].match_input_end_at=null;
  const newer='00000000-0000-4000-8000-000000000100',older='00000000-0000-4000-8000-000000000101';
  state.environments[0].id=newer;state.environments[1].id=older;
  for(const [name,page] of Object.entries(pages))for(const [params,expected] of [[{},older],[{environment:newer},newer],[{environment:'missing'},older]]){
-  state.calls.length=0;const result=await page({searchParams:Promise.resolve(params)});
-  if(name==='matrix' && params.environment==='missing'){
-   assert.equal(state.calls.length,0);assert.equal(result.props.children.props.role,'alert');assert.equal(result.props.children.props.children,'環境の指定が不正です。');
-  }else{assert.equal(state.calls.length,1);assert.equal(state.calls[0].args.p_environment_id,expected);}
+  state.calls.length=0;
+  if(name==='matrix'){
+   if(params.environment==='missing'){
+    const result=await page({searchParams:Promise.resolve(params)});
+    assert.equal(result.props.children.props.role,'alert');assert.equal(result.props.children.props.children,'環境の指定が不正です。');
+   }else{
+    const target=await matrixRedirect(page,params);
+    assert.equal(target.searchParams.get('environment'),expected);
+   }
+   assert.deepEqual(state.calls,[]);
+  }else{
+   await page({searchParams:Promise.resolve(params)});
+   assert.deepEqual(state.calls.map(c=>c.name).sort(),name==='home'?['get_home_dashboard']:['get_analysis_aggregates_v3','get_my_build_stats']);
+   for(const call of state.calls)assert.equal(call.args.p_environment_id,expected);
+  }
  }
  assert.ok(!state.reads.includes('matches'));
 });

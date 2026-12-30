@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const { createHash } = require('node:crypto');
+const migrationHashes = require('./fixtures/migration-sha256.json');
 const h = require('./member-matrix-db.cjs');
 const { RANK_ATOMS, RANK_PRESETS, expandLegacyRankFilter } = require('../src/lib/rank-selection');
 const { ANALYSIS_RANK_FILTERS } = require('../src/lib/analysis-rank-filter');
@@ -56,21 +58,23 @@ const catalog=async database=>({
 test('member matrix: introduction and later migrations preserve existing policies, table grants and functions', {timeout:180000}, async t=>{
   const {setup}=require('./match-mutations-db.cjs');
   const effectiveMigration = '20261201070537_effective_environment_periods.sql';
+  const files = fs.readdirSync('supabase/migrations').filter(file => file.endsWith('.sql')).sort();
+  assert.deepEqual(files, Object.keys(migrationHashes).sort(), 'migration inventory');
   let before, beforeEffective;
   const {db}=await setup({seed:false,beforeMigration:async(database,file)=>{
+    const sql = fs.readFileSync('supabase/migrations/' + file);
+    assert.equal(createHash('sha256').update(sql).digest('hex'), migrationHashes[file], file);
     if(file===h.migration.split('/').at(-1))before=await catalog(database);
     if(file===effectiveMigration)beforeEffective=await catalog(database);
   },afterMigration:async(database,file)=>{
     if(file===h.migration.split('/').at(-1))assert.deepEqual(await catalog(database),before);
     if(file==='20261022050000_analysis_deck_sets.sql'){
-      require('./analysis-deck-multi-scope.cjs').assertReviewed('supabase/migrations/'+file);
       const current=await catalog(database),added=current.functions.filter(f=>f.proname==='get_analysis_aggregates_v4');
       assert.equal(added.length,1);
       assert.deepEqual({...current,functions:current.functions.filter(f=>f.proname!=='get_analysis_aggregates_v4')},before,'later additive analysis RPC preserves every existing policy/grant/function');
       before=current;
     }
     if(file==='20261022101117_creator_independent_correlation.sql'){
-      require('./creator-independent-scope.cjs').assertReviewed('supabase/migrations/'+file);
       const current=await catalog(database),newTables=current.tables.filter(t=>t.relname==='creator_obs_sets'),newPolicies=current.policies.filter(p=>p.tablename==='creator_obs_sets');
       assert.equal(newTables.length,1);assert.equal(newTables[0].relrowsecurity,true);assert.equal(newPolicies.length,1);
       assert.deepEqual({...current,tables:current.tables.filter(t=>t.relname!=='creator_obs_sets'),policies:current.policies.filter(p=>p.tablename!=='creator_obs_sets')},before,'Creator extension preserves every pre-existing policy/grant/function');
@@ -78,7 +82,6 @@ test('member matrix: introduction and later migrations preserve existing policie
     }
     if(file==='20261026111607_phase2a_minimize_database_privileges.sql'){
       // Restored production history intentionally tightens these privileges before trends.
-      require('./environment-trends-scope.cjs').assertReviewed('supabase/migrations/'+file);
       const expected=structuredClone(before);
       const trigger=expected.functions.find(f=>f.nspname==='public'&&f.proname==='handle_new_user');
       trigger.acl='{'+trigger.acl.slice(1,-1).split(',').filter(a=>! /^(?:anon|authenticated)?=/.test(a)).join(',')+'}';
@@ -91,7 +94,6 @@ test('member matrix: introduction and later migrations preserve existing policie
       before=current;
     }
     if(file==='20261114212352_environment_trends_rpc.sql'){
-      require('./environment-trends-scope.cjs').assertReviewed('supabase/migrations/'+file);
       const current=await catalog(database),added=current.functions.filter(f=>f.proname==='get_environment_trend_aggregates_v1');
       assert.equal(added.length,2);
       assert.deepEqual({...current,functions:current.functions.filter(f=>f.proname!=='get_environment_trend_aggregates_v1')},before,'later trend RPC preserves every existing policy/grant/function');
@@ -100,7 +102,6 @@ test('member matrix: introduction and later migrations preserve existing policie
     if (file === effectiveMigration) {
       const path = 'supabase/migrations/' + file;
       const sql = fs.readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
-      require('./theme-source.cjs').beforeEffective(path, sql);
       const bodies = new Map([...sql.matchAll(/create or replace function private\.(\w+)\([\s\S]*?\bas\s+(\$\w*\$)([\s\S]*?)\2;/gi)]
         .map(match => [match[1], match[3]]));
       assert.deepEqual([...bodies.keys()].sort(), ['current_public_encounters', 'get_environment_dashboard_aggregates_v4']);

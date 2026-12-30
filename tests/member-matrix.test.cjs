@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server');
+const {matrixRedirect,findElement}=require('./server-page-fixture.cjs');
 let user={id:'member',is_anonymous:false},calls=[],error=null,archetypes=[],data={version:1,totalMatches:1,groups:[{myDeckId:'a',opponentDeckId:'b',total:1,wins:1}]};
 const env='00000000-0000-4000-8000-000000000100';
 const mock=(p,exports)=>{const id=require.resolve(p);require.cache[id]={id,filename:id,loaded:true,exports};};
-mock('../src/lib/data',{getCurrentUser:async()=>user,getEnvironments:async()=>[{id:env,name:'環境',user_id:'private-owner',created_at:'2026-01-01'}],getDecks:async()=>[],getActiveArchetypes:async()=>archetypes});
+mock('../src/lib/data',{getCurrentUser:async()=>user,getIsAdmin:async()=>user?.id==='admin',getEnvironments:async()=>[{id:env,name:'環境',user_id:'private-owner',created_at:'2026-01-01'}],getDecks:async()=>[],getActiveArchetypes:async()=>archetypes});
 mock('../src/lib/supabase/server',{createSupabaseServerClient:async()=>({rpc:async(name,args)=>{calls.push({name,args});return {data,error};}})});
-mock('../src/components/AppShell',{AppShell:({children})=>React.createElement('main',null,children)});
-mock('next/navigation',{useRouter:()=>({push(){}})});
+const Analysis=require('../src/app/analysis/page').default;
 const {getMemberMatchupAggregates}=require('../src/lib/matchup-data');
 const Page=require('../src/app/matrix/page').default;
 
@@ -26,48 +25,67 @@ test('member matrix loader normalizes ranks and never falls back on RPC failures
   for(const ranks of [[],['bad'],[null],['master'],Array(18).fill('a')]){calls=[];await assert.rejects(()=>getMemberMatchupAggregates(env,ranks));assert.deepEqual(calls,[]);}
   for(const invalid of ['', 'bad']){calls=[];await assert.rejects(()=>getMemberMatchupAggregates(invalid,['a']));assert.deepEqual(calls,[]);}
 });
-test('member page defaults to environment, preserves explicit mine and guards forged scope URL',async()=>{
-  data={version:1,totalMatches:0,groups:[]};error=null;
-  for(user of [{id:'member',is_anonymous:false},{id:'admin',is_anonymous:false},{id:'guest',is_anonymous:true},{id:'guest'},null]){
-    for(const scope of [undefined,'mine','all','invalid',['all']]){
-      calls=[];const html=render(await Page({searchParams:Promise.resolve({environment:env,scope})}));
-      assert.equal(html.includes('name="scope"'),user?.is_anonymous===false);
-      if((scope===undefined||scope==='all')&&user?.is_anonymous===false){assert.equal(calls.length,1);assert.equal(calls[0].name,'get_member_matchup_aggregates_v1');assert.match(html,/全ユーザーの戦績を集計して表示しています。/);}
-      else {assert.ok(calls.every(c=>c.name!=='get_member_matchup_aggregates_v1'&&c.args.p_include_all_users===false));assert.match(html,/自分が登録した戦績だけ/);}
+
+test('only confirmed members can open the environment matrix; forged or ambiguous scopes stay personal', async () => {
+  for (user of [{id:'member',is_anonymous:false},{id:'admin',is_anonymous:false},{id:'guest',is_anonymous:true},{id:'guest'},{id:'guest',is_anonymous:'false'},null]) {
+    for (const scope of [undefined,'mine','all','invalid',['all']]) {
+      calls = [];
+      const target = await matrixRedirect(Page, { environment:env, scope, ranks:'aa,a,a', user_id:'forged-owner' });
+      const review = user?.is_anonymous === false && (scope === undefined || scope === 'all');
+      if (!user) assert.equal(target.pathname + target.search + target.hash, '/login');
+      else {
+        assert.equal(target.pathname + target.hash, review ? '/environment#review-matrix' : '/analysis#personal-matrix');
+        assert.deepEqual(Object.fromEntries(target.searchParams), {
+          environment:env, ranks:'a,aa', ...(review ? {tab:'review'} : {scope:'mine'})
+        });
+      }
+      assert.deepEqual(calls, []);
     }
   }
 });
-test('matrix serializes only display metadata to client components, never owner IDs or unused fields',async()=>{
-  user={id:'member',is_anonymous:false};archetypes=[{id:'a',name:'A',class_name:'エルフ',user_id:'private-owner',created_at:'private-date',memo:'private-memo'}];
-  const tree=await Page({searchParams:Promise.resolve({scope:'all'})});
-  const find=(node,name)=>!node||typeof node!=='object'?undefined:Array.isArray(node)?node.map(n=>find(n,name)).find(Boolean):node.type?.name===name?node:find(node.props?.children,name);
-  assert.deepEqual(find(tree,'MatrixFilters').props.environments,[{id:env,name:'環境'}]);
-  const props=find(tree,'MatchupMatrix').props;
-  assert.deepEqual(props.opponentDecks,[{id:'a',name:'A',class_name:'エルフ'}]);
-  assert.deepEqual(props.rows[0].myDeck,props.opponentDecks[0]);
-  assert.doesNotMatch(JSON.stringify(props),/private-owner|private-date|private-memo|user_id/);archetypes=[];
+
+test('personal matrix destination passes only display metadata to the client', async t => {
+  user = { id:'member', is_anonymous:false };
+  archetypes = [{id:'a',name:'A',class_name:'エルフ',user_id:'private-owner',created_at:'private-date',memo:'private-memo'}];
+  const target = await matrixRedirect(Page, {scope:'mine'});
+  const { emptyAnalysisAggregates } = require('../src/lib/analysis-aggregates');
+  t.mock.method(require('../src/lib/analysis-data'), 'getAnalysisAggregates', async () => emptyAnalysisAggregates());
+  t.mock.method(require('../src/lib/analysis-builds'), 'getMyBuildStats', async () => []);
+  const tree = await Analysis({searchParams:Promise.resolve(Object.fromEntries(target.searchParams))});
+  const props = findElement(tree,'AnalysisDashboard').props;
+  assert.deepEqual(props.initialData.environments,[{id:env,name:'環境'}]);
+  assert.deepEqual(props.initialData.matrixDecks,[{id:'a',name:'A',class_name:'エルフ'}]);
+  assert.equal(props.initialData.selectedScope,'mine');
+  assert.doesNotMatch(JSON.stringify(props),/private-owner|private-date|private-memo|user_id/);
+  archetypes = [];
 });
-test('environment custom ranks still filter the RPC without export notes; RPC errors never fall back to personal data',async()=>{
-  user={id:'member',is_anonymous:false};archetypes=[{id:'a',name:'A',class_name:'エルフ'},{id:'b',name:'B',class_name:'ロイヤル'}];
-  data={version:1,totalMatches:1,groups:[{myDeckId:'a',opponentDeckId:'b',total:1,wins:1}]};error=null;calls=[];
-  const html=render(await Page({searchParams:Promise.resolve({environment:env,ranks:'a,aa'})}));
-  assert.doesNotMatch(html,/対象登録戦績|登録戦績ベース|作成日|表示デッキの選択前/);
-  assert.deepEqual(calls[0].args.p_rank_filters,['a','aa']);
-  assert.match(html,/>対面勝率表<\/h2>/);
-  assert.match(html,/100\.0%/);assert.match(html,/0\.0%/);assert.doesNotMatch(html,/少数データ|参考値|サンプル不足/);
-  assert.equal(calls.length,1);assert.equal(calls[0].name,'get_member_matchup_aggregates_v1');
-  for(error of [{code:'42501'},{code:'PGRST202'},{code:'XX000'}]){
-    calls=[];await assert.rejects(()=>Page({searchParams:Promise.resolve({environment:env})}));
-    assert.equal(calls.length,1);assert.equal(calls[0].name,'get_member_matchup_aggregates_v1');
+
+test('member rank filters keep direction and totals and never retry an error against personal data', async () => {
+  user = { id:'member', is_anonymous:false };
+  data = {version:1,totalMatches:1,groups:[{myDeckId:'a',opponentDeckId:'b',total:1,wins:1}]};
+  const ranks = ['a','aa'];
+  const expected = [{name:'get_member_matchup_aggregates_v1',args:{p_environment_id:env,p_rank_filters:ranks}}];
+  calls = [];
+  assert.deepEqual(await getMemberMatchupAggregates(env,ranks), data);
+  assert.deepEqual(calls, expected);
+  for (error of [{code:'42501'},{code:'PGRST202'},{code:'XX000'}]) {
+    calls = [];
+    await assert.rejects(() => getMemberMatchupAggregates(env,ranks), /相性表データを取得できません/);
+    assert.deepEqual(calls, expected);
   }
-  error=null;archetypes=[];
+  error = null;
 });
-test('member matrix scope preserves all existing SQL/auth/analysis/renderer/dependencies byte-for-byte',()=>{
-  const cp=require('./historical-scope-process.cjs'),{createHash}=require('node:crypto');
-  const s=require('./member-matrix-scope.cjs');
-  const git=args=>cp.execFileSync('git',args,{encoding:'utf8',maxBuffer:64e6}).replaceAll('\r\n','\n');
-  const files=git(['ls-tree','-r','--name-only',s.base]).trim().split('\n').filter(f=>/^(src|supabase)\//.test(f)||/^package(-lock)?\.json$/.test(f));
-  for(const file of files)assert.equal(s.readBeforeMemberMatrix(file),git(['show',s.base+':'+file]),file);
-  assert.deepEqual(git(['ls-files','--cached','--others','--exclude-standard','--','src','supabase']).trim().split('\n').sort(),[...files.filter(f=>/^(src|supabase)\//.test(f)),...s.added].sort());
-  for(const [file,hash]of Object.entries(s.hashes))assert.equal(createHash('sha256').update(require('./matrix-mobile-png-share-scope.cjs').readBeforeMatrixPng(file)).digest('hex'),hash,file);
+
+test('a guest cannot upgrade a bookmarked personal view to all users at the analysis destination', async t => {
+  user = {id:'guest',is_anonymous:true};
+  const target = await matrixRedirect(Page,{scope:'all',rank:'master:ruby'});
+  const { emptyAnalysisAggregates } = require('../src/lib/analysis-aggregates');
+  const aggregate = t.mock.method(require('../src/lib/analysis-data'), 'getAnalysisAggregates', async () => emptyAnalysisAggregates());
+  const tree = await Analysis({searchParams:Promise.resolve({...Object.fromEntries(target.searchParams),scope:'all'})});
+  const { initialData, member } = findElement(tree,'AnalysisDashboard').props;
+  assert.equal(member,false);
+  assert.equal(initialData.selectedScope,'mine');
+  assert.deepEqual(initialData.selectedRanks,['master:ruby']);
+  assert.equal(aggregate.mock.callCount(),1);
+  assert.equal(aggregate.mock.calls[0].arguments[2].includeAllUsers,false);
 });
