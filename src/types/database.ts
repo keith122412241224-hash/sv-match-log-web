@@ -326,6 +326,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      get_admin_usage_summary: { Args: { p_days?: number }; Returns: Json };
       set_member_deck: {
         Args: { p_deck: string; p_favorite: boolean | null; p_build: string | null };
         Returns: undefined;

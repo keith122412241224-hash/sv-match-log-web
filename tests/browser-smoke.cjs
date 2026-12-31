@@ -195,6 +195,70 @@ async function checkMatchInput(page, guest) {
   console.log('PASS: opponent shortcuts, class selection and JST day summary for ' + (guest ? 'guest' : 'member'));
 }
 
+async function checkUsage(page, state) {
+  const url = origin + '/admin/usage';
+  const summary = page.getByRole('region', { name: '期間の集計' });
+  const text = async () => (await summary.innerText()).replace(/[\s,]/g, '');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + '/admin', { waitUntil: 'networkidle' });
+  const link = page.getByRole('link', { name: /利用状況/ });
+  assert.equal(await link.getAttribute('href'), '/admin/usage');
+  assert.deepEqual(state.usageDays, [], 'no usage prefetch on admin home');
+  await link.click();
+  await page.getByRole('heading', { name: '利用状況', level: 1 }).waitFor();
+  for (const [days, width, users, matches] of [[28, 390, 33, 2801], [7, 1365, 26, 701], [90, 320, 54, 8971]]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (days !== 28) {
+      await page.getByRole('link', { name: days + '日間', exact: true }).click();
+      await page.waitForURL(url + '?days=' + days);
+    }
+    await summary.filter({ hasText: new RegExp(users + '\\s*人') }).waitFor();
+    assert.equal(await page.getByRole('link', { name: days + '日間', exact: true }).getAttribute('aria-current'), 'page');
+    assert.ok((await text()).includes(String(matches)), 'selected period record count');
+    const overview = (await page.locator('main').innerText()).replace(/\s/g, '');
+    assert.match(overview, /本日3人・12件2027\/01\/01/);
+    assert.match(overview, /前期からの継続率54\.1%/);
+    await checkLayout(page);
+    await page.screenshot({ path: path.join(output, 'usage-' + days + '.png'), fullPage: true });
+  }
+  const trend = page.getByRole('region', { name: '日別推移' });
+  const slider = trend.getByRole('slider', { name: '日別推移の日付' });
+  await button(trend, '登録件数').click();
+  await slider.press('End');
+  assert.match(await slider.getAttribute('aria-valuetext'), /12\/31\s*120件/);
+  await button(trend, '前日').click();
+  assert.match(await slider.getAttribute('aria-valuetext'), /12\/30\s*110件/);
+  await button(trend, '翌日').click();
+  await button(trend, '初回').click();
+  assert.match(await slider.getAttribute('aria-valuetext'), /12\/31\s*1人/);
+  const detail = trend.locator('details').filter({ hasText: '日別の数値を見る' });
+  await detail.locator('summary').click();
+  assert.equal(await detail.locator('tbody tr:visible').count(), 90);
+  const dates = detail.locator('tbody time');
+  assert.equal(await dates.first().getAttribute('datetime'), '2026-12-31');
+  assert.equal(await dates.last().getAttribute('datetime'), '2026-10-03');
+  await checkLayout(page);
+  assert.deepEqual(state.usageDays, [28, 7, 90]);
+  state.usageMode = 'error';
+  await page.goto(url);
+  await button(page, '再読み込み').waitFor();
+  assert.equal(await summary.count(), 0);
+  assert.doesNotMatch(await page.locator('main').innerText(), /synthetic private error/);
+  state.usageMode = 'empty';
+  await button(page, '再読み込み').click();
+  await summary.waitFor();
+  assert.match(await text(), /0人/);
+  await page.getByText(/前期の登録者がいないため/).waitFor();
+  assert.doesNotMatch(await page.locator('main').innerText(), /NaN|Infinity/);
+  state.usageMode = 'normal';
+  state.admin = false;
+  await page.goto(url);
+  await page.waitForURL(origin + '/', { waitUntil: 'networkidle' });
+  assert.equal(await summary.count(), 0);
+  assert.deepEqual(state.usageDays, [28, 7, 90, 28, 28], 'a revoked admin must not read usage');
+  console.log('PASS: admin usage periods, daily rows, three widths, retry, empty data and role revocation');
+}
+
 async function checkAdmin(page) {
   const filter = button(page, '分析条件を変更');
   const apply = button(page, '表示');
@@ -332,7 +396,7 @@ async function run() {
     state.admin = true;
     await checkAdmin(page);
     await require("./creator-live-browser.cjs").checkCreator(page, origin, state);
-    state.admin = false;
+    await checkUsage(page, state);
     await checkMatchInput(page, true);
     assert.deepEqual(errors, []);
     assert.deepEqual(state.unexpected, []);
