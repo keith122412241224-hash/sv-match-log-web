@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { EnvironmentFilters } from "@/components/environment/EnvironmentFilters";
@@ -26,6 +27,7 @@ export default async function EnvironmentPage({ searchParams }: { searchParams: 
   ]);
   if (archetypeError) throw new Error("デッキ分類を取得できませんでした。");
   const environment = selectInitialEnvironmentId(environments ?? [], typeof params.environment === "string" ? params.environment : undefined);
+  const rankedDecks = (activeArchetypes ?? []).filter(deck => !isOtherDeck(deck.name));
   const initialTab = params.tab === "review" ? "review" : "summary";
   let ranks;
   try { ranks = parseRankSelection(params); }
@@ -40,6 +42,6 @@ export default async function EnvironmentPage({ searchParams }: { searchParams: 
   }
   return <AppShell activeHref="/environment" navigationPrefetch={false}><div className="space-y-5">
     <div><h1 className="text-2xl font-bold">環境分析</h1><p className="mt-2 text-sm leading-relaxed text-muted">SV Match Log利用者が登録した戦績の集計データです。個別ユーザーの戦績や識別情報は表示しません。集計値とあわせて件数を表示しています。</p></div>
-    <EnvironmentFilters key={environmentHrefV4(selection) + initialTab} initialTab={initialTab} canViewReview environments={(environments ?? []).map(e => ({ id: e.id, name: e.name }))} activeDeckIds={(activeArchetypes ?? []).map(a => a.id)} trendCatalog={activeArchetypes ?? []} initialSelection={selection} initialData={dashboard} initialFailed={failed} />
+    <EnvironmentFilters key={environmentHrefV4(selection) + initialTab} initialTab={initialTab} canViewReview environments={(environments ?? []).map(e => ({ id: e.id, name: e.name }))} activeDeckIds={rankedDecks.map(a => a.id)} trendCatalog={rankedDecks} initialSelection={selection} initialData={dashboard} initialFailed={failed} />
   </div></AppShell>;
 }

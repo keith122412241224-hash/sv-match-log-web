@@ -61,7 +61,8 @@ test('summary highlights the exact total and retains every existing period/date/
   const summary=Component=>render(React.createElement(Component,props)).match(/<section aria-label="集計条件"[^>]*>(.*?)<\/section>/s)[1];
   const now=summary(EnvironmentData),paragraphs=s=>[...s.matchAll(/<p\b[^>]*>(.*?)<\/p>/gs)].map(m=>m[1]);
   const [label,current,previous]=periods[period];
-  const expected=['集計対象：2026/10/03 12:00まで（JST）'];
+  const expected=['各クラスの「その他」はランキングに掲載しません。登録戦績と遭遇率の分母には含め、対戦した標準デッキの勝敗も集計します。',
+    '集計対象：2026/10/03 12:00まで（JST）'];
   if(period!=='all')expected.push(`今期：2026/${current} 12:00 ～ 2026/10/03 12:00（終了時刻は含みません）`,
     `前期間：2026/${previous} 12:00 ～ 2026/${current} 12:00（JST）`);
   if(endSource==='configured')expected.push('集計基準：設定した集計終了時点（2026/10/03 12:00 JST）');

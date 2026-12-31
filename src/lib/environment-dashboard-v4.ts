@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import { timestampMicros } from "@/lib/postgres-timestamp";
 import { deckTrend, encounterRate, winRate } from "@/lib/environment-dashboard";
 import { DASHBOARD_PERIODS, type DashboardSelectionV4 } from "@/lib/environment-dashboard-period";
@@ -129,7 +130,8 @@ export function parseEnvironmentDashboardV4(value: unknown, selection: Dashboard
 
 
 export function buildEnvironmentViewV4(data: EnvironmentDashboardV4) {
-  const rows = data.decks.filter(d => d.key !== "unclassified" && d.current.winrate.status === "available" && d.current.winrate.targetRegistrations! > 0)
+  // Keep all registrations in the denominator and the standard side’s wins.
+  const rows = data.decks.filter(d => d.key !== "unclassified" && !isOtherDeck(d.name) && d.current.winrate.status === "available" && d.current.winrate.targetRegistrations! > 0)
     .map(d => ({ ...d, encounterRate: d.current.encounter.status === "no_data" && data.current.total.status === "available" ? 0 : encounterRate(d.current.encounter, data.current.total),
       winRate: winRate(d.current.winrate), trend: data.comparison !== "partial_period" && d.previous && data.previous ? deckTrend({ ...d, previous: d.previous }, data.current.total, data.previous.total) : null }));
   const stable = (a: { key: string }, b: { key: string }) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;

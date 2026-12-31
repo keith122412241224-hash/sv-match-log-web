@@ -9,7 +9,7 @@ const files = [
   'obs-unified', 'creator-independent', 'analysis-rank', 'analysis-rpc', 'correlation', 'creator-matchups', 'creator-ux',
   'creator', 'environment-dashboard-v4', 'guest-import', 'matchup-rank',
   'matchup-rpc', 'obs-matchups', 'period-report-environment', 'period-report-rank',
-  'period-report-rpc', 'rank-save', 'match-mutations', 'environment-dashboard-v4-admin', 'admin-usage',
+  'period-report-rpc', 'rank-save', 'match-mutations', 'environment-dashboard-v4-admin', 'admin-usage', 'other-environment', 'other-catalog',
   'environment-permissions', 'analysis-date', 'admin-batch', 'suggestion-approval', 'matrix-multi-rank', 'member-matrix', 'analysis-deck-multi', 'environment-trends', 'environment-trends-preflight', 'environment-reports', 'editorial-articles',
   'public-meta-trends', 'environment-review-db', 'environment-review-snapshot', 'public-encounters', 'security-audit'
 ].map(name => path.join(__dirname, name + '.integration.cjs'));

@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 
 export type SuggestionDecision = { status: string; message: string; archetypeId?: string };
@@ -25,7 +26,7 @@ export async function decideSuggestion(client: Client, form: FormData, operation
   const id = String(form.get(operation === "approve" ? "suggestion_id" : "id") ?? "");
   const className = String(form.get("class_name") ?? "").trim(), name = String(form.get("name") ?? "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-    || (operation === "approve" && (!name || !(SHADOWVERSE_CLASSES as readonly string[]).includes(className)))
+    || (operation === "approve" && (!name || isOtherDeck(name) || !(SHADOWVERSE_CLASSES as readonly string[]).includes(className)))
     || (operation === "reject" && form.get("status") !== "rejected")) return result("invalid");
   try {
     const { data, error } = await client.rpc("decide_deck_suggestion", { p_id: id, p_operation: operation, p_class: className || null, p_name: name || null });

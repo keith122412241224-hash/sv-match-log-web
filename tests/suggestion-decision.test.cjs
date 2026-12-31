@@ -8,7 +8,7 @@ test('candidate operations default to paused, including unknown mode, without an
 });
 test('candidate RPC validates fields and rejects direct approved/pending status changes',async()=>{
  process.env.ADMIN_SUGGESTION_WRITES='rpc';const no={rpc(){throw Error('must not query');}};
- for(const[k,v]of [['suggestion_id','bad'],['class_name','bad'],['name','  ']]){const f=form();f.set(k,v);assert.equal((await decideSuggestion(no,f,'approve')).status,'invalid');}
+ for(const[k,v]of [['suggestion_id','bad'],['class_name','bad'],['name','  '],['name',' その他エルフ ']]){const f=form();f.set(k,v);assert.equal((await decideSuggestion(no,f,'approve')).status,'invalid');}
  for(const status of ['approved','pending','']){const f=form();f.set('status',status);assert.equal((await decideSuggestion(no,f,'reject')).status,'invalid');}
 });
 test('candidate RPC sends stable identity and normalized payload, returns original deck ID',async()=>{

@@ -105,6 +105,7 @@ export function EnvironmentData({ data, activeDeckIds }: { data: EnvironmentDash
       <details>
         <summary className="min-h-11 w-fit cursor-pointer rounded py-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700">集計の詳細</summary>
         <div>
+          <p className="mt-2 text-xs text-muted">各クラスの「その他」はランキングに掲載しません。登録戦績と遭遇率の分母には含め、対戦した標準デッキの勝敗も集計します。</p>
           <p className="mt-2">集計対象：{formatJstDateTime(data.dataThrough)}まで（JST）</p>
           {data.current.start !== null && <p className="mt-1 text-xs text-muted">今期：{formatDashboardRange(data.current.start, data.current.end, "（終了時刻は含みません）")}</p>}
           {data.previous && <p className="mt-1 text-xs text-muted">前期間：{formatDashboardRange(data.previous.start, data.previous.end, "（JST）")}</p>}

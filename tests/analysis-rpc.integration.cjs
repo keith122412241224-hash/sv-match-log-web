@@ -16,7 +16,7 @@ const argTypes = ['uuid','boolean','boolean','boolean','uuid','uuid','public.mat
 const callSql = `select public.get_analysis_aggregates_v1(${argTypes.map((t,i)=>`$${i+1}::${t}`).join(',')}) as data`;
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const OWNER=uuid(1),OTHER=uuid(2),ADMIN=uuid(3),ENV=uuid(10),ENV2=uuid(11);
-const A=uuid(100),B=uuid(101),C=uuid(102),INACTIVE=uuid(103),REMOVED=uuid(104),LA=uuid(200),LB=uuid(201),UNKNOWN=uuid(202);
+const A=uuid(100),B=uuid(101),C=uuid(102),INACTIVE=uuid(103),OTHER_ELF=uuid(104),LA=uuid(200),LB=uuid(201),UNKNOWN=uuid(202);
 let db, user=OWNER, sequence=0, counters={matches:0,rpc:0}, newPage;
 const evidence={schema:"all current migrations",engine:'PGlite real PostgreSQL WASM; local synthetic data only',cases:[],pages:[],performance:[]};
 const fixture = (extra={}) => ({id:uuid(1000000+ ++sequence),user_id:OWNER,environment_id:ENV,my_deck_id:LA,opponent_deck_id:LB,
@@ -83,7 +83,7 @@ before(async()=>{
   for(const id of [OWNER,OTHER,ADMIN])await db.query('insert into auth.users(id,email) values($1,$2)',[id,id+'@example.test']);
   await db.query('insert into public.admin_users(user_id) values($1)',[ADMIN]);
   for(const [i,id]of [ENV,ENV2].entries())await db.query('insert into public.environments(id,user_id,name,created_at) values($1,$2,$3,$4)',[id,ADMIN,id,`2026-09-${20-i}T00:00:00Z`]);
-  for(const [i,id]of [A,B,C,INACTIVE,REMOVED].entries())await db.query('insert into public.deck_archetypes(id,name,class_name,is_active,sort_order) values($1,$2,$3,$4,$5)',[id,i<2?'同名':id===REMOVED?'その他エルフ':id,i===1?'ロイヤル':'エルフ',id!==INACTIVE,5-i]);
+  for(const [i,id]of [A,B,C,INACTIVE].entries())await db.query('insert into public.deck_archetypes(id,name,class_name,is_active,sort_order) values($1,$2,$3,$4,$5)',[id,i<2?'同名':id,i===1?'ロイヤル':'エルフ',id!==INACTIVE,5-i]);
   for(const [i,id]of [LA,LB,UNKNOWN].entries())await db.query('insert into public.decks(id,user_id,name,class_name,sort_order) values($1,$2,$3,$4,$5)',[id,OWNER,id,'エルフ',3-i]);
   newPage=require('../src/app/analysis/page').default;
   await identity();
@@ -185,7 +185,7 @@ test('directional predicates after reversal including reverse-only wins/turns an
   assert.equal((await compare('legacy-filter',{legacy:true,filters:{myDeckId:LA}})).final.perspectives,1);
 });
 test('IDs, hidden masters, same names, legacy card contract, unknown and fault NULL IDs',async()=>{
-  await seed([fixture(),fixture({my_archetype_id:B}),fixture({my_archetype_id:INACTIVE}),fixture({my_archetype_id:REMOVED}),
+  await seed([fixture(),fixture({my_archetype_id:B}),fixture({my_archetype_id:INACTIVE}),fixture({opponent_archetype_id:INACTIVE}),
     fixture({my_archetype_id:null,my_deck_id:UNKNOWN}),fixture({my_archetype_id:null,opponent_archetype_id:null})]);
   for(const mode of ['direct','combined'])for(const legacy of [false,true])await compare(`ids-${mode}-${legacy}`,{mode,legacy});
   await db.exec('reset role;begin;alter table public.matches alter column my_deck_id drop not null;alter table public.matches alter column opponent_deck_id drop not null');
@@ -247,7 +247,6 @@ test('historical analysis includes stopped decks on both axes without exposing u
       assert.doesNotMatch(JSON.stringify(data), /private note/);
       const ids = data.matrixDecks.map(d => d.id);
       assert.deepEqual(ids, (data.archetypes.length ? data.archetypes : data.decks).map(d => d.id));
-      assert.equal(ids.includes(REMOVED), false);
       parseAnalysisAggregates(data.aggregates, ids);
       const display = buildAnalysisFromAggregates(data.aggregates, data.decks, data.archetypes);
       assert.deepEqual([display.registeredMatches, display.perspectives, display.totalWins], [registered, perspectives, wins]);
@@ -292,19 +291,28 @@ test('historical analysis includes stopped decks on both axes without exposing u
   }
 });
 
-test('unclassifiable history discloses omitted counts before display-only filters, using perspectives for combined mode', async () => {
+test('Other counts on both axes, only unclassifiable history is omitted in direct and combined analysis', async () => {
   const { getAnalysisPageData } = require('../src/lib/analysis-page-data');
   const { renderToStaticMarkup } = require('react-dom/server');
   const React = require('react');
   const { AnalysisDashboard } = require('../src/components/analysis/AnalysisDashboard');
-  await seed([fixture(), fixture({ my_archetype_id: REMOVED }), fixture({ opponent_archetype_id: null })]);
+  await db.exec('reset role');
+  await db.query("insert into public.deck_archetypes(id,name,class_name,is_other,is_active) values($1,'その他エルフ','エルフ',true,true)", [OTHER_ELF]);
+  await seed([fixture({ opponent_archetype_id: OTHER_ELF }), fixture({ my_archetype_id: OTHER_ELF }),
+    fixture({ my_archetype_id: null }), fixture({ opponent_archetype_id: null })]);
   for (const winRateMode of ['direct', 'combined']) {
     const data = await getAnalysisPageData({ environment: ENV, winRateMode });
-    assert.equal(data.aggregates.registeredMatches, 3);
+    assert.equal(data.aggregates.registeredMatches, 4);
+    const results = buildAnalysisFromAggregates(data.aggregates, data.decks, data.archetypes);
+    const count = (mine, opponent) => results.matrix.find(row => row.myDeck.id === mine).cells.find(c => c.opponentDeckId === opponent).total;
+    assert.equal(count(OTHER_ELF, B), 1);
+    assert.equal(count(A, OTHER_ELF), 1);
+    assert.equal(count(B, OTHER_ELF), Number(winRateMode === 'combined'));
+    assert.equal(count(OTHER_ELF, A), Number(winRateMode === 'combined'));
     const html = renderToStaticMarkup(React.createElement(AnalysisDashboard, { initialData: data, initialQuery: '' }));
     assert.match(html, /デッキを特定できない/);
-    assert.match(html, winRateMode === 'direct' ? /サマリーでは1件、対面別の内訳では2件/ : /反転込みの全6件のうち、サマリーでは2件、対面別の内訳では4件/);
-    assert.doesNotMatch(html, /その他エルフ/);
+    assert.match(html, winRateMode === 'direct' ? /サマリーでは1件、対面別の内訳では2件/ : /反転込みの全8件のうち、サマリーでは2件、対面別の内訳では4件/);
+    assert.match(html, /その他エルフ/);
   }
 });
 

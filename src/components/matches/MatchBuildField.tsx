@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { saveDeckBuild } from "@/app/decks/actions";
+import { isOtherDeck } from "@/lib/other-decks";
 import { Button } from "@/components/Button";
 import type { MemberDeckState } from "@/lib/member-decks";
 import type { matchBuildChoice } from "@/lib/match-build";
@@ -38,7 +39,8 @@ export function MatchBuildField({ deckId, deckName, choice, onChange, onCreated,
   }
 
   if (choice.missing) return <p role="status" className="text-sm text-amber-900">当時の構築を取得できないため、構築を変更せずに保存します。</p>;
-  if (!choice.options.length) return null;
+  // An original deck can be named on the first entry without leaving the form.
+  if (!choice.options.length && !(onCreated && isOtherDeck(deckName))) return null;
   return <div className="-mt-2 min-w-0">
     <label className="flex min-w-0 items-center gap-3 pl-3 text-sm font-semibold">
       <span className="shrink-0 text-muted">構築</span>

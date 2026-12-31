@@ -146,3 +146,34 @@ test('concurrent recipe edits show the two versions and require an explicit choi
   assert.equal((renameOnly.match(/type="radio"/g) ?? []).length, 2);
   assert.doesNotMatch(renameOnly, /my-deck-image/);
 });
+
+test('all seven class alternatives are available after standards, without inflating their count or accepting duplicate suggestions', async () => {
+  const { OTHER_DECK_NAMES, isOtherDeck } = require('../src/lib/other-decks');
+  const { groupDecks, encounterShortcuts } = require('../src/components/DeckSelectDialog');
+  assert.deepEqual(OTHER_DECK_NAMES, SHADOWVERSE_CLASSES.map(cls => 'その他' + cls));
+  assert.equal(OTHER_DECK_NAMES.length, 7);
+  for (const name of [null, undefined, 'その他', 'その他エルフ型', 'ウィッチその他']) assert.equal(isOtherDeck(name), false);
+  const rows = SHADOWVERSE_CLASSES.flatMap(c => [
+    deck('other' + c, c, 'その他' + c), deck('z' + c, c), deck('a' + c, c)
+  ]);
+  const html = await render(rows);
+  assert.match(html, /標準デッキ一覧（14デッキ）/);
+  assert.equal((html.match(/2デッキ ＋ その他/g) ?? []).length, 7);
+  const formPattern = new RegExp('^(?:' + html.match(/pattern="([^"]+)"/)[1] + ')$', 'v');
+  assert.ok(formPattern.test('新しいエルフ'));
+  writes = []; user = { id: 'member' };
+  for (const group of groupDecks(rows)) {
+    const cls = group.className, name = 'その他' + cls;
+    assert.equal(isOtherDeck(name), true);
+    assert.deepEqual(group.decks.map(d => d.name), ['z' + cls, 'a' + cls, name]);
+    assert.ok(html.includes(name + 'のお気に入り'));
+    assert.equal(formPattern.test(' ' + name + ' '), false);
+    const proposal = new FormData();
+    proposal.set('class_name', cls);
+    proposal.set('suggested_name', ' ' + name + ' ');
+    await createDeckSuggestion(proposal);
+    const ranked = encounterShortcuts(rows, [{ name, rate: 10 }, { name: 'a' + cls, rate: 5 }]);
+    assert.deepEqual(ranked.map(r => r.rank), [2]);
+  }
+  assert.deepEqual(writes, []);
+});

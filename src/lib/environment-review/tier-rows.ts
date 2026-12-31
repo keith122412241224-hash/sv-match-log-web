@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import type { DisplayPublication } from "./publication";
 
 // Two catalog IDs for the same display name coexist in the saved report.
@@ -8,7 +9,7 @@ const LEGACY_RALLY_SWORD_ID = "5fa97cd2-2607-4d66-bfb2-d8db0cd85914";
 type Payload = DisplayPublication["payload"];
 export function displayTierRows(decks: Payload["evaluation"]["decks"], names: Map<string, Payload["snapshot"]["decks"][number]>) {
   const assessments = new Map(decks.map(d => [d.deckId, d]));
-  const ranked = [...decks].filter(d => names.has(d.deckId)).sort((a, b) =>
+  const ranked = [...decks].filter(d => names.has(d.deckId) && !isOtherDeck(names.get(d.deckId)?.name)).sort((a, b) =>
     (a.tier ?? 6) - (b.tier ?? 6) ||
     (names.get(b.deckId)?.encounterRate ?? 0) - (names.get(a.deckId)?.encounterRate ?? 0));
   const currentRallySword = names.get(CURRENT_RALLY_SWORD_ID);

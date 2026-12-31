@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, CalendarDays, ClipboardList, RefreshCw, Repeat2, Users } from "lucide-react";
 import { AdminPageLayout } from "@/components/AppHeader";
 import { UsageTrend } from "@/components/admin/UsageTrend";
+import { UsageOtherDecks } from "@/components/admin/UsageOtherDecks";
 import { getIsAdmin } from "@/lib/data";
 import { getAdminUsage, usageDate, usageDays, windows, type UsageSummary } from "@/lib/admin-usage";
 import { formatJstDateTime, formatPercent } from "@/lib/utils";
@@ -91,12 +92,14 @@ function Overview({ data }: { data: UsageSummary }) {
         </div>
       </section>
     </div>
+    {data.otherDecks && <UsageOtherDecks rows={data.otherDecks} matches={current.matches} />}
     <details className="group rounded-lg border border-slate-200 bg-white px-4 text-sm">
       <summary className="cursor-pointer py-3 font-semibold">集計方法と対象範囲</summary>
       <ul className="mb-4 grid list-disc gap-2 pl-5 leading-6 text-muted">
         <li>対戦日時ではなく、サーバーに戦績を保存した日時を日本時間で集計します。昨日までの{days}日間と、その直前の{days}日間を比較します。本日分は別枠です。</li>
         <li>全環境・全ランクの登録を対象に、同じ会員は期間内に1人と数えます。初回は残っている戦績の最初の登録です。会員登録日とは異なります。</li>
         <li>同じ日に何件登録しても登録日数は1日です。連続していない日も数えます。4日以上の人は2日以上にも含まれます。</li>
+        {data.otherDecks && <li>両側が「その他」のときは、使用デッキと相手デッキに各1件を数えます。クラスを特定できない過去の記録は、全体の件数にのみ含めます。</li>}
         <li>ゲストの端末内の記録は対象外です。取り込んだ戦績は保存日時で数え、削除した戦績は過去分も含めて除きます。</li>
       </ul>
     </details>
