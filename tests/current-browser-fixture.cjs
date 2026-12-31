@@ -78,6 +78,15 @@ function currentFixture() {
         const params = JSON.parse(body || '{}');
         if (name === 'get_period_report_aggregates_v1') return send(periodFixture(reportRows, params));
         if (name === 'get_home_dashboard') return send(home(rows, params.p_limit));
+        if (name === 'get_current_public_meta') {
+          assert.deepEqual(params, {});
+          const { periodStart, asOf } = edition.payload.snapshot;
+          return send({ environmentName: env.name, periodStart, periodEnd: asOf, updatedAt: asOf,
+            totalMatches: 200, wins: [], encounters: [
+              { name: b.name, rate: 23.5 }, { name: a.name, rate: 20 }, { name: '廃止済み', rate: 15 },
+              { name: c.name, rate: 10 }, { name: d.name, rate: 8 }
+            ] });
+        }
         if (name === 'get_environment_dashboard_aggregates_v4') return send(dashboard(params));
         if (['get_my_build_stats','get_environment_reports','get_editorial_articles'].includes(name)) return send([]);
         if (name === 'get_analysis_aggregates_v3_exclusive') {
@@ -112,6 +121,18 @@ function currentFixture() {
         const ids = url.searchParams.get('id');
         assert.ok(ids.startsWith('in.('));
         return send(rows.filter(r => ids.includes(r.id)).map(({id}) => ({id,rank_tier:null,master_group:null,grandmaster_rating:null})));
+      }
+      if (name === 'matches' && url.searchParams.get('select') === 'result') {
+        const query = url.searchParams;
+        assert.equal(query.get('user_id'), 'eq.' + user.id);
+        assert.equal(query.get('environment_id'), 'eq.' + env.id);
+        assert.equal(query.get('order'), 'played_at.desc,id.desc');
+        const start = Date.parse(edition.payload.snapshot.periodStart) + 86400000;
+        assert.deepEqual(query.getAll('played_at'), ['gte.' + new Date(start).toISOString(), 'lt.' + new Date(start + 86400000).toISOString()]);
+        const offset = Number(query.get('offset')), limit = Number(query.get('limit'));
+        assert.ok(limit > 0 && limit <= 1000);
+        return send(rows.filter(row => Date.parse(row.played_at) >= start)
+          .slice(offset, offset + limit).map(({ result }) => ({ result })));
       }
       if (name === 'matches') {
         for (const key of ['id','environment_id','user_id']) assert.equal(url.searchParams.get(key), 'eq.' + rows[0][key]);

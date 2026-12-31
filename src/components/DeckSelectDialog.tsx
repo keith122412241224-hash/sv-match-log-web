@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
+import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
+import type { PublicRank } from "@/lib/public-meta";
 import { cn } from "@/lib/utils";
 
 export type SelectableDeck = { id: string; name: string; class_name: string };
@@ -15,6 +17,16 @@ export function groupDecks(decks: readonly SelectableDeck[]) {
   const classes = [...new Set<string>([...SHADOWVERSE_CLASSES, ...unique.map(deck => deck.class_name)])];
   return classes.map(className => ({ className, decks: unique.filter(deck => deck.class_name === className) })).filter(group => group.decks.length);
 }
+
+// Public rankings carry names only. Never guess a deck ID or promote another rank.
+export function encounterShortcuts(decks: readonly SelectableDeck[], ranks: readonly PublicRank[]) {
+  return ranks.slice(0, 5).flatMap(({ name, rate }, index) => {
+    const matches = decks.filter(deck => deck.name === name);
+    if (matches.length !== 1 || ranks.some((row, i) => i !== index && row.name === name)) return [];
+    return [{ deck: matches[0], rank: index + 1, rate }];
+  });
+}
+
 export function useDeckDialog() {
   const id = useId(), trigger = useRef<HTMLButtonElement>(null), dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -52,7 +64,7 @@ export function DeckSelectDialogField({ value, selectionRevision, ...props }: Om
   return <DeckSelectDialog {...props} value={draft} onChange={setDraft} />;
 }
 
-export function DeckSelectDialog({ decks, value, onChange, label, name, getRecentIds, favoriteIds = [], allowAll = false, disabled = false }: {
+export function DeckSelectDialog({ decks, value, onChange, label, name, getRecentIds, favoriteIds = [], encounterRanks, allowAll = false, disabled = false }: {
   decks: readonly SelectableDeck[];
   value: string;
   onChange: (id: string) => void;
@@ -60,12 +72,16 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
   name?: string;
   getRecentIds?: () => string[];
   favoriteIds?: readonly string[];
+  encounterRanks?: readonly PublicRank[];
   allowAll?: boolean;
   disabled?: boolean;
 }) {
   const { id, trigger, dialog, open, setOpen, close, dialogEvents } = useDeckDialog();
   const [expanded, setExpanded] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  // Don't move the class buttons if the public ranking arrives during a tap.
+  const [openedRanks, setOpenedRanks] = useState<readonly PublicRank[]>();
+  const shortcuts = open && openedRanks && openedRanks === encounterRanks ? encounterShortcuts(decks, openedRanks) : [];
   const favorites = decks.filter(deck => favoriteIds.includes(deck.id));
   const recentDecks = recentIds.filter(id => !favoriteIds.includes(id)).flatMap(id => decks.find(deck => deck.id === id) ?? []);
   const groups = useMemo(() => groupDecks(decks), [decks]);
@@ -80,7 +96,7 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
     <label id={`${id}-label`} htmlFor={`${id}-trigger`}>{label}</label>
     <button ref={trigger} id={`${id}-trigger`} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
       aria-controls={open ? `${id}-dialog` : undefined} aria-labelledby={`${id}-label ${id}-value`}
-      onClick={() => { setExpanded([]); setRecentIds(getRecentIds?.() ?? []); setOpen(true); }}
+      onClick={() => { setExpanded([]); setRecentIds(getRecentIds?.() ?? []); setOpenedRanks(encounterRanks); setOpen(true); }}
       className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-left font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-60">
       {selected && <span aria-hidden="true" className="shrink-0"><DeckIcon name={selected.name} className={selected.class_name} size={24} /></span>}
       <span id={`${id}-value`} className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{selectedName}</span>
@@ -94,6 +110,22 @@ export function DeckSelectDialog({ decks, value, onChange, label, name, getRecen
         <button type="button" aria-label="閉じる" onClick={close} className="flex size-11 shrink-0 items-center justify-center rounded hover:bg-slate-100 focus-visible:ring-2"><X aria-hidden="true" size={20} /></button>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain p-3" data-deck-options>
+        {shortcuts.length > 0 && <section aria-labelledby={id + "-encounters"} className="mb-3">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 id={id + "-encounters"} className="font-bold">遭遇率 TOP5</h3>
+            <span className="text-xs text-muted">環境データ・全ランク</span>
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {shortcuts.map(({ deck, rank, rate }) => <button key={deck.id} type="button" onClick={() => choose(deck.id)}
+              aria-current={deck.id === value ? "true" : undefined}
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-slate-300 px-2 py-1 text-left hover:bg-slate-50 focus-visible:ring-2 aria-[current=true]:border-sky-700 aria-[current=true]:bg-sky-50">
+              <span className="shrink-0 text-xs font-bold tabular-nums text-muted">{rank}<span className="sr-only">位</span></span>
+              <span aria-hidden="true" className="shrink-0"><DeckIcon name={deck.name} className={deck.class_name} size={24} /></span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{deck.name}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted">{formatEnvironmentPercent(rate)}</span>
+            </button>)}
+          </div>
+        </section>}
         {[{ title: "お気に入り", items: favorites, suffix: "-favorites" }, { title: "最近使用したデッキ", items: recentDecks, suffix: "-recent" }]
           .map(({ title, items, suffix }) => items.length > 0 && <section key={suffix} aria-labelledby={id + suffix} className="mb-3">
           <h3 id={id + suffix} className="mb-1 font-bold">{title}</h3>

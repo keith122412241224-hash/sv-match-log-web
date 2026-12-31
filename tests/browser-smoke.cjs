@@ -142,6 +142,59 @@ async function checkMember(page, state) {
   console.log('PASS: retry, unpublished, both matrix redirects, rank preservation and measured cell');
 }
 
+async function checkMatchInput(page, guest) {
+  const summary = page.getByRole('region', { name: '本日の戦績' });
+  const opponent = page.getByRole('button', { name: /^相手デッキ / });
+  const dialog = page.getByRole('dialog');
+  const ranking = dialog.getByRole('region', { name: /遭遇率\s*TOP5/ });
+  const requests = [];
+  const record = request => requests.push(new URL(request.url()).pathname);
+  page.on('request', record);
+  if (guest) await page.context().clearCookies();
+  await page.setViewportSize({ width: guest ? 320 : 390, height: 844 });
+  await Promise.all([
+    page.waitForResponse(response => response.url() === origin + '/api/matches/encounters' && response.ok()),
+    page.goto(origin + (guest ? '/guest?tab=input' : '/matches'))
+  ]);
+  if (!guest) {
+    await summary.filter({ hasText: /7連勝/ }).waitFor();
+    const text = (await summary.innerText()).replace(/\s/g, '');
+    for (const expected of ['12勝13敗', '48%', '7連勝']) assert.ok(text.includes(expected), text);
+  }
+  await page.getByRole('button', { name: /^使用デッキ / }).click();
+  await dialog.getByRole('button', { name: /^エルフ（/ }).waitFor();
+  assert.equal(await ranking.count(), 0);
+  await button(dialog, '閉じる').click();
+  await opponent.click();
+  await ranking.waitFor();
+  assert.equal(await ranking.getByRole('button').count(), 4);
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  const shortcut = ranking.getByRole('button', { name: new RegExp(b.name) });
+  assert.match(await shortcut.innerText(), /23\.5%/);
+  await shortcut.click();
+  assert.equal(await page.locator('[name=opponent_archetype_id]').inputValue(), b.id);
+  await opponent.click();
+  await dialog.getByRole('button', { name: /^エルフ（/ }).click();
+  await button(dialog, decks[3].name).click();
+  assert.equal(await page.locator('[name=opponent_archetype_id]').inputValue(), decks[3].id);
+  if (guest) {
+    for (const [result, score, percent] of [['勝ち', /1勝\s*0敗/, /100%/], ['勝ち', /2勝\s*0敗/, /100%/], ['負け', /2勝\s*1敗/, /66\.7%/]]) {
+      await button(page, result).click();
+      await button(page, '入力を試す').click();
+      await summary.filter({ hasText: score }).waitFor();
+      const text = await summary.innerText();
+      assert.match(text, percent);
+      assert.equal(text.includes('2連勝'), /2勝\s*0敗/.test(text));
+    }
+    await page.reload();
+    await summary.filter({ hasText: /2勝\s*1敗/ }).waitFor();
+  }
+  assert.equal(requests.includes('/api/matches/today'), !guest);
+  page.off('request', record);
+  await checkLayout(page);
+  console.log('PASS: opponent shortcuts, class selection and JST day summary for ' + (guest ? 'guest' : 'member'));
+}
+
 async function checkAdmin(page) {
   const filter = button(page, '分析条件を変更');
   const apply = button(page, '表示');
@@ -274,9 +327,13 @@ async function run() {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await checkMember(page, state);
+    await checkMatchInput(page, false);
+    await page.setViewportSize({ width: 1365, height: 844 });
     state.admin = true;
     await checkAdmin(page);
     await require("./creator-live-browser.cjs").checkCreator(page, origin, state);
+    state.admin = false;
+    await checkMatchInput(page, true);
     assert.deepEqual(errors, []);
     assert.deepEqual(state.unexpected, []);
     console.log('PASS: no unexpected API requests, browser errors or database writes');
