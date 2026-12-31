@@ -19,10 +19,12 @@ import { EMPTY_RANK, validateMatchRank, type MatchRank } from "@/lib/match-rank"
 import type { MatchEditData, MatchMutationResult } from "@/lib/match-edit";
 import { Button } from "@/components/Button";
 import { notifyNavigationStart } from "@/components/GlobalPendingIndicator";
+import { MatchToday } from "@/components/matches/MatchToday";
+import type { PublicRank } from "@/lib/public-meta";
 import { DeckSelectDialog } from "@/components/DeckSelectDialog";
 import { RESULT_LABELS, SHADOWVERSE_CLASSES, TURN_ORDER_LABELS } from "@/lib/constants";
 import { cn, getMostRecentlyCreatedId } from "@/lib/utils";
-import type { Deck, DeckArchetype, Environment, MatchResult, TurnOrder } from "@/types/database";
+import type { Deck, DeckArchetype, Environment, Match, MatchResult, TurnOrder } from "@/types/database";
 
 const LAST_MY_CHOICE_KEY = "svml:last-my-choice-id";
 
@@ -51,6 +53,9 @@ export function QuickMatchForm({
   saved,
   error,
   guest = false,
+  guestMatches,
+  encounterRanks,
+  recordRevision = 0,
   recovering = false,
   userId,
   defaultDeckId,
@@ -71,6 +76,9 @@ export function QuickMatchForm({
   saved?: boolean;
   error?: string;
   guest?: boolean;
+  guestMatches?: readonly Match[];
+  encounterRanks?: readonly PublicRank[];
+  recordRevision?: number;
   recovering?: boolean;
   userId?: string;
   defaultDeckId?: string;
@@ -411,6 +419,10 @@ export function QuickMatchForm({
         <input name="environment_id" type="hidden" value={environmentId} />
       </div>
 
+      {!initialMatch && environment && (guest
+        ? guestMatches && <MatchToday key={environmentId} guest matches={guestMatches} environmentId={environmentId} />
+        : userId && <MatchToday key={environmentId} guest={false} revision={recordRevision} environmentId={environmentId} />)}
+
       <DeckSelectDialog label="使用デッキ" decks={myChoices} value={myChoiceId} onChange={setMyChoiceId}
         favoriteIds={!guest ? memberDecks?.favorites : undefined}
         getRecentIds={!initialMatch && historyKey ? () => recentDeckIds(historyKey) : undefined} />
@@ -427,7 +439,7 @@ export function QuickMatchForm({
         <input name="opponent_archetype_id" type="hidden" value={opponentArchetypeId} />
         {initialMatch && !initialMatch.opponent_archetype_id && !opponentArchetypeId ? <input name="opponent_deck_id" type="hidden" value={opponentDeckId} /> : null}
       </> : <input name="opponent_deck_id" type="hidden" value={opponentDeckId} />}
-      <DeckSelectDialog label="相手デッキ" decks={opponentChoices} value={selectedOpponentDeckId} onChange={id => {
+      <DeckSelectDialog label="相手デッキ" encounterRanks={encounterRanks} decks={opponentChoices} value={selectedOpponentDeckId} onChange={id => {
         const choice = opponentChoices.find(row => row.id === id);
         if (!choice) return;
         if (choice.source === "archetype") {

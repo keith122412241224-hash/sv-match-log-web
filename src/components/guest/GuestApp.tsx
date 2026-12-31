@@ -12,6 +12,7 @@ import { DeckAnalysisCards } from "@/components/analysis/DeckAnalysisCards";
 import { EmptyState } from "@/components/EmptyState";
 import { PublicEnvironmentNav } from "@/components/environment/PublicEnvironmentNav";
 import { MatchupMatrix } from "@/components/MatchupMatrix";
+import { useOpponentRanks } from "@/components/matches/useOpponentRanks";
 import { QuickMatchForm } from "@/components/matches/QuickMatchForm";
 import type { GuestMatchDraft } from "@/components/matches/QuickMatchForm";
 import { StatCard } from "@/components/StatCard";
@@ -35,6 +36,7 @@ export function GuestApp({
   matrixDate?: string;
   initialTab?: GuestTab;
 }) {
+  const encounterRanks = useOpponentRanks(archetypes.length ? environments : []);
   const [tab, setTab] = useState<GuestTab>(initialTab);
   const [matches, setMatches] = useState<Match[]>([]);
   const [savedCount, setSavedCount] = useState(0);
@@ -186,6 +188,8 @@ export function GuestApp({
                 archetypes={archetypes}
                 decks={guestDecks}
                 guest
+                guestMatches={storageError ? undefined : matches}
+                encounterRanks={encounterRanks}
                 onGuestSubmit={addGuestMatch}
               />
             ) : (
