@@ -5,7 +5,7 @@ const {runAdminBatch}=require('../src/lib/admin-batch-server');
 const id='00000000-0000-4000-8000-000000000001';
 function form(kind='archetype'){const f=new FormData();f.set(kind+'_ids',id);f.set('name_'+id,'name');f.set('class_name_'+id,'エルフ');f.set('sort_order_'+id,'2');return f;}
 test('batch validation rejects blank names, bad class/order/calendar and invalid windows without coercion',()=>{
- for(const[key,values]of [['name',['',' ']],['class_name',['bad','']],['sort_order',['','1.2','NaN','2147483648','1e2']]])for(const v of values){const f=form();f.set(key+'_'+id,v);assert.throws(()=>readBatchValues('archetype',f,id));}
+ for(const[key,values]of [['name',['',' ','その他エルフ']],['class_name',['bad','']],['sort_order',['','1.2','NaN','2147483648','1e2']]])for(const v of values){const f=form();f.set(key+'_'+id,v);assert.throws(()=>readBatchValues('archetype',f,id));}
  for(const[key,value]of [['start_date','2026-02-30'],['match_input_start_at','invalid'],['dashboard_end_at','2026-02-30T10:00']]){const f=form('environment');f.set(key+'_'+id,value);assert.throws(()=>readBatchValues('environment',f,id));}
  const f=form('environment');f.set('match_input_start_at_'+id,'2026-10-01T10:00');f.set('match_input_end_at_'+id,'2026-10-01T09:00');assert.throws(()=>readBatchValues('environment',f,id));
 });

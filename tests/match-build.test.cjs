@@ -101,3 +101,22 @@ test('a changed build cannot replay a different request or hijack a pending subm
     });
   }
 });
+
+test('Other decks accept a first optional build on entry and retain both choices when edited', () => {
+  const { QuickMatchForm } = require('../src/components/matches/QuickMatchForm');
+  const render = extra => renderToStaticMarkup(React.createElement(QuickMatchForm, {
+    decks: [], archetypes: [...archetypes, {id: 'other', name: 'その他ウィッチ', class_name: 'ウィッチ', is_active: true}],
+    environments: [{ id: 'env', name: '環境', allow_match_input: true }], defaultDeckId: 'other',
+    memberDecks, onBuildCreated() {}, ...extra
+  }));
+  const html = render({});
+  assert.match(html, /その他ウィッチ/);
+  assert.match(html, /option value="" selected/);
+  assert.match(html, /新しい構築を登録/);
+  assert.doesNotMatch(html, /option value="(?:a1|a2|b1)"/);
+  assert.doesNotMatch(render({ guest: true }), /my_build_id|構築指定なし|新しい構築を登録/);
+  const history = render({ initialMatch: { ...original, my_archetype_id: 'other', my_build_id: null, opponent_archetype_id: 'other' } });
+  assert.match(history, /name="my_archetype_id"[^>]*value="other"/);
+  assert.match(history, /name="opponent_archetype_id"[^>]*value="other"/);
+  assert.doesNotMatch(history, /新しい構築を登録/);
+});

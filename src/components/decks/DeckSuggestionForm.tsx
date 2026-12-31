@@ -1,3 +1,4 @@
+import { OTHER_DECK_NAMES } from "@/lib/other-decks";
 import { createDeckSuggestion } from "@/app/actions";
 import { ClassPicker } from "@/components/ClassPicker";
 import { FieldLabel, Input, Textarea } from "@/components/Field";
@@ -12,7 +13,9 @@ export function DeckSuggestionForm() {
       </FieldLabel>
       <FieldLabel>
         一覧にないデッキ名
-        <Input name="suggested_name" required placeholder="例: 新しいナイトメア" />
+        <Input name="suggested_name" required placeholder="例：新しいナイトメア"
+          pattern={`(?!\\s*(?:${OTHER_DECK_NAMES.join("|")})\\s*$).*\\S.*`}
+          title="各クラスの「その他」はすでに選択できます。デッキ固有の名前を入力してください。" />
       </FieldLabel>
       <SubmitButton type="submit" variant="secondary" pendingLabel="申請中...">候補を申請</SubmitButton>
       <div className="sm:col-span-3">

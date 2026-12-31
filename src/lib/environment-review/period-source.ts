@@ -49,7 +49,11 @@ export function periodSource(env: Environment, catalog: CatalogDeck[], rows: Obs
   const counts = new Map<string, Cell>();
   const display: Users = new Map(), eligible: Users = new Map(), pairUsers: Users = new Map();
   for (const row of rows) {
-    const {my,opp,wins,total,day,turn,rank} = row;
+    // Keep the match and the known side’s results, but never turn a
+    // catch-all class into an opponent for matchup or Tier judgments.
+    const {wins,total,day,turn,rank} = row;
+    const my = row.my && decks.get(row.my)?.is_other ? null : row.my;
+    const opp = row.opp && decks.get(row.opp)?.is_other ? null : row.opp;
     const recent = row.window === 3;
     const key = JSON.stringify([day,recent,my,opp,rank,turn]);
     const cell = counts.get(key) ?? {day,recent,my,opp,rank,turn,total:0,wins:0};
@@ -63,15 +67,13 @@ export function periodSource(env: Environment, catalog: CatalogDeck[], rows: Obs
     const pair = direct ? my+"::"+opp : opp+"::"+my;
     const pairWins = direct ? wins : total-wins;
     add(pairUsers,pair,row,pairWins,direct);
-    if (!decks.get(my)?.is_other && !decks.get(opp)?.is_other) {
-      add(eligible,my,row,wins,true);
-      add(eligible,opp,row,total-wins,false);
-      add(eligible,pair,row,pairWins,direct);
-    }
+    add(eligible,my,row,wins,true);
+    add(eligible,opp,row,total-wins,false);
+    add(eligible,pair,row,pairWins,direct);
   }
   return {...env, periodStart:start, shortPeriodStart:periodStarts(start,env.asOf).recent,
     contributors:new Set(rows.map(r=>r.user)).size, cells:[...counts.values()],
-    decks:catalog.filter(d=>d.is_active || display.has(d.id)).map(d=>{
+    decks:catalog.filter(d=>!d.is_other && (d.is_active || display.has(d.id))).map(d=>{
       const {contributors,pilots,topContributorShare,userEqualWinRate} = bias(display.get(d.id));
       return {deckId:d.id,name:d.name,className:d.class_name,isOther:d.is_other,contributors,pilots,topContributorShare,userEqualWinRate};
     }),

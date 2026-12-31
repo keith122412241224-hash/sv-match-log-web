@@ -19,3 +19,37 @@ test('recent windows stop at the current environment boundary, future periods fa
  assert.equal(periodStarts(env.asOf,env.asOf).week,new Date(env.asOf).toISOString());
  assert.throws(()=>periodStarts(env.asOf,env.environmentStart));
 });
+
+test('class fallback keeps the standard side and the full base, never a tier, report, graph or matchup candidate', () => {
+  const { reviewSource } = require('../src/lib/creator/review-source');
+  const { buildEnvironmentMatrix } = require('../src/lib/environment-matrix');
+  const extra = {id:'x',name:'その他エルフ',class_name:'エルフ',is_active:true,is_other:true};
+  const input = [...catalog,extra];
+  const rows = [
+    {...row, window:3, my:'x', opp:'a', total:7, wins:2},
+    {...row, window:3, my:'a', opp:'x', total:3, wins:1},
+    {...row, window:3, my:'x', opp:'x', total:5, wins:3},
+    {...row, window:3, my:'a', opp:'b', total:5, wins:2}
+  ];
+  const s = buildPeriodSnapshot(env,input,rows,'test');
+  const a = s.decks.find(d=>d.deckId==='a');
+  assert.deepEqual([s.matchCount,s.weekly.matchCount,s.shortMatchCount],[20,20,20]);
+  assert.deepEqual([a.count,a.wins,a.encounters,a.encounterRate,a.eligibleCount,a.eligibleWinRate],[15,8,7,35,5,40]);
+  for (const period of [s,s.weekly,memberSnapshot(s)]) {
+    assert.deepEqual(period.decks.map(d=>d.deckId),['a','b']);
+    assert.deepEqual(period.pairs.map(p=>[p.a,p.b,p.count]),[['a','b',5]]);
+  }
+  assert.doesNotMatch(JSON.stringify(s), /その他エルフ|"x"/);
+  const decks = input.map(d=>({deckId:d.id,name:d.name,className:d.class_name,tier:1}));
+  const pairs = [{a:'a',b:'b',rating:1},{a:'x',b:'b',rating:2}];
+  const live = reviewSource({payload:{snapshot:{...memberSnapshot(s),decks},evaluation:{decks,pairs}}});
+  assert.deepEqual(live.decks.map(d=>d.deckId),['a','b']);
+  assert.equal(live.pairs.length,1);
+  const matrix = buildEnvironmentMatrix({groups:[]},input);
+  assert.equal(matrix.length,2);
+  assert.ok(matrix.every(r=>r.cells.length===2));
+  const only = buildPeriodSnapshot(env,input,[rows[2]],'other-only');
+  assert.equal(only.matchCount,5);
+  assert.ok(only.decks.every(d=>d.count===0 && d.dataTier===null));
+  assert.deepEqual(only.pairs,[]);
+});

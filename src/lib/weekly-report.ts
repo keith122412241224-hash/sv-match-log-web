@@ -10,6 +10,7 @@ import {
   type TierCandidate
 } from "@/lib/weekly-report-config";
 import { calculateWinRate } from "@/lib/analytics";
+import { isOtherDeck } from "@/lib/other-decks";
 import { emptyPerspectiveStats, summarizeDeckPerspectives, type DeckPerspectives } from "@/lib/match-perspectives";
 import { periodDeckPerspectives, periodOpponentCounts, periodUnifiedCounts, type PeriodReportCounts, type PeriodReportAggregates } from "@/lib/period-report-aggregates";
 import type { DeckArchetype, Match } from "@/types/database";
@@ -182,6 +183,7 @@ type DeckInfo = {
   id: string;
   name: string;
   className: string;
+  other: boolean;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -239,6 +241,16 @@ export function buildWeeklyReportFromAggregates(aggregates: PeriodReportAggregat
   return buildReport(aggregates.current, aggregates.previous, archetypes, period);
 }
 
+// Only paired evidence (Tier and matchup analysis) needs both sides classified.
+// Keep the full registration base for encounters and each standard side's win rate.
+function withoutOtherPairs(source: ReportSource, decks: Map<string, DeckInfo>): ReportSource {
+  if (![...decks.values()].some(deck => deck.other)) return source;
+  const keep = (id: string | null) => !id || !decks.get(id)?.other;
+  if (Array.isArray(source)) return source.filter(row => keep(getMyDeckId(row)) && keep(getOpponentDeckId(row)));
+  const groups = source.groups.filter(g => keep(g.myDeckId) && keep(g.opponentDeckId));
+  return { groups, totalMatches: groups.reduce((sum, row) => sum + row.total, 0) };
+}
+
 function buildReport(matches: ReportSource, previousMatches: ReportSource, archetypes: DeckArchetype[], period: WeeklyReportPeriod): WeeklyReportData {
   const previousPeriod = getPreviousWeeklyReportPeriod(period);
   const comparisonConfidence = getComparisonConfidence(registrationCount(matches), registrationCount(previousMatches));
@@ -246,8 +258,10 @@ function buildReport(matches: ReportSource, previousMatches: ReportSource, arche
   const deckInfo = buildDeckInfo(archetypes);
   const opponentDeckRanking = buildOpponentDeckRanking(matches, previousMatches, deckInfo, comparisonConfidence);
   const myDeckWinRates = buildMyDeckWinRates(matches, previousMatches, deckInfo);
-  const unifiedMatchups = buildUnifiedMatchups(matches, previousMatches, deckInfo);
-  const tierWinRates = buildMyDeckWinRates(matches, previousMatches, deckInfo, true);
+  const pairs = withoutOtherPairs(matches, deckInfo);
+  const previousPairs = withoutOtherPairs(previousMatches, deckInfo);
+  const unifiedMatchups = buildUnifiedMatchups(pairs, previousPairs, deckInfo);
+  const tierWinRates = buildMyDeckWinRates(pairs, previousPairs, deckInfo, true);
   const tierCandidates = buildTierCandidates(tierWinRates, opponentDeckRanking, unifiedMatchups);
   const correlation = buildCorrelation(unifiedMatchups);
   const changes = buildChanges(opponentDeckRanking, myDeckWinRates, unifiedMatchups, comparisonConfidence);
@@ -265,6 +279,9 @@ function buildReport(matches: ReportSource, previousMatches: ReportSource, arche
     unifiedMatchups,
     correlation
   });
+  if (registrationCount(pairs) !== registrationCount(matches) || registrationCount(previousPairs) !== registrationCount(previousMatches)) {
+    aiJson.notes.push("クラス別の「その他」を含む戦績も総試合数・遭遇率の分母・標準デッキ側の環境勝率に含めます。対面相性とTierの勝率集計からは除きます。");
+  }
 
   return {
     period,
@@ -291,7 +308,8 @@ function buildDeckInfo(archetypes: DeckArchetype[]) {
       {
         id: deck.id,
         name: deck.name || "不明",
-        className: deck.class_name || "不明"
+        className: deck.class_name || "不明",
+        other: deck.is_other || isOtherDeck(deck.name)
       }
     ])
   );
@@ -344,6 +362,7 @@ function buildOpponentDeckRanking(
 
 function rankedCountRows(counts: Map<string, number>, totalMatches: number, deckInfo: Map<string, DeckInfo>) {
   return [...counts.entries()]
+    .filter(([id]) => !deckInfo.get(id)?.other)
     .map(([deckId, matches]) => {
       const deck = getDeckInfo(deckInfo, deckId);
       return {
@@ -381,6 +400,7 @@ function buildMyDeckWinRates(matches: ReportSource, previousMatches: ReportSourc
   const previousWinRate = new Map([...previous.entries()].map(([deckId, value]) => [deckId, value.winRate]));
 
   return [...current.entries()]
+    .filter(([id]) => !id || !deckInfo.get(id)?.other)
     .map(([deckId, perspectives]) => {
       const value = perspectives.combined;
       const deck = getDeckInfo(deckInfo, deckId);

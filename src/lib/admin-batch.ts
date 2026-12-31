@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { jstInputToIso, readMatchInputWindow } from "@/lib/environment-input";
 
@@ -23,6 +24,7 @@ export function readBatchValues(kind: BatchKind, form: FormData, id: string): Ba
   const name = text("name");
   if (!name) throw Error("名前を入力してください。");
   if (kind === "archetype") {
+    if (isOtherDeck(name)) throw Error("各クラスの「その他」は戦績入力用の固定枠です。");
     const class_name = text("class_name"), order = text("sort_order");
     if (!(SHADOWVERSE_CLASSES as readonly string[]).includes(class_name)) throw Error("クラスを選択してください。");
     if (!/^-?\d+$/.test(order) || !Number.isSafeInteger(Number(order)) || Number(order) < -2147483648 || Number(order) > 2147483647) throw Error("表示順は整数で入力してください。");

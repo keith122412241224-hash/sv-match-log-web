@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
+import { isOtherDeck, otherDeckLast } from "@/lib/other-decks";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
 import type { PublicRank } from "@/lib/public-meta";
@@ -15,12 +16,13 @@ export const deckDialogClassName = "fixed bottom-3 left-1/2 top-auto m-0 max-h-[
 export function groupDecks(decks: readonly SelectableDeck[]) {
   const unique = [...new Map(decks.map(deck => [deck.id, deck])).values()];
   const classes = [...new Set<string>([...SHADOWVERSE_CLASSES, ...unique.map(deck => deck.class_name)])];
-  return classes.map(className => ({ className, decks: unique.filter(deck => deck.class_name === className) })).filter(group => group.decks.length);
+  return classes.map(className => ({ className, decks: unique.filter(deck => deck.class_name === className).sort(otherDeckLast) })).filter(group => group.decks.length);
 }
 
 // Public rankings carry names only. Never guess a deck ID or promote another rank.
 export function encounterShortcuts(decks: readonly SelectableDeck[], ranks: readonly PublicRank[]) {
   return ranks.slice(0, 5).flatMap(({ name, rate }, index) => {
+    if (isOtherDeck(name)) return [];
     const matches = decks.filter(deck => deck.name === name);
     if (matches.length !== 1 || ranks.some((row, i) => i !== index && row.name === name)) return [];
     return [{ deck: matches[0], rank: index + 1, rate }];

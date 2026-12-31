@@ -205,3 +205,41 @@ test('member recovery checks never recreate deleted matches or overwrite edits, 
   assert.equal(pending(), null);
   assert.equal((await matches()).filter(row => row.request_id === offline.id).length, 1);
 });
+
+test('Other decks retain class, personal builds, edits and guest import identities on both sides', async t => {
+  const { db, claim, Query } = await setup();
+  t.after(() => db.close());
+  const client = memberClient(db, Query);
+  t.mock.method(require('../src/lib/supabase/server'), 'createSupabaseServerClient', async () => client);
+  t.mock.method(require('next/cache'), 'revalidatePath', () => {});
+  const { createMatchInline, updateMatchInline, getMatchForEdit, importGuestMatches } = require('../src/app/actions');
+  const { rows: choices } = await db.query(`insert into public.deck_archetypes(name,class_name,is_other)
+    values ('その他ウィッチ','ウィッチ',true),('その他エルフ','エルフ',true) returning id, name`);
+  const mine = choices.find(d => d.name === 'その他ウィッチ').id;
+  const opponent = choices.find(d => d.name === 'その他エルフ').id;
+  await claim();
+  const { rows: builds } = await db.query(`insert into public.deck_builds(archetype_id,name)
+    values ($1,'自作A'),($1,'自作B') returning id`, [mine]);
+  const record = form(crypto.randomUUID(), builds[0].id, mine);
+  record.set('opponent_archetype_id', opponent);
+  const saved = await createMatchInline(record);
+  assert.equal(saved.status, 'inserted');
+  const read = async () => (await getMatchForEdit(saved.matchId)).data.match;
+  assert.equal((await read()).my_build_id, builds[0].id);
+  record.set('my_build_id', builds[1].id);
+  assert.equal((await updateMatchInline(saved.matchId, record)).ok, true);
+  const edited = await read();
+  assert.deepEqual([edited.my_archetype_id, edited.opponent_archetype_id, edited.my_build_id], [mine, opponent, builds[1].id]);
+  const guest = new FormData();
+  guest.set('guest_matches_json', JSON.stringify([{
+    local_id: 'guest-other', environment_id: ids.env, my_deck_id: opponent, opponent_deck_id: mine,
+    my_archetype_id: opponent, opponent_archetype_id: mine, result: 'lose',
+    turn_order: 'second', played_at: new Date().toISOString()
+  }]));
+  for (let i = 0; i < 2; i++) assert.deepEqual((await importGuestMatches(guest)).importedIds, ['guest-other']);
+  const imports = await db.query(`select a.class_name as mine, b.class_name as opponent,
+    m.my_archetype_id, m.opponent_archetype_id from public.matches m
+    join public.decks a on m.my_deck_id=a.id join public.decks b on m.opponent_deck_id=b.id
+    where m.guest_import_id='guest-other'`);
+  assert.deepEqual(imports.rows, [{ mine: 'エルフ', opponent: 'ウィッチ', my_archetype_id: opponent, opponent_archetype_id: mine }]);
+});

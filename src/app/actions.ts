@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isOtherDeck } from "@/lib/other-decks";
 import { isDeckUuid } from "@/lib/member-decks";
 import { getMemberDeckState, readMatchBuild } from "@/lib/member-decks-server";
 import { MATCH_REQUEST_ID, matchesRequest, type MatchSubmissionIntent } from "@/lib/match-request";
@@ -375,7 +376,7 @@ export async function createDeckSuggestion(formData: FormData) {
   const suggestedName = String(formData.get("suggested_name") ?? "").trim();
   const memo = String(formData.get("memo") ?? "").trim();
 
-  if (!className || !suggestedName) {
+  if (!className || !suggestedName || isOtherDeck(suggestedName)) {
     return;
   }
 

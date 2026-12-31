@@ -6,6 +6,7 @@ import { Archive, BarChart3, BookOpen, CheckCircle2, ChevronDown, ChevronRight, 
 import { setActiveBuild, setBuildArchived, setDeckFavorite, saveDeckBuild } from "@/app/decks/actions";
 import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
 import { groupDecks, type SelectableDeck } from "@/components/DeckSelectDialog";
+import { isOtherDeck } from "@/lib/other-decks";
 import { guideHref } from "@/lib/deck-guide-paths";
 import type { MemberBuild, MemberDeckState } from "@/lib/member-decks";
 import { BuildEditor } from "./BuildEditor";
@@ -28,6 +29,7 @@ export function MyDecks({ decks, initial, children }: Props) {
   const [notice, setNotice] = useState("");
   const dirty = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const others = decks.filter(deck => isOtherDeck(deck.name)).length;
   const mine = decks.filter(deck => state.favorites.includes(deck.id) || state.builds.some(b => b.archetype_id === deck.id));
   const inactive = state.inactiveDecks ?? [];
   const past = selected && !decks.some(deck => deck.id === selected.id);
@@ -165,8 +167,9 @@ export function MyDecks({ decks, initial, children }: Props) {
     {children}
 
     <section aria-labelledby="standard-decks-heading" className={panel}>
-      <h2 id="standard-decks-heading" className={heading + " scroll-mt-44 border-b border-slate-200"}>標準デッキ一覧（{decks.length}デッキ）</h2>
+      <h2 id="standard-decks-heading" className={heading + " scroll-mt-44 border-b border-slate-200"}>標準デッキ一覧（{decks.length - others}デッキ）</h2>
       <div className="grid gap-2 p-3 sm:p-4">
+        {others > 0 && <p className="text-sm leading-relaxed text-muted">一覧にないデッキは各クラスの末尾にある「その他」を選び、構築名を付けて戦績を分けられます。</p>}
         {!decks.length && <p className="text-sm text-muted">標準デッキがまだ登録されていません。</p>}
         {groupDecks(decks).map(({ className, decks: group }) =>
           <details className="group/class min-w-0 rounded-md border border-slate-200" key={className}>
@@ -174,10 +177,10 @@ export function MyDecks({ decks, initial, children }: Props) {
               <ChevronDown size={16} className="shrink-0 -rotate-90 group-open/class:rotate-0" aria-hidden />
               <span className="shrink-0" aria-hidden><ClassIcon className={className} size={28} /></span>
               <h3 className="min-w-0 flex-1 break-words font-bold [overflow-wrap:anywhere]">{className || "クラス未設定"}</h3>
-              <span className="shrink-0 text-xs text-muted">{group.length}デッキ</span>
+              <span className="shrink-0 text-xs text-muted">{group.filter(deck => !isOtherDeck(deck.name)).length}デッキ{group.some(deck => isOtherDeck(deck.name)) && " ＋ その他"}</span>
             </summary>
             <div className="grid gap-2 border-t border-slate-200 p-2 sm:grid-cols-2 lg:grid-cols-3">
-              {group.map(deck => <div key={deck.id} className={panel + " flex items-center"}>
+              {group.map(deck => <div key={deck.id} className={panel + " flex items-center" + (isOtherDeck(deck.name) ? " border-dashed" : "")}>
                 <button type="button" aria-haspopup="dialog" className={row} onClick={() => open(deck)}>
                   <DeckIcon name={deck.name} className={className} />
                   <div className="break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{deck.name}</div>

@@ -5,6 +5,12 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { usageDays, usageDate, validUsage, getAdminUsage } = require("../src/lib/admin-usage");
 const server = require("../src/lib/supabase/server");
 const { filterPageview } = require("../src/components/SiteAnalytics");
+const { SHADOWVERSE_CLASSES } = require("../src/lib/constants");
+
+const otherDecks = () => SHADOWVERSE_CLASSES.map((className, i) => ({
+  className, my: i === 0 ? 2 : 0, myTotal: i === 0 ? 8 : 0,
+  opponent: i === 1 ? 3 : 0, opponentTotal: i === 1 ? 9 : 1
+}));
 
 const sample = () => {
   const asOf = "2026-12-31T15:00:00.000001+00:00";
@@ -41,6 +47,23 @@ test("refuse incomplete or inconsistent data, including additional fields in cha
   }
 });
 
+test("allow pre-migration responses but reject malformed per-class registrations", () => {
+  assert.equal(validUsage(sample(), 7), true);
+  const summary = () => ({ ...sample(), otherDecks: otherDecks() });
+  assert.equal(validUsage(summary(), 7), true);
+  for (const change of [
+    x => x.otherDecks = null, x => x.otherDecks.pop(), x => x.otherDecks[0] = null,
+    x => x.otherDecks[1].className = "エルフ", x => x.otherDecks[0].my = 9,
+    x => x.otherDecks[1].opponent = 10, x => x.otherDecks[0].user_id = "unused",
+    x => x.otherDecks[1].opponentTotal = 16, x => x.otherDecks[1].myTotal = 14,
+    x => x.otherDecks[0].my = -1, x => x.otherDecks[1].opponent = 1.5
+  ]) {
+    const data = summary();
+    change(data);
+    assert.equal(validUsage(data, 7), false);
+  }
+});
+
 test("the only database read is the scoped RPC, errors never become zeroes or leak to the page", async t => {
   let error = null;
   const rpc = t.mock.fn(() => ({ abortSignal: async () => ({ data: sample(), error }) }));
@@ -70,10 +93,16 @@ test("dashboard excludes non-admin users before data access, displays retention 
   assert.equal(rpc.mock.callCount(), 0);
   admin = true;
   const html = renderToStaticMarkup(await page.default(params));
+  assert.doesNotMatch(html, /クラス別の「その他」/);
   for (const label of ["2026/12/25 〜 2026/12/31", "2026/12/18 〜 2026/12/24", "40%", "2027/01/01 00:00", "初回", "継続", "復帰"]) {
     assert.ok(html.includes(label), label);
   }
   assert.equal(page.metadata.robots.index, false);
+  rpc.mock.mockImplementation(() => ({ abortSignal: async () => ({ data: { ...sample(), otherDecks: otherDecks() } }) }));
+  const updated = renderToStaticMarkup(await page.default(params)).replace(/<[^>]+>/g, "");
+  for (const label of ["クラス別の「その他」", "25%2 / 8件", "33.3%3 / 9件", "—0 / 0件", "0%0 / 1件", "9.5%2 / 21件", "14.3%3 / 21件"]) {
+    assert.ok(updated.includes(label), label);
+  }
   global.window = { location: { origin: "https://fixture.example" } };
   global.document = { referrer: "" };
   assert.equal(filterPageview({ type: "pageview", url: window.location.origin + "/admin/usage?days=7" }), null);

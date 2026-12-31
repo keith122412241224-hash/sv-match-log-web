@@ -1,3 +1,4 @@
+import { isOtherDeck, otherDeckLast } from "@/lib/other-decks";
 import { type AnalysisRankFilter } from "@/lib/analysis-rank-filter";
 import { withPeriodReportRank } from "@/lib/period-report-rank";
 import { parsePeriodReportEnvironment, resolvePeriodReportEnvironment, withPeriodReportEnvironment } from "@/lib/period-report-environment";
@@ -12,16 +13,6 @@ import type { ArchetypeWithAliases, Deck, RecentMatchWithRelations } from "@/typ
 
 const MATCH_ANALYTICS_COLUMNS =
   "id,user_id,environment_id,my_deck_id,opponent_deck_id,my_user_deck_id,my_archetype_id,opponent_archetype_id,turn_order,result,played_at,created_at";
-
-const REMOVED_OTHER_ARCHETYPE_NAMES = new Set([
-  "その他エルフ",
-  "その他ロイヤル",
-  "その他ウィッチ",
-  "その他ドラゴン",
-  "その他ナイトメア",
-  "その他ビショップ",
-  "その他ネメシス"
-]);
 
 export type MatchSummaryStats = {
   total: number;
@@ -344,7 +335,7 @@ export const getActiveArchetypes = cache(async () => {
     return [];
   }
 
-  return ((data ?? []) as DeckArchetype[]).filter((archetype) => !REMOVED_OTHER_ARCHETYPE_NAMES.has(archetype.name));
+  return ((data ?? []) as DeckArchetype[]).sort(otherDeckLast);
 });
 
 // A match keeps its original archetype ID after it is retired. Only analysis
@@ -360,7 +351,7 @@ export const getAnalysisArchetypes = cache(async () => {
 
   if (error || !Array.isArray(data)) return null;
   const labels = data as Pick<DeckArchetype, "id" | "name" | "class_name" | "is_active">[];
-  return labels.filter(deck => !REMOVED_OTHER_ARCHETYPE_NAMES.has(deck.name));
+  return labels.sort(otherDeckLast);
 });
 
 export async function getAdminArchetypes() {
@@ -376,9 +367,8 @@ export async function getAdminArchetypes() {
     return [];
   }
 
-  return ((data ?? []) as unknown as ArchetypeWithAliases[]).filter(
-    (archetype) => !REMOVED_OTHER_ARCHETYPE_NAMES.has(archetype.name)
-  );
+  // The fixed class choices are available to players, but never editable as standard decks.
+  return ((data ?? []) as unknown as ArchetypeWithAliases[]).filter(deck => !isOtherDeck(deck.name));
 }
 
 export async function getDeckSuggestionsForAdmin() {

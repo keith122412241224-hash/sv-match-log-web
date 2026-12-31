@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { loadChromium, launchOptions } = require('./browser-runtime.cjs');
-const { currentFixture, user, decks, env } = require('./current-browser-fixture.cjs');
+const { currentFixture, user, decks, others, env } = require('./current-browser-fixture.cjs');
 const [a,b] = decks;
 const origin = 'http://127.0.0.1:3217', apiOrigin = 'http://127.0.0.1:54329';
 const output = path.resolve('build/browser-proof');
@@ -100,7 +100,7 @@ async function checkMember(page, state) {
     await button(main, '対面勝率表').click();
     const row = main.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(a.name) }) });
     await row.getByRole('cell', { name: /42.1%.*8勝\s*\/\s*19戦/ }).waitFor();
-    await require("./matrix-deck-selector.browser.cjs").exercisePersonalSelector(page, decks, state.calls);
+    await require("./matrix-deck-selector.browser.cjs").exercisePersonalSelector(page, [...decks, ...others], state.calls);
     await button(main, '環境と比較').click();
     await review.getByText('振り返り候補', { exact: true }).waitFor();
     await checkLayout(page);
@@ -164,7 +164,23 @@ async function checkMatchInput(page, guest) {
   await page.getByRole('button', { name: /^使用デッキ / }).click();
   await dialog.getByRole('button', { name: /^エルフ（/ }).waitFor();
   assert.equal(await ranking.count(), 0);
-  await button(dialog, '閉じる').click();
+  const chooseOther = async deck => {
+    const trigger = dialog.getByRole('button', {name:new RegExp('^'+deck.class_name+'（')});
+    if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+    const group = dialog.locator('section').filter({has: page.getByRole('button',{name:deck.name, exact:true})});
+    assert.equal((await group.getByRole('button').last().innerText()).trim(), deck.name);
+    await button(dialog,deck.name).click();
+  };
+  await chooseOther(others[2]);
+  assert.equal(await page.locator('[name=my_archetype_id]').inputValue(),others[2].id);
+  if (!guest) {
+    const build = page.locator('[name=my_build_id]');
+    assert.equal(await build.inputValue(), '');
+    await build.selectOption('new');
+    const create = page.getByRole('dialog', { name:'新しい構築を登録' });
+    await create.getByText(others[2].name, { exact:true }).waitFor();
+    await button(create, 'キャンセル').click();
+  }
   await opponent.click();
   await ranking.waitFor();
   assert.equal(await ranking.getByRole('button').count(), 4);
@@ -177,6 +193,9 @@ async function checkMatchInput(page, guest) {
   await dialog.getByRole('button', { name: /^エルフ（/ }).click();
   await button(dialog, decks[3].name).click();
   assert.equal(await page.locator('[name=opponent_archetype_id]').inputValue(), decks[3].id);
+  await opponent.click();
+  await chooseOther(others[3]);
+  assert.equal(await page.locator('[name=opponent_archetype_id]').inputValue(),others[3].id);
   if (guest) {
     for (const [result, score, percent] of [['勝ち', /1勝\s*0敗/, /100%/], ['勝ち', /2勝\s*0敗/, /100%/], ['負け', /2勝\s*1敗/, /66\.7%/]]) {
       await button(page, result).click();
@@ -217,6 +236,11 @@ async function checkUsage(page, state) {
     assert.ok((await text()).includes(String(matches)), 'selected period record count');
     const overview = (await page.locator('main').innerText()).replace(/\s/g, '');
     assert.match(overview, /本日3人・12件2027\/01\/01/);
+    const otherTable = page.getByRole('table', {name:'クラス別のその他登録件数と割合'});
+    assert.equal(await otherTable.locator('tbody tr').count(),7);
+    const witch = (await otherTable.getByRole('row',{name:/ウィッチ/}).innerText()).replace(/\s/g,'');
+    assert.match(witch,/ウィッチ20%2\/10件5%1\/20件/);
+    assert.match((await otherTable.getByRole('row',{name:/合計/}).innerText()).replace(/[\s,]/g,''), new RegExp('21/'+matches+'件.*6/'+matches+'件'));
     assert.match(overview, /前期からの継続率54\.1%/);
     await checkLayout(page);
     await page.screenshot({ path: path.join(output, 'usage-' + days + '.png'), fullPage: true });

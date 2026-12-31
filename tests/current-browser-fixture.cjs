@@ -14,6 +14,10 @@ const decks = [
   ['スペルウィッチ', 'ウィッチ'], ['テンポエルフ', 'エルフ']
 ].map(([name, class_name], index) => ({ id: id([12,10,11,13][index]), name, class_name, is_active: true, sort_order: index }));
 const [a,b,c,d] = decks;
+const classes = ['エルフ','ロイヤル','ウィッチ','ドラゴン','ナイトメア','ビショップ','ネメシス'];
+const others = classes.map((class_name, index) => ({
+  id:id(200 + index), name:'その他' + class_name, class_name, is_active:true, is_other:true, sort_order:999
+}));
 
 function game(i, mine, opp, win, played_at, first = true) {
   return {
@@ -73,7 +77,10 @@ function usage(days, empty) {
   }));
   const zero = { users: 0, matches: 0, first: 0, continuing: 0, returning: 0, multiDay: 0, fourDays: 0 };
   const first = Math.floor(days / 3);
-  return { days, asOf, daily, today: empty ? { users: 0, matches: 0 } : { users: 3, matches: 12 },
+  const otherDecks = classes.map((className,i) => ({
+    className, my:empty ? 0 : i, myTotal:empty ? 0 : 10, opponent:empty || !i ? 0 : 1, opponentTotal:empty || !i ? 0 : 20
+  }));
+  return { days, asOf, daily, otherDecks, today: empty ? { users: 0, matches: 0 } : { users: 3, matches: 12 },
     current: empty ? zero : { users: 24 + first, matches: daily.reduce((sum, row) => sum + row.matches, 0),
       first, continuing: 20, returning: 4, multiDay: 18, fourDays: 12 },
     previous: empty ? zero : { users: 37, matches: 1201, first: 10, continuing: 17, returning: 10, multiDay: 23, fourDays: 13 }
@@ -136,7 +143,7 @@ function currentFixture() {
       if (name === 'admin_users') return send(state.admin ? [{id: id(91)}] : []);
       if (name === 'deck_suggestions' && state.admin) return send([]);
       if (name === 'environments') return send([env]);
-      if (name === 'decks' || name === 'deck_archetypes') return send(url.searchParams.get('is_active') === 'eq.false' ? [] : decks);
+      if (name === 'decks' || name === 'deck_archetypes') return send(url.searchParams.get('is_active') === 'eq.false' ? [] : name === 'deck_archetypes' ? [...others, ...decks] : decks);
       // Only the home header preloads match entry. Deck management reads the same tables on demand.
       if (name === 'member_deck_settings' || name === 'deck_builds') {
         assert.equal(url.searchParams.get('user_id'), 'eq.' + user.id);
@@ -185,4 +192,4 @@ function currentFixture() {
   });
   return { api, state };
 }
-module.exports = { currentFixture, user, decks, env };
+module.exports = { currentFixture, user, decks, others, env };

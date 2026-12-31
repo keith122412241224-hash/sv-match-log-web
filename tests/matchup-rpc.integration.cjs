@@ -14,14 +14,14 @@ const root = path.resolve(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/legacy-migrations/pre-baseline/012_matchup_aggregates_v1.sql'), 'utf8');
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const OWNER = uuid(1), OTHER = uuid(2), ADMIN = uuid(3), ENV = uuid(10), ENV2 = uuid(11);
-const A = uuid(100), B = uuid(101), C = uuid(102), INACTIVE = uuid(103), REMOVED = uuid(104);
+const A = uuid(100), B = uuid(101), C = uuid(102), INACTIVE = uuid(103), OTHER_ELF = uuid(104);
 const LEGACY_A = uuid(200), LEGACY_B = uuid(201), UNKNOWN = uuid(202);
 const archetypes = [
   { id: A, name: '同名', class_name: 'エルフ', is_active: true, sort_order: 2 },
   { id: B, name: '同名', class_name: 'ロイヤル', is_active: true, sort_order: 1 },
   { id: C, name: '別名', class_name: 'ウィッチ', is_active: true, sort_order: 0 },
   { id: INACTIVE, name: 'Inactive', class_name: 'エルフ', is_active: false, sort_order: 0 },
-  { id: REMOVED, name: 'その他エルフ', class_name: 'エルフ', is_active: true, sort_order: 0 }
+  { id: OTHER_ELF, name: 'その他エルフ', class_name: 'エルフ', is_active: true, sort_order: 0 }
 ];
 let db, sequence = 0, currentUser = OWNER, counters = { matches: 0, rpc: 0 };
 const evidence = { engine: 'PGlite (real PostgreSQL WASM), synthetic local data', cases: [], performance: [] };
@@ -119,7 +119,7 @@ before(async () => {
   for (const id of [OWNER, OTHER, ADMIN]) await db.query('insert into auth.users(id,email) values ($1,$2)', [id, id + '@example.test']);
   await db.query('insert into public.admin_users(user_id) values ($1)', [ADMIN]);
   for (const id of [ENV, ENV2]) await db.query('insert into public.environments(id,user_id,name) values ($1,$2,$3)', [id, ADMIN, id]);
-  for (const deck of archetypes) await db.query('insert into public.deck_archetypes(id,name,class_name,is_active,sort_order) values ($1,$2,$3,$4,$5)', [deck.id, deck.name, deck.class_name, deck.is_active, deck.sort_order]);
+  for (const deck of archetypes) await db.query('insert into public.deck_archetypes(id,name,class_name,is_active,sort_order,is_other) values ($1,$2,$3,$4,$5,$6)', [deck.id, deck.name, deck.class_name, deck.is_active, deck.sort_order, deck.id === OTHER_ELF]);
   for (const [i, id] of [LEGACY_A, LEGACY_B, UNKNOWN].entries()) {
     await db.query('insert into public.decks(id,user_id,name,class_name,sort_order) values ($1,$2,$3,$4,$5)', [id, OWNER, id, 'エルフ', 3 - i]);
   }
@@ -191,13 +191,17 @@ test('all wins, all losses, directions, mirrors, same timestamps and double regi
   assert.equal(stats.groups, 3);
 });
 
-test('archetype precedence, legacy IDs, inactive/removed/unknown display IDs and same-name different IDs', async () => {
+test('archetype precedence, legacy IDs, inactive/other/unknown display IDs and same-name different IDs', async () => {
   await seed([fixture(), fixture({ my_archetype_id: null }), fixture({ my_archetype_id: null, opponent_archetype_id: null }),
     fixture({ my_archetype_id: null, my_deck_id: UNKNOWN }), fixture({ my_archetype_id: INACTIVE }),
-    fixture({ my_archetype_id: REMOVED }), fixture({ my_archetype_id: C })]);
+    fixture({ my_archetype_id: OTHER_ELF }), fixture({ my_archetype_id: C })]);
   assert.equal((await compare('ids-hidden-and-fallback')).records, 7);
   const active = await getActiveArchetypes();
-  assert.ok(!active.some(d => [INACTIVE, REMOVED].includes(d.id)));
+  assert.ok(!active.some(d => d.id === INACTIVE));
+  assert.equal(active.at(-1).id, OTHER_ELF);
+  const rows = buildWinRateMatrixFromAggregates(await getMatchupAggregates(ENV, false), active, active);
+  const cell = rows.find(r => r.myDeck.id === OTHER_ELF).cells.find(c => c.opponentDeckId === B);
+  assert.deepEqual([cell.total, cell.wins], [1, 1]);
   assert.equal(active.filter(d => d.name === '同名').length, 2);
 });
 

@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 
 export const windows = [7, 28, 90] as const;
 export type UsageDays = typeof windows[number];
@@ -11,6 +12,13 @@ export type UsagePeriod = Counts & {
   fourDays: number;
 };
 export type UsageDay = Counts & { date: string; first: number };
+export type OtherDeckUsage = {
+  className: typeof SHADOWVERSE_CLASSES[number];
+  my: number;
+  myTotal: number;
+  opponent: number;
+  opponentTotal: number;
+};
 export type UsageSummary = {
   days: UsageDays;
   asOf: string;
@@ -18,6 +26,7 @@ export type UsageSummary = {
   current: UsagePeriod;
   previous: UsagePeriod;
   daily: UsageDay[];
+  otherDecks?: OtherDeckUsage[];
 };
 
 export function usageDays(value: unknown): UsageDays {
@@ -43,12 +52,27 @@ function period(value: unknown): value is UsagePeriod {
     count(row.fourDays) && count(row.multiDay) && row.fourDays <= row.multiDay && row.multiDay <= value.users;
 }
 
+function validOtherDecks(rows: unknown, total: number): rows is OtherDeckUsage[] {
+  if (!Array.isArray(rows) || rows.length !== SHADOWVERSE_CLASSES.length) return false;
+  let mine = 0, opponents = 0;
+  for (const [i, row] of rows.entries()) {
+    if (!row || row.className !== SHADOWVERSE_CLASSES[i] || Object.keys(row).length !== 5 ||
+        !count(row.my) || !count(row.myTotal) || row.my > row.myTotal ||
+        !count(row.opponent) || !count(row.opponentTotal) || row.opponent > row.opponentTotal) return false;
+    mine += row.myTotal;
+    opponents += row.opponentTotal;
+  }
+  // Legacy matches can lack a catalog entry on one or both sides.
+  return mine <= total && opponents <= total;
+}
+
 export function validUsage(value: unknown, days: UsageDays): value is UsageSummary {
   if (!value || typeof value !== "object") return false;
-  const { asOf, today, previous, current, daily, days: actual } = value as Partial<UsageSummary>;
+  const { asOf, today, previous, current, daily, otherDecks, days: actual } = value as Partial<UsageSummary>;
   if (days !== actual || typeof asOf !== "string" || !Number.isFinite(Date.parse(asOf)) ||
       !counts(today) || !period(current) || !period(previous) || current.continuing > previous.users ||
-      !Array.isArray(daily) || daily.length !== days) return false;
+      !Array.isArray(daily) || daily.length !== days ||
+      (otherDecks !== undefined && !validOtherDecks(otherDecks, current.matches))) return false;
   let matches = 0, first = 0;
   for (const [i, row] of daily.entries()) {
     // Daily rows cross the server/client boundary. Reject extra properties.

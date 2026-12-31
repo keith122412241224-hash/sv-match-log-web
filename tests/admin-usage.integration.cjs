@@ -2,6 +2,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { setup, ids } = require("./match-mutations-db.cjs");
+const classes = ["エルフ", "ロイヤル", "ウィッチ", "ドラゴン", "ナイトメア", "ビショップ", "ネメシス"];
+const emptyClasses = () => classes.map(className => ({ className, my: 0, myTotal: 0, opponent: 0, opponentTotal: 0 }));
 
 test("admin usage summary with real RLS and all migrations", async t => {
   const { db, claim } = await setup();
@@ -40,6 +42,7 @@ test("admin usage summary with real RLS and all migrations", async t => {
     assert.deepEqual(summary.today, { users: 0, matches: 0 });
     assert.equal(summary.daily.length, 28);
     assert.ok(summary.daily.every(day => day.matches === 0 && day.users === 0 && day.first === 0));
+    assert.deepEqual(summary.otherDecks, emptyClasses());
   });
 
   await db.exec("reset role");
@@ -89,7 +92,7 @@ test("admin usage summary with real RLS and all migrations", async t => {
       days, asOf: result.asOf, today: { users: 2, matches: 3 },
       current: { users: 3, matches: 1007, first: 1, continuing: 1, returning: 1, multiDay: 2, fourDays: 1 },
       previous: { users: 3, matches: 5, first: 1, continuing: 1, returning: 1, multiDay: 2, fourDays: 0 },
-      daily
+      daily, otherDecks: emptyClasses()
     });
   });
 
@@ -101,6 +104,62 @@ test("admin usage summary with real RLS and all migrations", async t => {
     const { current, daily } = await read(90);
     assert.deepEqual(current, { users: 3, matches: 1007, first: 2, continuing: 1, returning: 0, multiDay: 2, fourDays: 1 });
     assert.equal(daily.at(-3).first, 1);
+  });
+
+  await t.test("class shares separate both sides, keep retired archetypes and count legacy matches only in totals", async () => {
+    await db.exec("reset role; delete from public.matches");
+    await db.query(`insert into public.deck_archetypes(name, class_name, is_other)
+      select 'その他' || cls, cls, true from unnest($1::text[]) c(cls) on conflict do nothing`, [classes]);
+    await db.query("update public.deck_archetypes set is_active=false where id=$1", [ids.arch2]);
+    const { rows } = await db.query(`select id, class_name from public.deck_archetypes
+      where is_other and name = ('その他' || class_name) and environment_name is null`);
+    const byClass = new Map(rows.map(row => [row.class_name, row.id]));
+    const others = classes.map(name => byClass.get(name));
+    assert.ok(others.every(Boolean));
+    // A single match can select "other" twice. NULL is legacy, not "other".
+    // Deck IDs, environments and played_at are deliberately unrelated to registration class/time.
+    await db.query(`with dates as (
+        select date_trunc('day', now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo' as today
+      ), events as (
+        select v.* from dates cross join lateral (values
+          (today - interval '168 hours', ($1::uuid[])[1], $2::uuid, 1001),
+          (today - interval '1 microsecond', $3::uuid, ($1::uuid[])[2], 1),
+          (today - interval '48 hours', ($1::uuid[])[2], ($1::uuid[])[2], 1),
+          (today - interval '72 hours', ($1::uuid[])[3], null, 1),
+          (today - interval '96 hours', null, ($1::uuid[])[1], 1),
+          (today - interval '168 hours 1 microsecond', ($1::uuid[])[7], ($1::uuid[])[4], 1),
+          (today - interval '672 hours 1 microsecond', ($1::uuid[])[4], ($1::uuid[])[6], 1),
+          (today - interval '2160 hours', ($1::uuid[])[6], ($1::uuid[])[5], 1),
+          (today - interval '2160 hours 1 microsecond', ($1::uuid[])[4], ($1::uuid[])[4], 1),
+          (today, ($1::uuid[])[5], ($1::uuid[])[6], 1)
+        ) v(registered, mine, opponent, copies)
+      ) insert into public.matches(user_id, environment_id, my_deck_id, opponent_deck_id,
+        my_archetype_id, opponent_archetype_id, turn_order, result, played_at, created_at)
+      select $4, case when n%2=0 then $5::uuid else $6::uuid end, $7, $7, mine, opponent,
+        'second', 'lose', now() - interval '200 days', registered
+      from events cross join lateral generate_series(1, copies) n`,
+      [others, ids.arch2, ids.arch, ids.b, ids.env, ids.env2, ids.bdeck]);
+    await claim(ids.a);
+    for (const days of [7, 28, 90]) {
+      const report = await read(days);
+      const expected = emptyClasses();
+      Object.assign(expected[0], { my: 1001, myTotal: 1002, opponent: 1, opponentTotal: 1 });
+      Object.assign(expected[1], { my: 1, myTotal: 1, opponent: 2, opponentTotal: 1003 });
+      expected[2].my = expected[2].myTotal = 1;
+      if (days >= 28) {
+        expected[6].my = expected[6].myTotal = 1;
+        expected[3].opponent = expected[3].opponentTotal = 1;
+      }
+      if (days === 90) {
+        expected[3].my = expected[3].myTotal = 1;
+        expected[5].opponent = expected[5].opponentTotal = 1;
+        expected[5].my = expected[5].myTotal = 1;
+        expected[4].opponent = expected[4].opponentTotal = 1;
+      }
+      assert.deepEqual(report.otherDecks, expected);
+      assert.equal(report.current.matches, days === 7 ? 1005 : days === 28 ? 1006 : 1008);
+      assert.deepEqual(report.today, { users: 1, matches: 1 });
+    }
   });
 
   await t.test("revocation takes effect on the next call", async () => {

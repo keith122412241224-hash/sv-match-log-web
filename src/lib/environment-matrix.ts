@@ -1,3 +1,4 @@
+import { isOtherDeck } from "@/lib/other-decks";
 import type { DeckLike, MatrixCell } from "@/lib/analytics";
 import type { MatchupAggregates } from "@/lib/matchup-aggregates";
 
@@ -21,9 +22,10 @@ export function buildEnvironmentMatrix(aggregates: MatchupAggregates, decks: Dec
   const key = (a: string | null, b: string | null) => JSON.stringify([a, b]);
   const groups = new Map(aggregates.groups.map(group => [key(group.myDeckId, group.opponentDeckId), group]));
   const pairs = new Map<string, { total: number; wins: number; rate: number; tenths: number }>();
-  return decks.map(myDeck => ({
+  const standard = decks.filter(deck => !isOtherDeck(deck.name));
+  return standard.map(myDeck => ({
     myDeck,
-    cells: decks.map((opponent): EnvironmentMatrixCell => {
+    cells: standard.map((opponent): EnvironmentMatrixCell => {
       const base = { myDeckId: myDeck.id, opponentDeckId: opponent.id, isLowSample: false, environmentIndex: null };
       if (myDeck.id === opponent.id) {
         const mirror = groups.get(key(myDeck.id, myDeck.id));

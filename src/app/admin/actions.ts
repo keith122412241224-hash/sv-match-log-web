@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { jstInputToIso, readMatchInputWindow } from "@/lib/environment-input";
+import { isOtherDeck } from "@/lib/other-decks";
 import { runAdminBatch } from "@/lib/admin-batch-server";
 import { decideSuggestion, type SuggestionDecision } from "@/lib/suggestion-decision";
 
@@ -15,6 +16,7 @@ export async function createArchetype(formData: FormData) {
     return;
   }
 
+  if (isOtherDeck(payload.name)) redirectAdminError("create_failed", "各クラスの「その他」は戦績入力用の固定枠です。");
   const { error } = await supabase.from("deck_archetypes").insert(payload);
 
   if (error) {
@@ -98,6 +100,7 @@ export async function updateArchetype(formData: FormData) {
     return;
   }
 
+  if (isOtherDeck(payload.name)) redirectAdminError("update_failed", "各クラスの「その他」は戦績入力用の固定枠です。");
   const { error } = await supabase.from("deck_archetypes").update(payload).eq("id", id);
 
   if (error) {
