@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE_URL + "/reports" },
     ...reports.map(r => ({url: SITE_URL + "/reports/" + r.slug, lastModified: r.updatedAt})),
     { url: SITE_URL + "/guide", lastModified: "2026-12-21" },
-    { url: SITE_URL + "/privacy", lastModified: "2026-11-28" },
+    { url: SITE_URL + "/privacy", lastModified: "2026-12-31" },
     { url: SITE_URL + "/terms", lastModified: "2026-11-28" }
   ];
 }

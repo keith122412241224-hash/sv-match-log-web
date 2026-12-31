@@ -6,7 +6,7 @@ import { AdminArchetypeTable } from "@/components/admin/AdminArchetypeTable";
 import { CreateEnvironmentForm } from "@/components/admin/CreateEnvironmentForm";
 import { CreateArchetypeForm } from "@/components/admin/CreateArchetypeForm";
 import { SuggestionsPanel } from "@/components/admin/SuggestionsPanel";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChartColumn, ChevronDown, Plus } from "lucide-react";
 import { AdminHome } from "@/components/admin/AdminHome";
 import { AdminDeckSearch } from "@/components/admin/AdminDeckSearch";
 import { getAdminNavigation } from "@/lib/admin-navigation";
@@ -85,7 +85,13 @@ export default async function AdminPage({
     <AdminPageLayout className="min-h-screen bg-surface px-3 py-4 text-ink sm:px-5 sm:py-6">
       <div className="mx-auto grid max-w-6xl gap-4">
         <header className="grid items-center gap-3 sm:flex sm:justify-between">
-          <h1 className="text-xl font-bold sm:text-2xl">管理画面</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-xl font-bold sm:text-2xl">管理画面</h1>
+            <Link href="/admin/usage" prefetch={false}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50">
+              <ChartColumn size={18} aria-hidden="true" />利用状況
+            </Link>
+          </div>
           <nav aria-label="管理機能" className="grid grid-cols-[1fr_1fr_1.3fr] gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:flex">
             {([["tools", "管理ホーム"], ["environments", "環境管理"], ["decks", "標準デッキ管理"]] as const).map(([value, label]) =>
               <Link key={value} href={`/admin?section=${value}`} prefetch={false} aria-current={section === value ? "page" : undefined} className={tab}>{label}</Link>)}

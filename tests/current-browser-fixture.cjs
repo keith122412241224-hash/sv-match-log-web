@@ -62,9 +62,27 @@ function home(rows, limit) {
       ({id,played_at,environment,my_deck,opponent_deck,turn_order,result})) };
 }
 
+function usage(days, empty) {
+  // At this instant it is already January 1 in Japan. Keep the partial day separate.
+  const asOf = '2026-12-31T15:30:00.000Z';
+  const daily = Array.from({ length: days }, (_, i) => ({
+    date: new Date(Date.UTC(2027, 0, 1 - days + i)).toISOString().slice(0, 10),
+    users: empty ? 0 : 5 + (i % 7) * 2,
+    matches: empty ? 0 : 70 + (i % 7) * 10 + Number(i === 0),
+    first: empty ? 0 : Number(i % 3 === 2)
+  }));
+  const zero = { users: 0, matches: 0, first: 0, continuing: 0, returning: 0, multiDay: 0, fourDays: 0 };
+  const first = Math.floor(days / 3);
+  return { days, asOf, daily, today: empty ? { users: 0, matches: 0 } : { users: 3, matches: 12 },
+    current: empty ? zero : { users: 24 + first, matches: daily.reduce((sum, row) => sum + row.matches, 0),
+      first, continuing: 20, returning: 4, multiDay: 18, fourDays: 12 },
+    previous: empty ? zero : { users: 37, matches: 1201, first: 10, continuing: 17, returning: 10, multiDay: 23, fourDays: 13 }
+  };
+}
+
 function currentFixture() {
   const { rows, edition } = sample();
-  const state = { admin: false, published: true, unavailable: false, calls: [], unexpected: [],
+  const state = { admin: false, published: true, unavailable: false, calls: [], unexpected: [], usageDays: [], usageMode: 'normal',
     periodStart: edition.payload.snapshot.periodStart, asOf: edition.as_of, personalAsOf: null };
   const api = http.createServer(async (req, res) => {
     res.setHeader('Content-Type','application/json');
@@ -76,6 +94,14 @@ function currentFixture() {
       if (req.method === 'POST' && url.pathname.startsWith('/rest/v1/rpc/')) {
         let body = ''; for await (const part of req) body += part;
         const params = JSON.parse(body || '{}');
+        if (name === 'get_admin_usage_summary') {
+          assert.ok(state.admin);
+          assert.deepEqual(Object.keys(params), ['p_days']);
+          assert.ok([7, 28, 90].includes(params.p_days));
+          state.usageDays.push(params.p_days);
+          if (state.usageMode === 'error') return send({ message: 'synthetic private error' }, 400);
+          return send(usage(params.p_days, state.usageMode === 'empty'));
+        }
         if (name === 'get_period_report_aggregates_v1') return send(periodFixture(reportRows, params));
         if (name === 'get_home_dashboard') return send(home(rows, params.p_limit));
         if (name === 'get_current_public_meta') {
@@ -108,6 +134,7 @@ function currentFixture() {
       assert.ok(['HEAD','GET'].includes(req.method), 'unexpected mutation or RPC');
       if (url.pathname === '/auth/v1/user') return send(user);
       if (name === 'admin_users') return send(state.admin ? [{id: id(91)}] : []);
+      if (name === 'deck_suggestions' && state.admin) return send([]);
       if (name === 'environments') return send([env]);
       if (name === 'decks' || name === 'deck_archetypes') return send(url.searchParams.get('is_active') === 'eq.false' ? [] : decks);
       // Only the home header preloads match entry. Deck management reads the same tables on demand.
