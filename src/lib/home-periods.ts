@@ -1,3 +1,4 @@
+import { currentDeckName } from "./deck-names";
 import { calculateWinRate } from "@/lib/analytics";
 import type { AnalysisAggregateGroup } from "@/lib/analysis-aggregates";
 import type { HomeDashboardData, MatchSummaryStats } from "@/lib/data";
@@ -42,8 +43,9 @@ function summarize(entries: Entry[], results: MatchResult[]): Period {
     const deck = entry.opponent;
     // Unclassified matches still count towards the win rate.
     if (!deck?.name) continue;
-    const key = JSON.stringify([deck.class_name, deck.name]);
-    const item = opponents.get(key) ?? { name: deck.name, class_name: deck.class_name, count: 0 };
+    const name = currentDeckName(deck.name, deck.class_name);
+    const key = JSON.stringify([deck.class_name, name]);
+    const item = opponents.get(key) ?? { name, class_name: deck.class_name, count: 0 };
     item.count += entry.total;
     opponents.set(key, item);
   }

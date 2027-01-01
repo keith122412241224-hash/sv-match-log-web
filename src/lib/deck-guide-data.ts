@@ -1,3 +1,4 @@
+import { currentDeckName, mentionsDeck, withCurrentDeckName } from "./deck-names";
 import type { currentTiers } from "@/components/environment/PublicTierCard";
 import type { ReportSummary } from "./environment-report";
 import type { getPublicMatchups } from "./public-matchups";
@@ -11,13 +12,15 @@ type Meta = Awaited<ReturnType<typeof getPublicMeta>>;
 type Matrix = Awaited<ReturnType<typeof getPublicMatchups>>;
 
 export function guideTier(name: GuideName, tiers: Tiers) {
-  const decks = tiers?.decks.filter(deck => deck.name === name);
+  const current = currentDeckName(name);
+  const decks = tiers?.decks.filter(deck => currentDeckName(deck.name, deck.className) === current);
   if (decks?.length !== 1 || !deckPortrait(name, decks[0].className)) return null;
   return decks[0].tier;
 }
 
 function ranked(rows: PublicRank[], name: string) {
-  const found = rows.filter(row => row.name === name);
+  const current = currentDeckName(name);
+  const found = rows.filter(row => currentDeckName(row.name) === current);
   return found.length === 1 ? { rank: rows.indexOf(found[0]) + 1, rate: found[0].rate } : null;
 }
 
@@ -34,7 +37,7 @@ export function guideStats(name: GuideName, tiers: Tiers, meta: Meta, matchups: 
   const rows = matrix && me && deckPortrait(name, me.className)
     ? matrix.decks.flatMap(deck => {
         const rating = matrix.ratings[me.deckId][deck.deckId];
-        return deck.deckId === me.deckId || rating == null ? [] : [{ deck, rating }];
+        return deck.deckId === me.deckId || rating == null ? [] : [{ deck: withCurrentDeckName(deck), rating }];
       }).sort((a, b) => b.rating - a.rating)
     : [];
   return {
@@ -49,5 +52,5 @@ export function guideStats(name: GuideName, tiers: Tiers, meta: Meta, matchups: 
 
 export function guideReports(name: GuideName, reports: ReportSummary[], environment?: string) {
   if (!environment) return [];
-  return reports.filter(r => r.environment === environment && (r.title.includes(name) || r.summary.includes(name))).slice(0, 3);
+  return reports.filter(r => r.environment === environment && mentionsDeck(r.title + "\n" + r.summary, name)).slice(0, 3);
 }

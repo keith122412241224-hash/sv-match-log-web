@@ -1,3 +1,4 @@
+import { withCurrentDeckName } from "@/lib/deck-names";
 import { timestampMicros } from "@/lib/postgres-timestamp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -94,6 +95,13 @@ export async function getPublicMeta(): Promise<{ environmentName: string; snapsh
     const snapshot: Snapshot = { periodStart, periodEnd, updatedAt, totalMatches,
       encounters: ranking(data.encounters, Number.MIN_VALUE), wins: ranking(data.wins, 0) };
     const trends = parseTrends(data.trends, snapshot);
+    // Validate the original snapshot and movement rates together before relabeling.
+    snapshot.encounters = snapshot.encounters.map(withCurrentDeckName);
+    snapshot.wins = snapshot.wins.map(withCurrentDeckName);
+    if (trends?.comparison) {
+      trends.comparison.increases = trends.comparison.increases.map(withCurrentDeckName);
+      trends.comparison.decreases = trends.comparison.decreases.map(withCurrentDeckName);
+    }
     if (trends) snapshot.trends = trends;
     return { environmentName, snapshot };
   } catch {

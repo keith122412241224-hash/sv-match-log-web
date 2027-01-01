@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { PublishedTierList, type PublishedDeck } from "./PublishedTierList";
+import { withCurrentDeckName } from "@/lib/deck-names";
 import { jst } from "@/lib/environment-review/publication";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -26,7 +27,7 @@ export async function currentTiers(): Promise<PublicTiers | null> {
     if (error || !data || typeof data.environmentName !== "string" || !data.environmentName ||
         !isDate(data.publishedAt) || !isDate(data.periodStart) || !isDate(data.periodEnd) ||
         !Array.isArray(data.decks) || !data.decks.every(isDeck)) return null;
-    return data;
+    return { ...data, decks: data.decks.map(withCurrentDeckName) };
   } catch {
     return null;
   }

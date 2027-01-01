@@ -1,3 +1,4 @@
+import { currentDeckName } from "./deck-names";
 import { deckPortrait } from "./deck-portraits";
 
 // Slugs remain stable if the representative card or Tier changes.
@@ -26,10 +27,10 @@ export const guideSlugs = {
   クキシロビショップ: "kukishiro-bishop",
   アミュレットビショップ: "amulet-bishop",
   消滅ビショップ: "banish-bishop",
-  人形ネメシス: "puppet-nemesis",
+  N人形ネメシス: "puppet-nemesis",
   融合ネメシス: "fusion-nemesis",
   融合AFネメシス: "fusion-artifact-nemesis",
-  アーティファクトネメシス: "artifact-nemesis",
+  人形AFネメシス: "artifact-nemesis",
   ハイランダーネメシス: "highlander-nemesis",
 } as const;
 
@@ -37,6 +38,7 @@ export type GuideName = keyof typeof guideSlugs;
 export const guideNames = Object.keys(guideSlugs) as GuideName[];
 
 export function guideHref(deck: { name: string; className?: string | null }) {
-  if (!Object.hasOwn(guideSlugs, deck.name) || !deckPortrait(deck.name, deck.className)) return null;
-  return "/deck-guides/" + guideSlugs[deck.name as GuideName];
+  const name = currentDeckName(deck.name, deck.className);
+  if (!Object.hasOwn(guideSlugs, name) || !deckPortrait(name, deck.className)) return null;
+  return "/deck-guides/" + guideSlugs[name as GuideName];
 }

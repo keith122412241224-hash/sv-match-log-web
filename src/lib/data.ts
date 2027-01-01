@@ -1,3 +1,4 @@
+import { withCurrentDeckName } from "./deck-names";
 import { isOtherDeck, otherDeckLast } from "@/lib/other-decks";
 import { type AnalysisRankFilter } from "@/lib/analysis-rank-filter";
 import { withPeriodReportRank } from "@/lib/period-report-rank";
@@ -154,6 +155,15 @@ export async function getRecentMatchesWithRelations(environmentId?: string, limi
   return data as unknown as RecentMatchWithRelations[];
 }
 
+// Match joins may still carry the name at registration time.
+function homeLabels(dashboard: HomeDashboardData): HomeDashboardData {
+  return { ...dashboard, recent: dashboard.recent.map(row => ({
+    ...row,
+    my_deck: row.my_deck && withCurrentDeckName(row.my_deck),
+    opponent_deck: row.opponent_deck && withCurrentDeckName(row.opponent_deck)
+  })) };
+}
+
 export async function getHomeDashboard(environmentId?: string, limit = 10): Promise<HomeDashboardData> {
   const supabase = await createSupabaseServerClient();
   try {
@@ -161,7 +171,7 @@ export async function getHomeDashboard(environmentId?: string, limit = 10): Prom
       p_environment_id: environmentId || null,
       p_limit: limit
     });
-    if (!error && isHomeDashboardData(data)) return await attachHomeRecentRanks(supabase, data);
+    if (!error && isHomeDashboardData(data)) return homeLabels(await attachHomeRecentRanks(supabase, data));
     logHomeDataFailure("rpc", error, true);
   } catch (error) {
     logHomeDataFailure("rpc", error, true);
@@ -172,7 +182,7 @@ export async function getHomeDashboard(environmentId?: string, limit = 10): Prom
       getMatchSummaryStats(environmentId),
       getRecentMatchesWithRelations(environmentId, limit)
     ]);
-    return { summary, recent };
+    return homeLabels({ summary, recent });
   } catch (error) {
     logHomeDataFailure("fallback", error, false);
     throw new Error("戦績データを取得できませんでした。");

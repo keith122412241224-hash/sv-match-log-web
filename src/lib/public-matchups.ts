@@ -1,3 +1,4 @@
+import { currentDeckName } from "@/lib/deck-names";
 import { timestampMicros } from "@/lib/postgres-timestamp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,7 +18,7 @@ function parseMatchups(value: unknown) {
     if (!record(deck) || typeof deck.name !== "string" || !deck.name.trim() || typeof deck.className !== "string") {
       throw new Error("公開デッキの形式が不正です。");
     }
-    return { deckId: index, name: deck.name, className: deck.className };
+    return { deckId: index, name: currentDeckName(deck.name, deck.className), className: deck.className };
   });
   const ratings = visible.map(() => Array<number | null>(visible.length).fill(null));
   for (const pair of pairs as unknown[]) {

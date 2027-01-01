@@ -9,7 +9,7 @@ import { PublicEnvironmentPage } from "@/components/environment/PublicEnvironmen
 import { currentTiers } from "@/components/environment/PublicTierCard";
 import { judgmentByRating } from "@/components/environment-review/ReviewMatrixTable";
 import catalog from "@/data/card-index.json";
-import { catalogById, checkedOn, guides, isHistoricalGuide, isRotationList, type DeckGuide } from "@/data/deck-guides";
+import { catalogById, checkedOn, guideRecipeLists, guides, isHistoricalGuide, type DeckGuide } from "@/data/deck-guides";
 import { guideReports, guideStats } from "@/lib/deck-guide-data";
 import { guideNames, guideHref, guideSlugs, type GuideName } from "@/lib/deck-guide-paths";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
@@ -77,16 +77,29 @@ function Changes({ base, next }: { base: DeckGuide["recipe"]; next: DeckGuide["r
   </ul>;
 }
 
+function RecipeList({ list, prefix }: { list: DeckGuide | NonNullable<DeckGuide["variant"]>; prefix: string }) {
+  const source = list.author ? list.author + "さんの投稿（X）" : new URL(list.source).hostname === "gamewith.jp" ? "GameWith" : "BEYOND META";
+  return <>
+    <CardList recipe={list.recipe} prefix={prefix} />
+    <div className="dg-sources">
+      <Source url={list.source}>{source}（{list.date.replaceAll("-", "/")}）</Source>
+      {"image" in list && <Source url={list.image}>{list.author ? "投稿画像" : "元のレシピ画像"}</Source>}
+      <Source url={list.portal}>{prefix === "base" ? "公式Deck Portalで開く" : "別構築を公式Deck Portalで開く"}</Source>
+    </div>
+  </>;
+}
+
 function Recipe({ name }: { name: GuideName }) {
   const guide = guides[name];
-  const { recipe, variant } = guide;
+  const { primary, comparison } = guideRecipeLists(name);
+  const { recipe } = primary;
   const outside = recipe.map(([id]) => catalogById.get(id)!).filter(card => !card.rotation);
   const total = recipe.reduce((sum, [, copies]) => sum + copies, 0);
-  const source = guide.author ? guide.author + "さんの投稿（X）" : new URL(guide.source).hostname === "gamewith.jp" ? "GameWith" : "BEYOND META";
   const archived = isHistoricalGuide(guide);
   return <section id="recipe" className="dg-box">
     <div className="dg-row"><h2>デッキレシピ</h2><strong>{recipe.length}種・{total}枚</strong></div>
     <p className="dg-sub">{archived ? "旧構築・掲載時の解説" : "第11弾 ローテーション"}　使用可否の確認日 {(guide.checkedOn ?? checkedOn).replaceAll("-", "/")}</p>
+    {comparison === guide && <h3>アリス入りのニュートラル型　{primary.author}さん</h3>}
     {guide.note && <p className={guide.historical ? "dg-warning" : "dg-note"}><CardText>{guide.note}</CardText></p>}
     {!!outside.length && <p className="dg-warning">{catalog.asOf.replaceAll("-", "/")}時点のローテーション対象外　{outside.map(card => card.name).join("、")}</p>}
     {name === "連携ロイヤル" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.証拠ロイヤル}>
@@ -95,22 +108,13 @@ function Recipe({ name }: { name: GuideName }) {
     {name === "ランプドラゴン" && <Link className="dg-link" prefetch={false} href={"/deck-guides/" + guideSlugs.ほーちゃんドラゴン}>
       大着地入りのほーちゃんドラゴンを見る
     </Link>}
-    <CardList recipe={guide.recipe} prefix="base" />
-    <div className="dg-sources">
-      <Source url={guide.source}>{source}（{guide.date.replaceAll("-", "/")}）</Source>
-      <Source url={guide.image}>{guide.author ? "投稿画像" : "元のレシピ画像"}</Source>
-      <Source url={guide.portal}>公式Deck Portalで開く</Source>
-    </div>
-    {variant && isRotationList(variant.recipe) && <details className="dg-variant">
-      <summary>別構築を見る　{variant.author}さんの40枚（X）</summary>
-      <p>以下は別の採用例です。マリガン・立ち回りは上の基本構築を対象にしています。</p>
+    <RecipeList list={primary} prefix="base" />
+    {comparison && <details className="dg-variant">
+      <summary>{comparison === guide ? "解説に使った人形型を見る" : "別構築を見る"}　{comparison.author}さんの40枚（X）</summary>
+      {comparison !== guide && <p>以下は別の採用例です。マリガン・立ち回りは上の基本構築を対象にしています。</p>}
       <h3>採用枚数の違い（基本 → 別構築）</h3>
-      <Changes base={recipe} next={variant.recipe} />
-      <CardList recipe={variant.recipe} prefix="variant" />
-      <div className="dg-sources">
-        <Source url={variant.source}>Xの投稿（{variant.date.replaceAll("-", "/")}）</Source>
-        <Source url={variant.portal}>別構築を公式Deck Portalで開く</Source>
-      </div>
+      <Changes base={recipe} next={comparison.recipe} />
+      <RecipeList list={comparison} prefix="variant" />
     </details>}
   </section>;
 }

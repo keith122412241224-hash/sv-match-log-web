@@ -1,3 +1,4 @@
+import { currentDeckName } from "./deck-names";
 import type { SHADOWVERSE_CLASSES } from "@/lib/constants";
 
 type ClassName = (typeof SHADOWVERSE_CLASSES)[number];
@@ -42,15 +43,15 @@ const portraits = new Map<string, { leader: ClassName; card: number }>([
   ["クキシロビショップ", { leader: "ビショップ", card: 10564120 }], // 霧巻花・クキシロ
   ["アミュレットビショップ", { leader: "ビショップ", card: 10664120 }], // 旧き天書・リアントース
   ["消滅ビショップ", { leader: "ビショップ", card: 11064120 }], // 亜教の偶像
-  ["人形ネメシス", { leader: "ネメシス", card: 11174110 }], // ウィンターハート・オーキス＆ツヴァイ
+  ["N人形ネメシス", { leader: "ネメシス", card: 11174110 }], // ウィンターハート・オーキス＆ツヴァイ
   ["融合ネメシス", { leader: "ネメシス", card: 11074110 }], // 人滅の三悪・ランペイジ
   ["融合AFネメシス", { leader: "ネメシス", card: 10974120 }], // 弾哭の変貌・アイズエデン
-  ["アーティファクトネメシス", { leader: "ネメシス", card: 10774120 }], // 奮励の追走・ミュー
+  ["人形AFネメシス", { leader: "ネメシス", card: 10774120 }], // 奮励の追走・ミュー
   ["ハイランダーネメシス", { leader: "ネメシス", card: 10974110 }], // 束刃の咎人・カットスロート
 ]);
 
 export function deckPortrait(name: string, className?: string | null) {
-  const portrait = portraits.get(name.trim());
+  const portrait = portraits.get(currentDeckName(name.trim(), className));
   if (!portrait || (className && className !== portrait.leader)) return null;
   return portrait;
 }

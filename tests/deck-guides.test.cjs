@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { guides, isHistoricalGuide } = require("@/data/deck-guides");
+const { guideRecipeLists, guides, isHistoricalGuide } = require("@/data/deck-guides");
 const { cards, asOf } = require("@/data/card-index.json");
 const { guideNames, guideSlugs, guideHref } = require("@/lib/deck-guide-paths");
 const { guideStats, guideReports, guideTier } = require("@/lib/deck-guide-data");
@@ -36,6 +36,25 @@ test("reanimate keeps its own recipe and canonical name alongside aggro and midr
   }
 });
 
+test("N Puppet features the Alice list with its own sources, while Puppet AF keeps its original lists", () => {
+  const guide = guides.N人形ネメシス;
+  const { primary, comparison } = guideRecipeLists("N人形ネメシス");
+  assert.equal(primary, guide.variant);
+  assert.equal(primary.author, "RIDDLE 折り紙");
+  assert.equal(new Map(primary.recipe).get(11104110), 3);
+  assert.equal(primary.recipe.reduce((n, [id, count]) =>
+    n + (cards.find(card => card.id === id).leader === 0 ? count : 0), 0), 15);
+  assert.equal(comparison, guide);
+  assert.equal(comparison.author, "まーにゃ・うらら姫");
+  assert.match(guide.note, /まーにゃ・うらら姫/);
+  assert.notEqual(primary.portal, comparison.portal);
+  assert.notEqual(primary.source, comparison.source);
+  const af = guideRecipeLists("人形AFネメシス");
+  assert.equal(af.primary, guides.人形AFネメシス);
+  assert.equal(af.comparison, guides.人形AFネメシス.variant);
+  assert.equal(new Map(af.primary.recipe).get(10774120), 3);
+});
+
 test("rotation changes flag old recipes without relabeling eligible decks or replacing editorial notes", () => {
   const historical = guideNames.filter(name => isHistoricalGuide(guides[name]));
   for (const name of guideNames) {
@@ -46,7 +65,7 @@ test("rotation changes flag old recipes without relabeling eligible decks or rep
   if (asOf === "2026-12-24") {
     assert.deepEqual(historical.sort(), ["魔手ウィッチ","シャクドウナイトメア","ミルティオナイトメア","クキシロビショップ"].sort());
     assert.equal(guideNames.filter(n => guides[n].variant).length, 18);
-    for (const name of ["ほーちゃんドラゴン", "監獄ビショップ", "人形ネメシス", "エイラビショップ"]) {
+    for (const name of ["ほーちゃんドラゴン", "監獄ビショップ", "N人形ネメシス", "エイラビショップ"]) {
       assert.ok(guideHref({ name }) && !isHistoricalGuide(guides[name]));
     }
     assert.ok(!historical.includes("兎ビショップ"));

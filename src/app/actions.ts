@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { currentDeckName, withCurrentDeckName } from "@/lib/deck-names";
 import { isOtherDeck } from "@/lib/other-decks";
 import { isDeckUuid } from "@/lib/member-decks";
 import { getMemberDeckState, readMatchBuild } from "@/lib/member-decks-server";
@@ -197,7 +198,7 @@ export async function getMatchForEdit(id: string): Promise<{ data?: MatchEditDat
     readMatchBuild(match.id).catch(() => undefined)
   ]);
   if (decks.error || archetypes.error || environments.error || buildId === undefined) return { message: "編集用データを取得できませんでした。" };
-  return { data: { match: { ...match, my_build_id: buildId }, memberDecks, decks: decks.data ?? [], environments: environments.data ?? [],
+  return { data: { match: { ...match, my_build_id: buildId }, memberDecks, decks: (decks.data ?? []).map(withCurrentDeckName), environments: environments.data ?? [],
     archetypes: (archetypes.data ?? []).filter(row => row.is_active || row.id === match.my_archetype_id || row.id === match.opponent_archetype_id) } };
 }
 
@@ -797,7 +798,7 @@ async function findArchetypeForDeck(
   const { data: archetype } = await supabase
     .from("deck_archetypes")
     .select("id")
-    .eq("name", deck.name)
+    .eq("name", currentDeckName(deck.name, deck.class_name))
     .eq("class_name", deck.class_name)
     .eq("is_active", true)
     .order("sort_order", { ascending: true })

@@ -5,6 +5,7 @@ import { BookOpen, ChevronRight } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { JudgmentLegend, judgmentByRating, ReviewIcon, ReviewMatrixTable } from "./ReviewMatrixTable";
 import { guideHref } from "@/lib/deck-guide-paths";
+import { withCurrentDeckName } from "@/lib/deck-names";
 import { getRankSelectionLabel } from "@/lib/rank-selection";
 import type { Divergence } from "@/lib/environment-review/evaluation";
 import { changeLabel, jst, matchupLabel, percent, tierLabel, type DisplayPublication, type Publication } from "@/lib/environment-review/publication";
@@ -163,7 +164,14 @@ function AdminGaps({publication}: {publication: Publication}) {
 }
 
 export function ReviewReport(props: { publication: Publication; preview: true } | { publication: DisplayPublication; preview?: false }) {
-  const {publication,preview} = props;
+  const { publication: source, preview } = props;
+  // Keep the editor's exact snapshot and any authored text untouched.
+  const publication = useMemo<DisplayPublication>(() => {
+    if (preview) return source;
+    const { payload } = source;
+    const { snapshot } = payload;
+    return { ...source, payload: { ...payload, snapshot: { ...snapshot, decks: snapshot.decks.map(withCurrentDeckName) } } };
+  }, [source, preview]);
   const { snapshot: s, evaluation: ev, previousTiers: prior } = publication.payload;
   const [selectedId, selectDeck] = useState<string | null>(null);
   const detailId = useId();
