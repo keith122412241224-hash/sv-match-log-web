@@ -28,6 +28,8 @@ class Query {
   select() { return this; }
   eq(column, value) { this.filters.push(row => row[column] === value); return this; }
   in(column, values) { this.filters.push(row => values.includes(row[column])); return this; }
+  order(column) { assert.equal(column, 'sort_order'); return this; }
+  limit(n) { assert.equal(n, 1); return this; }
   maybeSingle() { this.single = true; return this; }
   upsert(rows, options) { this.operation = 'upsert'; this.rows = Array.isArray(rows) ? rows : [rows]; this.options = options; return this; }
   insert(rows) { this.operation = 'insert'; this.rows = Array.isArray(rows) ? rows : [rows]; return this; }
@@ -204,6 +206,24 @@ test('preserves concurrent existing deck ID when creation conflicts', async () =
   const row = draft('one');
   assert.equal((await runImport([row])).ok, true);
   assert.deepEqual(saved, [expectedRow(row, 'concurrent-id')]);
+});
+
+test('legacy selections keep their own IDs and resolve both renamed standard decks', async () => {
+  tables.decks = [deck('人形ネメシス', 'ネメシス', { id: 'old-puppet' }),
+    deck('アーティファクトネメシス', 'ネメシス', { id: 'old-af' })];
+  tables.deck_archetypes = [
+    { id: 'puppet', name: 'N人形ネメシス', class_name: 'ネメシス', is_active: true },
+    { id: 'af', name: '人形AFネメシス', class_name: 'ネメシス', is_active: true }
+  ];
+  const form = normalForm();
+  const row = draft('legacy', { my_archetype_id: null, opponent_archetype_id: null,
+    my_deck_id: 'old-puppet', opponent_deck_id: 'old-af' });
+  for (const [k, v] of Object.entries(row)) if (v !== null) form.set(k, v);
+  assert.equal((await createMatchInline(form)).ok, true);
+  assert.equal(saved.length, 1);
+  assert.deepEqual([saved[0].my_deck_id, saved[0].opponent_deck_id], ['old-puppet', 'old-af']);
+  assert.deepEqual([saved[0].my_archetype_id, saved[0].opponent_archetype_id], ['puppet', 'af']);
+  assert.deepEqual(tables.decks.map(d => d.name), ['人形ネメシス', 'アーティファクトネメシス']);
 });
 
 test('preserves normal and continuous registration payloads and refresh policy', async () => {

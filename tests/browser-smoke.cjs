@@ -142,6 +142,36 @@ async function checkMember(page, state) {
   console.log('PASS: retry, unpublished, both matrix redirects, rank preservation and measured cell');
 }
 
+async function checkRenamedGuides(page) {
+  const puppet = '/deck-guides/puppet-nemesis', af = '/deck-guides/artifact-nemesis';
+  for (const width of [390, 1365]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(origin + puppet);
+    for (const [path, name, icon, tier] of [[puppet, 'N人形ネメシス', 11174110, 2], [af, '人形AFネメシス', 10774120, 1]]) {
+      const title = page.getByRole('heading', { level: 1, name: new RegExp(name) });
+      await title.waitFor();
+      assert.equal(new URL(page.url()).pathname, path);
+      assert.ok((await page.title()).includes(name));
+      const portrait = await title.locator('img').evaluate(async img => {
+        await img.decode();
+        return img.currentSrc;
+      });
+      assert.equal(portrait, origin + '/deck-icons/' + icon + '.webp');
+      const stats = page.locator('#matchups');
+      await stats.getByText('Tier ' + tier, { exact: true }).waitFor();
+      await checkLayout(page);
+      if (path === puppet) {
+        assert.match(await page.locator('#recipe').innerText(), /アリス入りのニュートラル型/);
+        await stats.getByRole('link', { name: /人形AFネメシス/ }).click();
+      } else {
+        assert.match(await stats.innerText(), /遭遇率\s*20/);
+        assert.equal(await stats.getByRole('link', { name: /N人形ネメシス/ }).getAttribute('href'), puppet);
+      }
+    }
+  }
+  console.log('PASS: both Nemesis guides, legacy publications, portraits, Tier, links and current names');
+}
+
 async function checkMatchInput(page, guest) {
   const summary = page.getByRole('region', { name: '本日の戦績' });
   const opponent = page.getByRole('button', { name: /^相手デッキ / });
@@ -185,6 +215,7 @@ async function checkMatchInput(page, guest) {
   await ranking.waitFor();
   assert.equal(await ranking.getByRole('button').count(), 4);
   assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.match(await ranking.getByRole('button', { name: new RegExp(a.name) }).innerText(), /20/);
   const shortcut = ranking.getByRole('button', { name: new RegExp(b.name) });
   assert.match(await shortcut.innerText(), /23\.5%/);
   await shortcut.click();
@@ -322,8 +353,8 @@ async function checkAdmin(page) {
   await page.goto(`${origin}/admin/weekly-report?start=2026-09-05&end=2026-09-05`);
   const json = JSON.parse(await page.locator('textarea[readonly]').first().inputValue());
   assert.equal(json.summary.totalMatches, 20);
-  assert.equal(json.myDeckWinRates.find(row => row.deckName === 'アーティファクトネメシス').environmentWinRate, 60);
-  const tier = json.tierCandidates.find(row => row.deckName === 'アーティファクトネメシス');
+  assert.equal(json.myDeckWinRates.find(row => row.deckName === '人形AFネメシス').environmentWinRate, 60);
+  const tier = json.tierCandidates.find(row => row.deckName === '人形AFネメシス');
   assert.deepEqual([tier.matches, tier.directMatches, tier.reversedMatches, tier.winRate, tier.suggestedTier], [20, 10, 10, 60, 'Tier1']);
   assert.doesNotMatch(JSON.stringify(json), /"(?:shareChange|winRateChange|deckAWinRateChange|strengthScore|metaPresence)":/);
   assert.equal(tier.previousMatches, 0);
@@ -343,7 +374,7 @@ async function checkAdmin(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1440, height: 1000 });
   const changes = page.locator('section').filter({ has: page.getByRole('heading', { name: '前期間からの環境変化', level: 2, exact: true }) });
-  assert.match(await changes.innerText(), /遭遇率上昇 参考値[\s\S]*アーティファクトネメシス \+50%/);
+  assert.match(await changes.innerText(), /遭遇率上昇 参考値[\s\S]*人形AFネメシス \+50%/);
   assert.doesNotMatch(await changes.innerText(), /pt/);
   const block = page.locator('section').filter({ has: page.getByRole('heading', { name: 'デッキ別の環境勝率', exact: true }) });
   const opponentBlock = page.locator('section').filter({ has: page.getByRole('heading', { name: 'ランクマで多く当たったデッキ', exact: true }) });
@@ -351,22 +382,22 @@ async function checkAdmin(page) {
   assert.doesNotMatch(await opponentBlock.innerText(), /pt/);
   await block.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(output, 'report-desktop.png'), fullPage: true });
-  const control = adjustment.locator('label').filter({ hasText: 'アーティファクトネメシス' });
+  const control = adjustment.locator('label').filter({ hasText: '人形AFネメシス' });
   await control.locator('select').selectOption('Tier2');
   assert.doesNotMatch(await tierBlock.innerText(), /自動Tier候補|最終Tier/);
   const tier2Column = tierBlock.locator('div.rounded-md').filter({ has: page.getByRole('heading', { name: 'Tier2', exact: true }) });
-  assert.match(await tier2Column.innerText(), /アーティファクトネメシス/);
+  assert.match(await tier2Column.innerText(), /人形AFネメシス/);
   const adjustedJson = JSON.parse(await page.locator('textarea[readonly]').first().inputValue());
-  assert.equal(adjustedJson.tierCandidates.find(row => row.deckName === 'アーティファクトネメシス').finalTier, 'Tier2');
+  assert.equal(adjustedJson.tierCandidates.find(row => row.deckName === '人形AFネメシス').finalTier, 'Tier2');
   assert.deepEqual(await tierBlock.locator('h3').allTextContents(), ['Tier1', 'Tier2', 'Tier3', 'Tier4']);
   await control.locator('select').selectOption('評価保留');
-  assert.doesNotMatch(await tierBlock.innerText(), /アーティファクトネメシス|評価保留/);
+  assert.doesNotMatch(await tierBlock.innerText(), /人形AFネメシス|評価保留/);
   assert.equal(await control.locator('select').inputValue(), '評価保留');
   const heldJson = JSON.parse(await page.locator('textarea[readonly]').first().inputValue());
-  assert.deepEqual(heldJson.tierCandidates.find(row => row.deckName === 'アーティファクトネメシス'), { ...tier, finalTier: '評価保留' });
+  assert.deepEqual(heldJson.tierCandidates.find(row => row.deckName === '人形AFネメシス'), { ...tier, finalTier: '評価保留' });
   await control.locator('select').selectOption('Tier4');
   const tier4Column = tierBlock.locator('div.rounded-md').filter({ has: page.getByRole('heading', { name: 'Tier4', exact: true }) });
-  assert.match(await tier4Column.innerText(), /アーティファクトネメシス/);
+  assert.match(await tier4Column.innerText(), /人形AFネメシス/);
   await tierBlock.screenshot({ path: path.join(output, 'tier-desktop.png') });
   await page.getByRole('button', { name: 'AI用プロンプトをコピー', exact: true }).click();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /総登録試合数として合計しない/);
@@ -422,6 +453,7 @@ async function run() {
     await require("./creator-live-browser.cjs").checkCreator(page, origin, state);
     await checkUsage(page, state);
     await checkMatchInput(page, true);
+    await checkRenamedGuides(page);
     assert.deepEqual(errors, []);
     assert.deepEqual(state.unexpected, []);
     console.log('PASS: no unexpected API requests, browser errors or database writes');

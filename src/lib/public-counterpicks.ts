@@ -1,3 +1,4 @@
+import { currentDeckName, mentionsDeck, withCurrentDeckName } from "./deck-names";
 import type { ReportSummary } from "./environment-report";
 import type { getPublicMatchups } from "./public-matchups";
 
@@ -12,7 +13,8 @@ export function matchingMatrix(tier: Edition | null, matrix: Matchups | null) {
 }
 
 export function uniqueOpponent(matrix: Matchups | null, name: string) {
-  const decks = matrix?.decks.filter(deck => deck.name === name);
+  const current = currentDeckName(name);
+  const decks = matrix?.decks.filter(deck => currentDeckName(deck.name, deck.className) === current);
   return decks?.length === 1 ? decks[0] : null;
 }
 
@@ -24,7 +26,7 @@ export function counterpicks(matrix: Matchups | null, opponent: string) {
   const column = selected.deckId;
   const rows = matrix.decks.flatMap(deck => {
     const rating = matrix.ratings[deck.deckId][column];
-    return deck.deckId === column || rating == null ? [] : [{ deck, rating }];
+    return deck.deckId === column || rating == null ? [] : [{ deck: withCurrentDeckName(deck), rating }];
   });
   if (!rows.length) return { message: "この相手との公開済みの判定はありません。" };
   const picks = rows.filter(row => row.rating === 2 || row.rating === 1).sort((a, b) => b.rating - a.rating);
@@ -37,6 +39,6 @@ export function relatedReport(reports: ReportSummary[], environment: string, opp
   return reports.find(report => {
     if (report.environment !== environment) return false;
     const text = report.title + "\n" + report.summary;
-    return text.includes(opponent) && candidates.some(name => text.includes(name));
+    return mentionsDeck(text, opponent) && candidates.some(name => mentionsDeck(text, name));
   });
 }

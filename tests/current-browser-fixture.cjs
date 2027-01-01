@@ -10,10 +10,12 @@ const env = { id: id(1), name: '動作確認用環境', created_at: '2026-09-01T
 const user = { id: id(90), aud: 'authenticated', role: 'authenticated', email: 'fixture@example.test',
   is_anonymous: false, app_metadata: {}, user_metadata: {} };
 const decks = [
-  ['アーティファクトネメシス', 'ネメシス'], ['ランプドラゴン', 'ドラゴン'],
+  ['人形AFネメシス', 'ネメシス'], ['ランプドラゴン', 'ドラゴン'],
   ['スペルウィッチ', 'ウィッチ'], ['テンポエルフ', 'エルフ']
 ].map(([name, class_name], index) => ({ id: id([12,10,11,13][index]), name, class_name, is_active: true, sort_order: index }));
 const [a,b,c,d] = decks;
+// Previously stored decks, cached rankings and publications predate the rename.
+const oldA = { ...a, name: 'アーティファクトネメシス' };
 const classes = ['エルフ','ロイヤル','ウィッチ','ドラゴン','ナイトメア','ビショップ','ネメシス'];
 const others = classes.map((class_name, index) => ({
   id:id(200 + index), name:'その他' + class_name, class_name, is_active:true, is_other:true, sort_order:999
@@ -23,7 +25,7 @@ function game(i, mine, opp, win, played_at, first = true) {
   return {
     id: id(i + 100), user_id: user.id, environment_id: env.id,
     my_deck_id: mine.id, opponent_deck_id: opp.id, my_archetype_id: mine.id, opponent_archetype_id: opp.id,
-    my_deck: mine, opponent_deck: opp, result: win ? 'win' : 'lose', turn_order: first ? 'first' : 'second',
+    my_deck: mine === a ? oldA : mine, opponent_deck: opp === a ? oldA : opp, result: win ? 'win' : 'lose', turn_order: first ? 'first' : 'second',
     played_at, environment: { name: env.name }
   };
 }
@@ -45,7 +47,7 @@ function sample() {
   const asOf = new Date(Date.parse(rows[0].played_at) - 1).toISOString();
   const snapshot = {
     environmentId: env.id, environmentName: env.name, asOf, periodStart: new Date(start - day).toISOString(), matchCount: 100,
-    decks: decks.map((deck,i) => ({ deckId: deck.id, name: deck.name, className: deck.class_name, encounterRate: 40 - i*10, winRate: 50 })),
+    decks: decks.map((deck,i) => ({ deckId: deck.id, name: deck === a ? oldA.name : deck.name, className: deck.class_name, encounterRate: 40 - i*10, winRate: 50 })),
     pairs: [{ a: b.id, b: a.id, count: 20, winRate: 35 }, { a: c.id, b: a.id, count: 10, winRate: 60 }]
   };
   const evaluation = {
@@ -111,12 +113,18 @@ function currentFixture() {
         }
         if (name === 'get_period_report_aggregates_v1') return send(periodFixture(reportRows, params));
         if (name === 'get_home_dashboard') return send(home(rows, params.p_limit));
+        if (name === 'get_current_public_environment_tiers' || name === 'get_current_public_environment_matchups') {
+          const { periodStart, asOf } = edition.payload.snapshot;
+          const published = { environmentName: env.name, periodStart, periodEnd: asOf, publishedAt: asOf,
+            decks: [oldA.name, '人形ネメシス'].map((name, i) => ({ name, className: 'ネメシス', tier: i + 1 })) };
+          return send(name.endsWith('_tiers') ? published : { ...published, pairs: [{ a: 0, b: 1, rating: 1 }] });
+        }
         if (name === 'get_current_public_meta') {
           assert.deepEqual(params, {});
           const { periodStart, asOf } = edition.payload.snapshot;
           return send({ environmentName: env.name, periodStart, periodEnd: asOf, updatedAt: asOf,
             totalMatches: 200, wins: [], encounters: [
-              { name: b.name, rate: 23.5 }, { name: a.name, rate: 20 }, { name: '廃止済み', rate: 15 },
+              { name: b.name, rate: 23.5 }, { name: oldA.name, rate: 20 }, { name: '廃止済み', rate: 15 },
               { name: c.name, rate: 10 }, { name: d.name, rate: 8 }
             ] });
         }

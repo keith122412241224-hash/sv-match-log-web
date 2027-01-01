@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { ClassIcon, DeckIcon } from "@/components/ClassIcon";
+import { currentDeckName } from "@/lib/deck-names";
 import { isOtherDeck, otherDeckLast } from "@/lib/other-decks";
 import { SHADOWVERSE_CLASSES } from "@/lib/constants";
 import { formatEnvironmentPercent } from "@/lib/environment-dashboard";
@@ -23,8 +24,9 @@ export function groupDecks(decks: readonly SelectableDeck[]) {
 export function encounterShortcuts(decks: readonly SelectableDeck[], ranks: readonly PublicRank[]) {
   return ranks.slice(0, 5).flatMap(({ name, rate }, index) => {
     if (isOtherDeck(name)) return [];
-    const matches = decks.filter(deck => deck.name === name);
-    if (matches.length !== 1 || ranks.some((row, i) => i !== index && row.name === name)) return [];
+    const current = currentDeckName(name);
+    const matches = decks.filter(deck => currentDeckName(deck.name, deck.class_name) === current);
+    if (matches.length !== 1 || ranks.some((row, i) => i !== index && currentDeckName(row.name) === current)) return [];
     return [{ deck: matches[0], rank: index + 1, rate }];
   });
 }

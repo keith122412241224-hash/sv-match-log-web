@@ -37,6 +37,17 @@ export function isRotationList(recipe: DeckGuide["recipe"]) {
   return recipe.every(([id]) => catalogById.get(id)?.rotation === true);
 }
 
+// Keep the original recipe, attribution and play notes together. Only the
+// order shown to readers changes for the neutral Puppet archetype.
+export function guideRecipeLists(name: GuideName) {
+  const guide = guides[name];
+  const variant = guide.variant && isRotationList(guide.variant.recipe) ? guide.variant : null;
+  if (name === "N人形ネメシス" && variant && !isHistoricalGuide(guide)) {
+    return { primary: variant, comparison: guide };
+  }
+  return { primary: guide, comparison: variant };
+}
+
 // The recipe date belongs to the cited article, not to SVML's rolling statistics.
 // Keep the Portal link for the exact list even when the source publishes a new build.
 export const checkedOn = "2026-12-25";
@@ -802,8 +813,8 @@ export const guides: Record<GuideName, DeckGuide> = {
       ["シャドバWB攻略Wiki・消滅と場の空き枠","https://shadowversewbwiki.com/rabbit-bishop-guide-2026-10/"],
     ],
   },
-  人形ネメシス: {
-    summary: "人形で相手の攻撃をしのぎ、氷塊の人形師で守護を並べます。オーキス＆ツヴァイの後にナイフストリンガーと手札の人形を重ねます。",
+  N人形ネメシス: {
+    summary: "ニュートラルカードと操り人形を組み合わせた構築です。ワンダーフェスタ・アリスの進化でクレストを狙い、氷塊の人形師で守護を並べます。",
     recipe: [[11071310, 3], [10071120, 3], [10072210, 2], [10772310, 2], [10874120, 3], [11172310, 3], [11173110, 3], [10773110, 3], [11104120, 3], [11172110, 3], [10972120, 3], [10974120, 3], [10673110, 3], [11174110, 3]],
     source: "https://x.com/lyricalium/status/2136138045493760030",
     date: "2026-12-25",
@@ -811,7 +822,7 @@ export const guides: Record<GuideName, DeckGuide> = {
     portal: "https://shadowverse-wb.com/ja/deck/detail/?hash=1.7.gEzE.gEzE.gEzE.cQnG.cQnG.cQnG.fUq8.fUq8.fUq8.gdps.gdps.gdps.f5zM.f5zM.gddM.gddM.gddM.cR2I.cR2I.gMzu.gMzu.gMzu.f69s.f69s.f69s.gdaE.gdaE.gdaE.fslO.fslO.fslO.ftEe.ftEe.ftEe.ejlM.ejlM.ejlM.ge3U.ge3U.ge3U",
     author: "まーにゃ・うらら姫",
     historical: false,
-    note: "まーにゃ・うらら姫さんの人形型を掲載。折り紙さんの別構築はワンダーフェスタ・アリスで相手を変身させ、進化でクレストを狙います。",
+    note: "マリガンと立ち回りは、まーにゃ・うらら姫さんの人形型をもとに解説します。",
     mulligan: [
       [10071120,"改良型・操り人形を手に入れ、序盤の取り合いに使えます。"],
       [10072210,"複数の小型に備えて人形をためます。手札が埋まりそうなら早めに使います。"],
@@ -899,7 +910,7 @@ export const guides: Record<GuideName, DeckGuide> = {
       ["シャドラボ・第11弾の連勝デッキ投稿一覧","https://svlabo.jp/blog-entry-2082.html"],
     ],
   },
-  アーティファクトネメシス: {
+  人形AFネメシス: {
     summary: "アーティファクトの種類を増やす間、操り人形で盤面を整えます。ミューで攻めるか、オーキス＆ツヴァイまで待つかを相手の体力で決めます。",
     recipe: [[10771310, 3], [11171110, 2], [10072210, 3], [10772110, 3], [10772310, 1], [10874120, 3], [11172120, 2], [11172310, 3], [10773110, 3], [10773310, 1], [10872120, 1], [10774120, 3], [10874110, 1], [11072120, 2], [10974120, 3], [10774110, 3], [11174110, 3]],
     source: "https://gamewith.jp/shadowverse-wb/503019",
